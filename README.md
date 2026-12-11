@@ -9,4 +9,15 @@ AI-видеоанализ для бадминтона, потом для все�
 - [Отчет по рынку](docs/research/market-report.md): конкуренты, клубные камеры, спрос, технологии
 - [Заметки исследования](docs/research/notes/)
 
+## Данные
+
 Видео в репо не кладем.
+Лежат в приватном датасете Hugging Face: [warleagle/badminton-videos](https://huggingface.co/datasets/warleagle/badminton-videos).
+Доступ просить у Виталия, нужен ник на HF.
+
+```bash
+hf auth login
+hf download warleagle/badminton-videos --repo-type dataset --local-dir data/videos
+```
+
+`data/` в `.gitignore`.
