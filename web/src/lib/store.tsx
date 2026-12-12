@@ -65,7 +65,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!s.ready) return;
     const { ready: _r, ...rest } = s;
     void _r;
-    localStorage.setItem(KEY, JSON.stringify(rest));
+    try {
+      localStorage.setItem(KEY, JSON.stringify(rest));
+    } catch {
+      // хранилище может быть недоступно (приватный режим, встроенный фрейм): прототип работает и без него
+    }
   }, [s]);
 
   // тикаем только пока что-то обрабатывается
