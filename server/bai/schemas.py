@@ -1,0 +1,167 @@
+"""Контракт данных между пайплайном, API и фронтом.
+
+Единственный источник правды. Типы фронта (web/src/lib/types.ts) повторяют этот файл.
+
+Координаты корта, метры: [x, y].
+  x вдоль корта: 0 = наша задняя линия, 6.7 = сетка, 13.4 = задняя линия соперников.
+  y поперек: 0 = левая боковая линия, если стоять на нашей половине лицом к сетке, 6.1 = правая.
+  Пайплайн сам переворачивает координаты, когда команды меняются сторонами,
+  поэтому «мы» в отчете всегда на половине x < 6.7.
+Координаты кадра: [u, v] в долях ширины и высоты видео (0..1), начало в левом верхнем углу.
+Время: секунды от начала исходного видео.
+"""
+from __future__ import annotations
+
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field
+
+PlayerId = Literal["me", "partner", "opp1", "opp2"]
+Side = Literal["us", "them"]
+Format = Literal["doubles", "singles"]
+Status = Literal["uploading", "needs_setup", "queued", "processing", "ready", "failed"]
+EndKind = Literal["in", "out", "net", "fault", "unknown"]
+Pt = tuple[float, float]
+
+
+class VideoMeta(BaseModel):
+    url: str  # H.264 mp4 для браузера
+    poster: str
+    width: int
+    height: int
+    duration: float
+    fps: float
+
+
+class Skipped(BaseModel):
+    t0: float
+    t1: float
+    reason: Literal["rotated", "camera_moved", "no_court", "blocked"]
+
+
+class Coverage(BaseModel):
+    analyzed_s: float
+    total_s: float
+    skipped: list[Skipped] = []
+
+
+class Shot(BaseModel):
+    t: float
+    hitter: Optional[PlayerId] = None  # None, если не уверены, кто бил
+    side: Side
+    at: Optional[Pt] = None  # где игрок встретил волан, координаты корта
+
+
+class TrackPoint(BaseModel):
+    t: float
+    u: float
+    v: float
+
+
+class Rally(BaseModel):
+    id: int  # номер в матче, с 1
+    t0: float  # начало (подача)
+    t1: float  # волан упал или розыгрыш остановлен
+    game: int  # 1, 2, 3
+    score_before: Optional[tuple[int, int]] = None  # [мы, они], примерный
+    server: Optional[Side] = None
+    winner: Optional[Side] = None
+    end_kind: EndKind = "unknown"
+    landing: Optional[Pt] = None  # где волан упал, координаты корта; только если видели падение
+    shots: list[Shot] = []
+    # Полет волана в кадре: только надежные точки. Разрыв > 2 кадров = новый отрезок.
+    # Фронт рисует каждый отрезок отдельно и никогда не соединяет отрезки.
+    track: list[list[TrackPoint]] = []
+    confidence: float = Field(ge=0, le=1)  # насколько уверены в победителе и концовке
+
+
+class ZoneGrid(BaseModel):
+    """Сетка зон половины корта: rows по глубине (0 = у сетки, 2 = у задней линии), cols слева направо."""
+
+    rows: int = 3
+    cols: int = 3
+    counts: list[list[int]]
+    total: int
+
+
+class PlayerStats(BaseModel):
+    id: PlayerId
+    name: str
+    shots: int
+    winners: int
+    errors: int
+    distance_m: float
+    heat: ZoneGrid  # где игрок стоял, по своей половине
+
+
+class Stats(BaseModel):
+    points_won: int
+    points_lost: int
+    by_end: dict[str, int]  # our_winner, their_error_net, their_error_out, their_winner, our_error_net, our_error_out, unknown
+    rally_len_hist: list[tuple[str, int, int]]  # [подпись группы, выиграли, проиграли], группы по числу ударов
+    serve: dict[str, int]  # our_serves, won_on_our_serve, their_serves, won_on_their_serve
+    lost_zones: ZoneGrid  # куда падал волан на нашей половине в проигранных розыгрышах (только end_kind == in)
+    won_zones: ZoneGrid  # куда падал волан на их половине в выигранных
+    formation: Optional[dict[str, float]] = None  # пара: front_back, side_by_side в долях 0..1
+    players: list[PlayerStats] = []
+
+
+class Insight(BaseModel):
+    key: str  # стабильный ключ правила, например back-court, net-errors
+    value: str  # цифра-доказательство, например «9 из 21»
+    text: str  # вывод одной фразой
+    detail: str  # почему так считаем
+    drill: Optional[dict] = None  # {"name", "how", "minutes"}
+    rally_ids: list[int] = []
+
+
+class MatchSummary(BaseModel):
+    id: str
+    title: str
+    date: str  # ISO дата игры
+    format: Format
+    status: Status
+    example: bool = False
+    progress: Optional[float] = None  # 0..1 при processing
+    stage: Optional[str] = None  # человеческое название текущего шага
+    error: Optional[str] = None
+    poster: Optional[str] = None
+    games: list[tuple[int, int]] = []
+    won: Optional[bool] = None
+    minutes: Optional[float] = None
+
+
+class MatchReport(MatchSummary):
+    video: Optional[VideoMeta] = None
+    names: dict[PlayerId, str]
+    coverage: Optional[Coverage] = None
+    rallies: list[Rally] = []
+    stats: Optional[Stats] = None
+    insights: list[Insight] = []  # первые 3 показываются наверху отчета
+    model_info: dict[str, str] = {}
+
+
+class SetupPerson(BaseModel):
+    box: tuple[float, float, float, float]  # u1 v1 u2 v2
+    foot: Pt  # точка между стоп, координаты кадра
+
+
+class SetupFrame(BaseModel):
+    """Что фронт показывает на шаге «Кто есть кто»."""
+
+    frame_url: str
+    t: float
+    width: int
+    height: int
+    people: list[SetupPerson]
+    court_guess: Optional[list[Pt]] = None  # 4 угла корта в кадре, если нашли сами; могут быть за кадром (<0 или >1)
+
+
+class SetupIn(BaseModel):
+    format: Format
+    me: Pt  # куда пользователь нажал на себя, координаты кадра
+    partner: Optional[Pt] = None
+    # 4 точки корта в кадре в порядке: наш левый задний угол, наш правый задний, их правый задний, их левый задний
+    # (считая «наш» ту половину, где стоит me на этом кадре). Точки могут быть за пределами кадра.
+    court: list[Pt] = Field(min_length=4, max_length=4)
+    names: Optional[dict[PlayerId, str]] = None

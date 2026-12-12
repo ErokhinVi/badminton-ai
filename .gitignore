@@ -5,3 +5,15 @@ test-videos/
 *.MP4
 .DS_Store
 data/
+
+# Сервер и модели
+server/data/
+server/.venv/
+**/__pycache__/
+*.pyc
+*.npz
+*.onnx
+*.pt
+*.pth
+.pytest_cache/
+web/public/demo/*.mp4
