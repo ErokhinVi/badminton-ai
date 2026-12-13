@@ -1,0 +1,30 @@
+[
+ {
+  "date": "2026-12-12",
+  "target": "web (landing + app)",
+  "genre": "editorial",
+  "theme": "hedgerow",
+  "accent": "gold by request",
+  "shape": "pinned run, from the product",
+  "hero": "stage: live court replay",
+  "imagery": "product built, no photographs",
+  "signature": "figure that lights up its rallies",
+  "sloplint": "0 FAIL page, 0 FAIL app",
+  "mode": "build",
+  "axes": "dark/high-contrast-serif/warm-gold",
+  "nav": "edge-aligned, wordmark and one action",
+  "footer": "mast",
+  "entry": "hero: Stage",
+  "fingerprint": "hedgerow-gold-court-replay",
+  "sections": [
+   "hero stage",
+   "pinned how-it-works",
+   "tabs inside report",
+   "cream statement",
+   "faq rows",
+   "close with court",
+   "mast"
+  ],
+  "prompt": "веб-приложение разбора матчей по бадминтону: изумруд и золото, аристократично, анимации как fitlab.nl"
+ }
+]

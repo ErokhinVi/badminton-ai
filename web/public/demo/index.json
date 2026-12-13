@@ -1,0 +1,54 @@
+[
+ {
+  "id": "m1",
+  "title": "Матч 1: против двух девушек",
+  "date": "2026-12-06",
+  "format": "doubles",
+  "status": "ready",
+  "example": true,
+  "progress": null,
+  "stage": null,
+  "error": null,
+  "poster": "m1.jpg",
+  "games": [
+   [
+    4,
+    12
+   ],
+   [
+    10,
+    13
+   ]
+  ],
+  "won": null,
+  "minutes": 19.3
+ },
+ {
+  "id": "m2",
+  "title": "Матч 2: против смешанной пары",
+  "date": "2026-12-06",
+  "format": "doubles",
+  "status": "ready",
+  "example": true,
+  "progress": null,
+  "stage": null,
+  "error": null,
+  "poster": "m2.jpg",
+  "games": [
+   [
+    15,
+    16
+   ],
+   [
+    12,
+    13
+   ],
+   [
+    10,
+    14
+   ]
+  ],
+  "won": null,
+  "minutes": 28.7
+ }
+]
