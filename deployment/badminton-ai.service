@@ -1,0 +1,36 @@
+[Unit]
+Description=Badminton AI
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=badminton-ai
+Group=badminton-ai
+WorkingDirectory=/opt/badminton-ai
+StateDirectory=badminton-ai
+StateDirectoryMode=0700
+Environment=HOME=/var/lib/badminton-ai
+Environment=BADMINTON_DATA_DIR=/var/lib/badminton-ai/data
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=/etc/badminton-ai/domain.env
+EnvironmentFile=-/etc/badminton-ai/private.env
+ExecStartPre=/usr/bin/test -s /opt/badminton-ai/web/out/index.html
+ExecStart=/opt/badminton-ai/.venv/bin/python -m uvicorn server.app:app \
+    --host 127.0.0.1 --port 8037 --workers 1 --no-access-log --no-server-header \
+    --proxy-headers --forwarded-allow-ips=127.0.0.1 \
+    --limit-concurrency 96 --timeout-keep-alive 10 --timeout-graceful-shutdown 90
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true
+PrivateTmp=true
+CapabilityBoundingSet=
+LimitCORE=0
+KillMode=mixed
+TimeoutStopSec=180
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

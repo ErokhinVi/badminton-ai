@@ -1,0 +1,317 @@
+"use client"
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react"
+import {
+  Eye,
+  EyeSlash,
+  ArrowsIn,
+  ArrowsOut,
+  Pause,
+  Play,
+  SkipBack,
+  SkipForward,
+  SpeakerHigh,
+  SpeakerSlash,
+  FastForward,
+} from "@phosphor-icons/react/ssr"
+import { Rally, ReportData } from "@/data/game"
+import { Timeline } from "./timeline"
+
+type Props = {
+  video: RefObject<HTMLVideoElement | null>
+  children: ReactNode
+  index: number
+  time: number
+  from: number
+  to: number
+  hits: ReportData["events"]
+  rallies?: Rally[]
+  move: (step: number) => void
+  pos: number
+  count: number
+  continuous: boolean
+  silent: boolean
+  markers: boolean
+  toggleMarkers: () => void
+  chain: (enabled: boolean) => void
+}
+
+const speeds = [0.25, 0.5, 0.75, 1, 1.5, 2]
+const speedLabel = (rate: number) => String(rate).replace(".", ",") + "×"
+
+// Element fullscreen keeps the overlay, film and time ruler together. On phones
+// with video-only fullscreen, keep the same DOM nodes in a fixed layer instead.
+function useTheater() {
+  const box = useRef<HTMLDivElement>(null)
+  const expand = useRef<HTMLButtonElement>(null)
+  const [big, set] = useState(false)
+  function resize() {
+    const el = box.current
+    if (!el) return
+    if (big) {
+      if (document.fullscreenElement === el) {
+        document.exitFullscreen().catch(() => set(false))
+      } else set(false)
+      return
+    }
+    set(true)
+    if (el.requestFullscreen && document.fullscreenEnabled) {
+      // An embedded browser may reject this request. The in-page layout is
+      // already active and stays usable after a denial.
+      el.requestFullscreen().catch(() => {})
+    }
+  }
+  useLayoutEffect(() => {
+    const root = box.current
+    const button = expand.current
+    if (!big || !root) return
+    const outside: HTMLElement[] = []
+    for (let el: HTMLElement | null = root; el && el !== document.body; el = el.parentElement) {
+      for (const other of Array.from(el.parentElement?.children ?? [])) {
+        if (
+          other !== el &&
+          other instanceof HTMLElement &&
+          !other.inert &&
+          !other.matches("script,link,style")
+        ) {
+          outside.push(other)
+          other.inert = true
+        }
+      }
+    }
+    const change = () => {
+      if (document.fullscreenElement !== root) set(false)
+    }
+    document.addEventListener("fullscreenchange", change)
+    button?.focus({ preventScroll: true })
+    return () => {
+      document.removeEventListener("fullscreenchange", change)
+      outside.forEach((el) => {
+        el.inert = false
+      })
+      if (button?.isConnected) button.focus({ preventScroll: true })
+    }
+  }, [big])
+  return { box, expand, big, resize }
+}
+
+export function Playback({
+  video,
+  children,
+  index,
+  time,
+  from,
+  to,
+  hits,
+  rallies,
+  move,
+  pos,
+  count,
+  continuous,
+  silent,
+  markers,
+  toggleMarkers,
+  chain,
+}: Props) {
+  const { box, expand, big, resize } = useTheater()
+  const [paused, pause] = useState(true)
+  const [unplayed, setUnplayed] = useState(true)
+  const [muted, mute] = useState(false)
+  const [speed, rate] = useState(1)
+  const [buffering, wait] = useState(false)
+  const only = Number.isInteger(index)
+  const prev = only && pos > 0
+  const next = only && pos >= 0 && pos < count - 1
+  useEffect(() => {
+    const v = video.current!
+    const sync = () => {
+      pause(v.paused)
+      if (!v.paused) setUnplayed(false)
+      mute(v.muted)
+      rate(v.playbackRate)
+    }
+    let timer: number | undefined
+    const ready = () => {
+      clearTimeout(timer)
+      wait(false)
+      sync()
+    }
+    const waiting = () => {
+      clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        if (!v.error && (v.seeking || v.readyState < 2 || (!v.paused && v.readyState < 3))) wait(true)
+      }, 250)
+    }
+    const events = {
+      playing: ready,
+      play: sync,
+      pause: ready,
+      ended: ready,
+      error: ready,
+      waiting,
+      seeking: waiting,
+      seeked: ready,
+      canplay: ready,
+      loadeddata: ready,
+      volumechange: sync,
+      ratechange: sync,
+    }
+    for (const [name, fn] of Object.entries(events)) v.addEventListener(name, fn)
+    sync()
+    return () => {
+      clearTimeout(timer)
+      for (const [name, fn] of Object.entries(events)) v.removeEventListener(name, fn)
+    }
+  }, [video])
+  function toggle() {
+    const v = video.current!
+    if (v.paused) v.play().catch(() => pause(v.paused))
+    else v.pause()
+  }
+  function sound() {
+    const v = video.current!
+    v.muted = !v.muted
+  }
+  function seek(t: number) {
+    const v = video.current!
+    v.pause()
+    v.currentTime = Math.max(from, Math.min(t, to - 1 / 60))
+  }
+  function key(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key === "Escape" && big) {
+      e.preventDefault()
+      resize()
+      return
+    }
+    if (e.altKey || e.ctrlKey || e.metaKey || !(e.target instanceof HTMLElement)) return
+    if (e.target.closest("input,select")) return
+    const surface = e.target === video.current
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      const step = e.key === "ArrowRight" ? 1 : -1
+      if (e.shiftKey) {
+        if (step === 1 ? next : prev) move(step)
+      } else seek(video.current!.currentTime + (rallies ? 5 : 1 / 30) * step)
+    } else if (e.code === "KeyF") resize()
+    else if (!silent && e.code === "KeyM") sound()
+    else if (e.code === "KeyO") toggleMarkers()
+    else if (e.code === "KeyK" || (surface && (e.key === " " || e.key === "Enter"))) toggle()
+    else return
+    e.preventDefault()
+  }
+  const action = paused ? "Воспроизвести" : "Пауза"
+  const audio = muted ? "Включить звук" : "Выключить звук"
+  const view = big ? "Свернуть видео" : "На весь экран"
+  return (
+    <div
+      ref={box}
+      className={"playback" + (big ? " expanded" : "")}
+      onKeyDown={key}
+      role={big ? "dialog" : "group"}
+      aria-modal={big || undefined}
+      aria-label="Просмотр матча"
+    >
+      <div className="screen" onClick={toggle}>
+        {children}
+        {unplayed && !buffering && !big && Math.abs(time - from) < 1 / 60 && (
+          <span className="playCue" aria-hidden="true">
+            <Play size={25} weight="fill" />
+          </span>
+        )}
+        {buffering && (
+          <span className="buffering" role="status">
+            Загружаем видео…
+          </span>
+        )}
+      </div>
+      <div className="transport row">
+        <div className="row steps">
+          {count > 1 && (
+            <button
+              aria-label="Предыдущий розыгрыш"
+              title="Предыдущий розыгрыш"
+              className="icon"
+              disabled={!prev}
+              onClick={() => move(-1)}
+            >
+              <SkipBack weight="fill" size={18} />
+            </button>
+          )}
+          <button
+            type="button"
+            className="icon startPlay"
+            aria-label={action}
+            title={action + " (K)"}
+            onClick={toggle}
+          >
+            {paused ? <Play weight="fill" /> : <Pause weight="fill" />}
+          </button>
+          {count > 1 && (
+            <button
+              aria-label="Следующий розыгрыш"
+              title="Следующий розыгрыш"
+              className="icon"
+              disabled={!next}
+              onClick={() => move(1)}
+            >
+              <SkipForward weight="fill" size={18} />
+            </button>
+          )}
+        </div>
+        <div className="row scale">
+          <Timeline index={index} time={time} from={from} to={to} hits={hits} rallies={rallies} seek={seek} />
+          {big && (
+            <button
+              className="icon markerToggle"
+              title="Метки (O)"
+              aria-label="Метки на видео"
+              aria-pressed={markers}
+              onClick={toggleMarkers}
+            >
+              {markers ? <Eye /> : <EyeSlash />}
+            </button>
+          )}
+          {count > 1 && !rallies && (
+            <label className="inline switch" title="Переходить к следующему розыгрышу автоматически">
+              <input type="checkbox" checked={continuous} onChange={(e) => chain(e.target.checked)} />
+              <FastForward size={18} weight={continuous ? "fill" : "regular"} /> Без пауз
+            </label>
+          )}
+        </div>
+        <div className="row settings">
+          <label className="inline pace" title="Скорость воспроизведения">
+            <span aria-hidden="true">{speedLabel(speed)}</span>
+            <select
+              aria-label="Скорость воспроизведения"
+              value={speed}
+              onChange={(e) => {
+                const v = video.current!
+                v.defaultPlaybackRate = v.playbackRate = Number(e.target.value)
+              }}
+            >
+              {speeds.map((s) => (
+                <option key={s} value={s}>
+                  {speedLabel(s)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!silent && (
+            <button className="icon" aria-label={audio} title={audio + " (M)"} onClick={sound}>
+              {muted ? <SpeakerSlash /> : <SpeakerHigh />}
+            </button>
+          )}
+          <button className="icon" aria-label={view} title={view + " (F)"} onClick={resize} ref={expand}>
+            {big ? <ArrowsIn /> : <ArrowsOut />}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

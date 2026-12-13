@@ -5,3 +5,12 @@ test-videos/
 *.MP4
 .DS_Store
 data/
+.venv/
+__pycache__/
+.pytest_cache/
+.env*
+*.pt
+*.onnx
+*.pth
+*.sqlite*
+*.log
