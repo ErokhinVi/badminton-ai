@@ -1,4 +1,43 @@
 @import "./tokens.css";
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "../components/ui";
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-card: var(--layer);
+  --color-card-foreground: var(--text);
+  --color-muted: var(--rise);
+  --color-muted-foreground: var(--muted);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--on);
+  --color-border: var(--line);
+  --color-ring: var(--accent);
+}
+::selection {
+  color: var(--on);
+  background: var(--accent);
+}
+html {
+  scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin;
+}
+:where(button, input, select, a, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+:where(button, a, summary) {
+  touch-action: manipulation;
+}
+:where(button, a):active {
+  scale: 0.98;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(button, a):active {
+    scale: none;
+  }
+}
 * {
   box-sizing: border-box;
 }
@@ -6,6 +45,7 @@ body,
 h1,
 h2,
 h3,
+h4,
 p,
 form {
   margin: 0;
@@ -88,13 +128,14 @@ h3,
   letter-spacing: -0.036em;
 }
 h1 {
-  font-size: clamp(34px, 4vw, 56px);
+  font-weight: 630;
+  font-size: clamp(30px, 3.2vw, 46px);
 }
 h2 {
-  font-size: clamp(28px, 3vw, 42px);
+  font-size: clamp(26px, 2.4vw, 36px);
 }
 h3 {
-  font-size: clamp(21px, 1.8vw, 26px);
+  font-size: clamp(18px, 1.55vw, 22px);
 }
 b,
 strong {
@@ -132,7 +173,6 @@ button.danger:not(:disabled):hover {
 .btn,
 .brand,
 .icon,
-.theme,
 .options,
 .spread {
   display: flex;
@@ -141,8 +181,7 @@ button.danger:not(:disabled):hover {
 }
 .inline,
 .brand,
-.btn,
-.theme {
+.btn {
   display: inline-flex;
   gap: 8px;
   min-height: 44px;
@@ -151,7 +190,26 @@ button.danger:not(:disabled):hover {
   font-size: 21px;
   letter-spacing: -0.05em;
   white-space: nowrap;
-  font-weight: 650;
+  font-weight: 720;
+  line-height: 1;
+  gap: 5px;
+}
+.metaRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8em;
+}
+.metaCount {
+  margin-inline-start: 0.35em;
+  color: var(--muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.brand .ai {
+  color: var(--accent);
+}
+.brand:hover {
+  color: var(--text);
 }
 .brand svg {
   color: var(--accent);
@@ -165,7 +223,7 @@ button.danger:not(:disabled):hover {
 }
 .stack,
 .sheet,
-label:not(.row, .inline, .theme) {
+label:not(.row, .inline) {
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -223,6 +281,27 @@ label:not(.row, .inline, .theme) {
   background: var(--rise);
   color: var(--muted);
 }
+.swappingIcon,
+.swappingIcon > span {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  line-height: 0;
+}
+.swappingIcon > span {
+  grid-area: 1 / 1;
+}
+.segmented {
+  isolation: isolate;
+}
+.segmented .pill[aria-pressed="true"],
+.segmented .pill[aria-pressed="true"]:not(:disabled):hover {
+  background: transparent;
+}
+.selectionThumb {
+  border-radius: inherit;
+  background: var(--selection, var(--accent));
+}
 .options {
   gap: 6px;
 }
@@ -234,17 +313,7 @@ label:not(.row, .inline, .theme) {
   min-height: 44px;
   color: var(--muted);
 }
-.theme {
-  margin-left: auto;
-  position: relative;
-  color: var(--muted);
-  gap: 0;
-}
-.theme select {
-  cursor: pointer;
-  min-height: 44px;
-}
-label:not(.row, .inline, .theme) {
+label:not(.row, .inline) {
   gap: 7px;
   font-size: 15px;
   font-weight: 540;
@@ -259,12 +328,6 @@ select {
   min-width: 0;
   font-size: 16px;
   color: var(--text);
-}
-.theme select {
-  border: 0;
-  padding: 0 4px;
-  font-size: 15px;
-  color: inherit;
 }
 input[type="checkbox"] {
   flex: none;
@@ -287,7 +350,7 @@ dialog {
   color: var(--text);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  width: min(500px, 96vw);
+  width: min(530px, 96vw);
   box-shadow: 0 12px 64px var(--shadow);
   padding: 0;
   max-height: 95dvh;
@@ -295,6 +358,7 @@ dialog {
 }
 dialog::backdrop {
   background: var(--shade);
+  backdrop-filter: blur(8px);
 }
 dialog:has(.canvas) {
   width: min(960px, 97vw);
@@ -340,18 +404,6 @@ details p {
   border-radius: var(--button);
 }
 @media (max-width: 770px) {
-  .theme {
-    width: 44px;
-    justify-content: center;
-  }
-  .theme select {
-    position: absolute;
-    inset: 0;
-    opacity: 0;
-  }
-  .theme:focus-within {
-    outline: 2px solid var(--accent);
-  }
   .brand {
     font-size: 18px;
     gap: 4px;

@@ -69,7 +69,7 @@ function request<T>(
       signal.removeEventListener("abort", abort)
     }
     signal.addEventListener("abort", abort, { once: true })
-    req.send(body)
+    req.send(body instanceof ArrayBuffer ? new Uint8Array(body) : body)
   })
 }
 

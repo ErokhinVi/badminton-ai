@@ -1,6 +1,6 @@
 "use client"
 import * as Progress from "@radix-ui/react-progress"
-import { Check, FilmStrip, Scan, VideoCamera } from "@phosphor-icons/react/ssr"
+import { Check, Film, Scan, Video } from "lucide-react"
 import { Game } from "@/data/game"
 
 export function Meter({
@@ -37,13 +37,13 @@ export function Job({ m, compact = false }: { m: Game; compact?: boolean }) {
       {!compact && (
         <>
           <ol className="stages">
-            {[VideoCamera, Scan, FilmStrip].map((Icon, i) => (
+            {[Video, Scan, Film].map((Icon, i) => (
               <li
                 key={i}
                 aria-current={stage === i ? "step" : undefined}
                 className={i < stage ? "complete" : ""}
               >
-                {i < stage ? <Check weight="bold" /> : <Icon />}
+                {i < stage ? <Check size="1em" strokeWidth={2.5} /> : <Icon size="1em" />}
                 {["Видео", m.config && !m.config.players.length ? "Поиск корта" : "Корт", "Розыгрыши"][i]}
               </li>
             ))}

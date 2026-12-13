@@ -634,6 +634,8 @@ def regions(players, rallies, me, mate):
 
 
 def summarize(report):
+    from .scoring import overview
+
     rows = report["rallies"]
     known = [r for r in rows if r["win"] is not None]
     scores = {}
@@ -644,6 +646,9 @@ def summarize(report):
     losses = [z for r, z in zip(rows, zones["ends"]) if r["win"] is False and z is not None]
     return dict(
         count=len(rows),
+        **(
+            {"repetitions": len(report["practice"]["repeats"])} if report.get("practice") and not rows else {}
+        ),
         labelled=len(known),
         won=sum(r["win"] for r in known),
         scores=[{"game": i, "score": s} for i, s in sorted(scores.items())],
@@ -652,6 +657,7 @@ def summarize(report):
         rearLost=sum(z < 2 or z >= 10 for z in losses),
         mappedLost=len(losses),
         **zones,
+        **overview(rows, scores, report.get("me")),
     )
 
 
@@ -722,7 +728,11 @@ def _display_shuttle(shuttle, aspect=16 / 9, court=(), spans=(), events=(), view
 
 
 def analyze(path, config, progress):
+    from .contrast import recover_contrast
+    from .exchanges import refine_windows
+    from .flight import complete_flights, restore
     from .players import track as track_people
+    from .scoring import apply_estimates, service_windows
     from .shuttle import track as track_shuttle
 
     video = cv2.VideoCapture(str(path))
@@ -752,7 +762,7 @@ def analyze(path, config, progress):
     physical = sorted((motion or players) + support, key=lambda p: p[0])
     start = 0.4 if config["players"] else 0.01
     progress(start, "Ищем волан")
-    viewports, fragments = [], []
+    viewports, fragments, evidence = [], [], []
     shuttle = track_shuttle(
         path,
         lambda p: progress(start + (0.94 - start) * p, "Отслеживаем волан"),
@@ -760,16 +770,91 @@ def analyze(path, config, progress):
         players=physical,
         viewports=viewports,
         fragments=fragments if wrists else None,
+        evidence=evidence,
     )
     shuttle.sort(key=lambda p: p[0])
-    progress(0.95, "Сверяем движения и звук")
+    if projections and (viewports or shuttle):
+        from .player_model.portrait import recover
+
+        before = {p[0] for p in players}
+        recover(
+            path,
+            viewports,
+            players,
+            projections,
+            wrists,
+            len(config["players"]),
+            lambda t: progress(0.94 + t * 0.02, "Сверяем корт после поворота камеры"),
+            shuttle,
+        )
+        physical = sorted(physical + [p for p in players if p[0] not in before])
+    progress(0.965, "Сверяем движения и звук")
     shuttle, contact_path, isolated = _recover_net_flights(shuttle, physical, wrists, fragments)
     audio_track = peaks(path)
     audio = audio_track or []
     events = impact_events(contact_path, players, audio, wrists, aspect)
     spans = split_play(shuttle, physical, duration, events, isolated)
+    spans, starts = service_windows(spans, players, evidence, duration)
+    spans, launches = refine_windows(spans, players, evidence, shuttle, duration)
+    starts.extend(launches)
+    if viewports:
+        from .rotation import rotation_serves
+
+        spans, turns = rotation_serves(path, spans, players, viewports)
+        starts.extend(turns)
     events = refine_contacts(contact_path, players, wrists, events, spans, aspect)
     events = confirm_returns(contact_path, players, wrists, audio, events, spans, aspect)
+    progress(0.975, "Сверяем траектории")
+    report = {
+        "players": players,
+        "shuttle": _display_shuttle(shuttle, aspect, config["corners"], spans, events, viewports),
+        "viewports": viewports,
+        **({"silent": True} if audio_track is None else {}),
+        "projections": projections,
+        "events": events,
+        "me": config["me"],
+        "mate": config.get("mate"),
+    }
+    # Secondary observations improve the replay, without changing the original
+    # hit counter or treating interpolated positions as evidence.
+    visible = report["shuttle"]
+    hidden = {p[0] for p in shuttle}.difference(p[0] for p in visible)
+    extra = restore(evidence, visible, players, spans, config["corners"], hidden, viewports, aspect)
+    if starts:
+        covered = {p[0] for p in visible + extra}
+        for p in starts:
+            if p[0] not in covered and p[0] not in hidden:
+                covered.add(p[0])
+                extra.append(p)
+        extra.sort(key=lambda p: p[0])
+    if evidence and visible:
+        spans, tails = complete_flights(
+            spans,
+            sorted(visible + extra),
+            evidence,
+            players,
+            duration,
+            config["corners"],
+            hidden,
+            viewports,
+            aspect,
+        )
+        extra.extend(tails)
+        corners = config["corners"]
+        side_view = (
+            len(corners) == 4 and abs(corners[2][0] + corners[3][0] - corners[0][0] - corners[1][0]) > 0.55
+        )
+        added = recover_contrast(
+            path,
+            sorted(visible + extra),
+            spans,
+            viewports,
+            lambda t: progress(0.975 + 0.02 * t, "Уточняем полет волана"),
+            side_view=side_view,
+        )
+        extra = sorted(extra + [p for p in added if p[0] not in hidden])
+    if extra:
+        report["flight"] = extra
     rows = []
     times = [e[0] for e in events]
     for start, end in spans:
@@ -786,17 +871,17 @@ def analyze(path, config, progress):
                 "hits": count or None,
             }
         )
-    progress(0.99, "Собираем отчет")
-    report = {
-        "players": players,
-        "shuttle": _display_shuttle(shuttle, aspect, config["corners"], spans, events, viewports),
-        "viewports": viewports,
-        **({"silent": True} if audio_track is None else {}),
-        "projections": projections,
-        "events": events,
-        "rallies": rows,
-        "me": config["me"],
-        "mate": config.get("mate"),
-    }
+    report["rallies"] = rows
+    if not rows and not config["players"] and not visible and aspect < 0.95 and 2 <= duration <= 120:
+        from .player_model.practice import measure, segment
+
+        def update(t):
+            progress(0.975 + 0.02 * t, "Разбираем технику замаха")
+
+        practice = segment(measure(path, update), duration)
+        if practice:
+            report["practice"] = practice
+    progress(0.996, "Собираем отчет")
+    apply_estimates(report)
     report["summary"] = summarize(report)
     return report

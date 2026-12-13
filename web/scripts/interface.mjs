@@ -10,12 +10,12 @@ const browser = await engine.launch(
 )
 const page = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true })
 const button = (name) => page.getByRole("button", { name, exact: true })
-const modal = page.locator("dialog")
+const modal = page.locator("dialog[open]")
 const errors = []
 page.on("pageerror", (e) => errors.push(e.message))
 page.setDefaultTimeout(12000)
 try {
-  // Private browser settings may forbid storage. A design link should still work.
+  // Private browser settings may forbid storage. Legacy design links must not switch away from the single theme.
   await page.addInitScript(() =>
     Object.defineProperty(window, "localStorage", {
       get() {
@@ -23,63 +23,76 @@ try {
       },
     }),
   )
-  // A phone does not need the desktop poster or the autoplay download.
   const mediaRequests = []
   page.on("request", (req) => {
     const path = new URL(req.url()).pathname
-    if (path === "/club.mp4" || path.startsWith("/poster")) mediaRequests.push(path)
+    if (path === "/club.mp4" || path.startsWith("/poster") || path.startsWith("/flight"))
+      mediaRequests.push(path)
   })
-  await page.goto("/")
-  const hero = page.locator(".heroFilm")
+  // On first visit only the wordmark is visible. A tap skips the initial transition.
+  await page.goto("/", { waitUntil: "domcontentloaded" })
+  const mark = page.locator(".mainMark")
+  const entry = page.locator(".logoBackdrop")
+  await entry.waitFor()
+  assert.ok(
+    await mark.evaluate((el) => {
+      const rect = el.getBoundingClientRect()
+      return (
+        Math.abs(rect.x + rect.width / 2 - innerWidth / 2) < 3 &&
+        Math.abs(rect.y + rect.height / 2 - innerHeight / 2) < 3
+      )
+    }),
+  )
+  assert.equal(await page.locator(".heroFilm, .lead, .intro").count(), 0)
+  assert.deepEqual(mediaRequests, [])
+  await entry.tap()
+  await entry.waitFor({ state: "detached" })
   await page.locator(".report").waitFor()
-  assert.deepEqual([...new Set(mediaRequests)], ["/poster-800.webp"])
-  const preloads = await page
-    .locator('head link[rel="preload"][as="image"]')
-    .evaluateAll((links) =>
-      links.filter((link) => matchMedia(link.media).matches).map((link) => new URL(link.href).pathname),
-    )
-  assert.deepEqual(preloads, ["/poster-800.webp"])
-  await hero.locator("img").evaluate((img) => img.decode())
-  await hero.getByRole("button", { name: "Воспроизвести" }).tap()
-  await page.waitForFunction(() => document.querySelector(".heroFilm video").currentTime > 0.05)
-  await hero.locator("picture").waitFor({ state: "detached" })
-  await hero.getByRole("button", { name: "Пауза" }).tap()
-  assert.ok(await hero.locator("video").evaluate((v) => v.paused && v.currentTime > 0))
-  assert.equal(await hero.locator("picture").count(), 0)
-  if (engine === chromium) {
-    // Drop the first video response. Keep the poster, and allow a fresh request.
-    await page.route("**/club.mp4", (route) => route.abort())
-    await page.reload()
-    await page.locator(".report").waitFor()
-    await hero.getByRole("button", { name: "Воспроизвести" }).tap()
-    await page.waitForFunction(() => !!document.querySelector(".heroFilm video").error)
-    await hero.getByRole("button", { name: "Повторить загрузку видео" }).waitFor()
-    assert.ok(await hero.locator("picture img").isVisible())
-    await page.unroute("**/club.mp4")
-    await hero.getByRole("button", { name: "Повторить загрузку видео" }).tap()
-    await page.waitForFunction(() => document.querySelector(".heroFilm video").currentTime > 0.05)
-    await hero.locator("video").tap()
-    await page.waitForFunction(() => document.querySelector(".heroFilm video").paused)
-  }
+  assert.ok((await mark.boundingBox()).y < 75)
+  assert.deepEqual(mediaRequests, [])
+  await page.reload()
+  await page.locator(".report").waitFor()
+  assert.equal(await entry.isVisible(), false)
+  // No interaction. The single mark docks in the header without a second logo or a hero video.
+  await page.evaluate(() => sessionStorage.removeItem("badminton-welcome"))
+  await page.reload({ waitUntil: "domcontentloaded" })
+  await entry.waitFor()
+  assert.equal(await mark.count(), 1)
+  await entry.waitFor({ state: "detached", timeout: 5000 })
+  await page.waitForFunction(() => !document.documentElement.hasAttribute("data-entry"))
+  assert.ok((await mark.boundingBox()).y < 75)
+  assert.deepEqual(mediaRequests, [])
   for (const design of ["paper", "line", "club"]) {
     await page.goto("/?design=" + design)
     await page.locator(".report").waitFor()
-    assert.equal(await page.evaluate(() => document.documentElement.dataset.design), design)
-    assert.equal(await page.getByLabel("Оформление").inputValue(), design)
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.design), undefined)
+    assert.equal(await page.getByLabel("Оформление").count(), 0)
+    assert.equal(
+      await page.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
+      ),
+      "#d2fa45",
+    )
     for (const width of [1440, 1024, 802, 800, 540, 390, 360, 320]) {
       await page.setViewportSize({ width, height: 844 })
       await page.evaluate(() => document.fonts.ready)
       assert.ok(
         await page.evaluate(() => {
-          const heading = document.querySelector(".lead h1")
-          const lines =
-            heading.getBoundingClientRect().height / parseFloat(getComputedStyle(heading).lineHeight)
+          const surface = document.querySelector(".screen")
+          const movie = document.querySelector(".movie")
+          const row = document.querySelector(".mast>.row")
+          const link = document.querySelector(".startMatch")
+          const mark = document.querySelector(".mainMark")
           return (
-            Math.round(lines) === 2 &&
+            Math.abs(surface.clientHeight - movie.clientHeight) < 2 &&
+            row.scrollWidth <= row.clientWidth + 1 &&
+            link.getBoundingClientRect().right <= innerWidth &&
+            mark.getBoundingClientRect().right <=
+              document.querySelector(".loginLink").getBoundingClientRect().left + 1 &&
             document.documentElement.scrollWidth <= document.documentElement.clientWidth
           )
         }),
-        "Heading or horizontal overflow in " + design + " at " + width,
+        "Player bounds or header overflow in " + design + " at " + width,
       )
     }
   }
@@ -90,7 +103,7 @@ try {
   await surface.scrollIntoViewIfNeeded()
   await page.waitForFunction(() => document.querySelector(".movie video")?.readyState >= 2)
   const prompt = page.locator(".playCue")
-  assert.equal(await prompt.isVisible(), true, "Missing tap-to-play cue on mobile")
+  await prompt.waitFor({ state: "visible", timeout: 3500 })
   const cue = await prompt.boundingBox()
   assert.ok(cue.width >= 44 && cue.height >= 44)
   await surface.tap()
@@ -99,8 +112,10 @@ try {
   await surface.tap()
   await page.waitForFunction(() => document.querySelector(".movie video").paused)
   assert.equal(await prompt.isVisible(), false, "Do not cover a paused frame")
-  await page.getByLabel("Оформление").selectOption("paper")
-  assert.equal(new URL(page.url()).searchParams.get("design"), "paper")
+  await button("Воспроизвести запись").press("Space")
+  await page.waitForFunction(() => !document.querySelector(".movie video").paused)
+  await button("Приостановить запись").press("Enter")
+  await page.waitForFunction(() => document.querySelector(".movie video").paused)
   for (const section of ["Приватность", "Условия"]) {
     await button(section).click()
     await page.getByRole("dialog", { name: section }).waitFor()
@@ -111,11 +126,11 @@ try {
   await trigger.focus()
   await page.keyboard.press("Enter")
   await modal.waitFor()
-  await page.waitForFunction(() => document.querySelector("dialog")?.contains(document.activeElement))
+  await page.waitForFunction(() => document.querySelector("dialog[open]")?.contains(document.activeElement))
   await page.waitForFunction(
     () =>
       !document
-        .querySelector("dialog")
+        .querySelector("dialog[open]")
         .getAnimations()
         .some((a) => a.playState === "running"),
   )
@@ -137,11 +152,13 @@ try {
   await page.mouse.move(box.x + 80, box.y + 130, { steps: 10 })
   await page.mouse.up()
   await modal.waitFor({ state: "detached" })
+  await page.evaluate(() => sessionStorage.removeItem("badminton-welcome"))
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.setViewportSize({ width: 1280, height: 840 })
-  await page.goto("/?design=club")
+  await page.goto("/")
   await page.locator(".report").waitFor()
-  assert.equal(await page.locator(".heroFilm video").evaluate((v) => v.paused), true)
+  assert.equal(await entry.isVisible(), false)
+  assert.equal(await page.locator(".mast video").count(), 0)
   await trigger.focus()
   await page.keyboard.press("Enter")
   await modal.waitFor()
@@ -149,8 +166,9 @@ try {
   await page.keyboard.press("Escape")
   await modal.waitFor({ state: "detached" })
   await button("Статистика").click()
-  await button("Вместе").click()
-  await page.locator(".map button:enabled").first().click()
+  await button("Напарник").click()
+  await page.locator(".mapFrame button:enabled").first().click()
+  await button("Открыть розыгрыш").click()
   await page.locator(".movie .floorZone").waitFor()
   assert.equal(await prompt.isVisible(), false, "Do not obscure the selected zone")
   // A single seek bar owns the active interval. The browser's video-only
@@ -210,7 +228,7 @@ try {
   await page.locator(".movie .floorZone").waitFor({ state: "detached" })
   assert.equal(await page.locator(".coordinates rect[stroke]").count(), 0)
   await button("Статистика").click()
-  assert.equal(await button("Вместе").getAttribute("aria-pressed"), "true", "Return to the same player map")
+  assert.equal(await button("Напарник").getAttribute("aria-pressed"), "true", "Return to the same player map")
   // A small outcome group must remain easy to tap without overstating its value.
   // Use only the public replay and controlled outcome counts for this layout test.
   await page.route("**/analysis.json", async (route) => {
@@ -229,23 +247,16 @@ try {
   await page.setViewportSize({ width: 360, height: 800 })
   await page.reload()
   await button("Статистика").click()
-  const bars = page.locator(".barrow")
-  const widths = await bars.evaluateAll((elements) =>
-    elements.map((el) => el.querySelector(".bar").getBoundingClientRect().width),
-  )
-  assert.equal(widths.length, 4)
-  assert.ok(
-    widths[0] > 0 && Math.abs(widths[1] / widths[0] - 0.5) < 0.01,
-    "Two rallies must be twice the width of one",
-  )
-  assert.equal(widths[2], 0)
-  assert.ok(
-    await bars.evaluateAll((rows) => rows.every((r) => r.tagName === "BUTTON" && r.offsetHeight >= 44)),
-  )
-  assert.equal(await page.locator(".formation button").count(), 3)
-  await button("Только победы").click()
-  assert.equal(await bars.nth(1).isDisabled(), true)
-  await bars.first().click()
+  const loss = page.locator(".lossBreakdown button").first()
+  await loss.waitFor()
+  assert.match(await loss.innerText(), /1/)
+  assert.ok((await loss.boundingBox()).height >= 44)
+  const share = await loss
+    .locator(".rateBar > *")
+    .evaluate((el) => el.getBoundingClientRect().width / el.parentElement.getBoundingClientRect().width)
+  assert.ok(share > 0.99, "All classified losses account for the full bar")
+  await loss.tap()
+  await page.locator(".pickedList").waitFor()
   assert.equal(await page.locator(".rallies button").count(), 1)
   await page.unroute("**/analysis.json")
   await page.goto("/login/#new")

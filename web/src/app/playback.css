@@ -1,14 +1,219 @@
+.movie {
+  position: relative;
+  background: var(--frame-bg);
+  border-radius: var(--button);
+  overflow: hidden;
+  line-height: 0;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+.movie video {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 76dvh;
+  object-fit: contain;
+}
+.overlay {
+  z-index: 1;
+}
+.observations {
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 100%;
+  transform: translateX(-50%);
+}
+/* Playback and clip actions stay in the same place across rallies. */
+.transport {
+  background: var(--layer);
+  border-radius: var(--button);
+  padding: 4px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.transport .icon:not(:disabled):hover {
+  background: var(--rise);
+}
+.transport .icon:disabled {
+  cursor: default;
+  color: color-mix(in srgb, var(--muted), var(--bg) 44%);
+}
+.transport .now {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  justify-content: space-between;
+  line-height: 1.35;
+}
+.now b {
+  font-weight: 550;
+}
+.transport .switch {
+  margin-left: auto;
+}
+.switch {
+  position: relative;
+  cursor: pointer;
+  min-height: 44px;
+  gap: 6px;
+  border-radius: var(--button);
+  padding: 0 12px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  transition:
+    transform 150ms var(--motion),
+    background-color 160ms,
+    color 160ms;
+}
+.switch input[type="checkbox"] {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.switch:has(:checked) {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+}
+.switch:has(:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.switch svg {
+  pointer-events: none;
+}
+.switch input:checked + svg {
+  animation: confirm 245ms var(--motion);
+}
+.timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+  padding-inline: 6px;
+  min-height: 44px;
+  isolation: isolate;
+}
+.timeline:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.timeline input[type="range"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.timeRail {
+  height: 4px;
+  position: relative;
+  background: var(--line);
+  border-radius: 4px;
+}
+.timeRail span,
+.timeRail i,
+.timeRail b,
+.timeRail em {
+  position: absolute;
+  display: block;
+}
+.timeRail span {
+  inset: 0;
+  background: var(--accent);
+  transform-origin: left;
+  border-radius: inherit;
+}
+.timeRail i {
+  background: var(--muted);
+  height: 100%;
+}
+.timeRail b {
+  width: 3px;
+  top: -2px;
+  bottom: -2px;
+  border-radius: 3px;
+  transform: translateX(-50%);
+  background: var(--text);
+  z-index: 1;
+}
+.timeRail em {
+  width: 10px;
+  height: 10px;
+  top: 50%;
+  border-radius: 50%;
+  background: var(--accent);
+  z-index: 2;
+  translate: -50% -50%;
+  box-shadow: 0 0 0 2px var(--layer);
+  transition: scale 150ms var(--motion);
+}
+.timeline:focus-within em,
+.timeline:hover em {
+  scale: 1.2;
+}
+.timeline:active em {
+  scale: 1.45;
+}
+.transport {
+  flex-wrap: nowrap;
+}
+.transport .icon {
+  min-width: 44px;
+}
+.transport .switch {
+  flex-shrink: 0;
+}
+.transport .now small {
+  font-variant-numeric: tabular-nums;
+}
+.formation button:focus-visible {
+  outline-offset: -3px;
+}
+/* Hide encoded bars only. Video and observations retain the same source
+   origin and the same height, even for an in-clip phone rotation. */
+.movie.letterbox video {
+  height: 100%;
+  object-fit: cover;
+}
+.movie.portrait {
+  --max-film: 67svh;
+}
+.movie.portrait .guideTag {
+  max-width: calc(100% - 24px);
+}
+@media (max-width: 890px) {
+  .movie.portrait {
+    --max-film: 60svh;
+  }
+}
 .playback {
   container: playback / inline-size;
   min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
-  background: var(--bg);
-}
-.example .playback {
+  /* WebKit can retain the previous viewport's grid track after rotation,
+     leaving the play button outside the film. Let the film size the row. */
+  display: flex;
+  flex-direction: column;
+  gap: 0;
   background: var(--layer);
+  border-radius: var(--radius);
 }
+
 .screen {
   position: relative;
   min-width: 0;
@@ -35,12 +240,26 @@
 .screen:active .playCue {
   transform: scale(0.9);
 }
-.screen video:focus-visible {
+/* Native button minimums can stretch the WebKit video beyond its overlay. */
+.screenAction {
+  position: absolute;
+  inset: 0;
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  line-height: 0;
+  scale: none;
+}
+.screenAction:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: -3px;
   border-radius: var(--button);
 }
 .buffering {
+  pointer-events: none;
   position: absolute;
   top: 12px;
   left: 12px;
@@ -62,9 +281,6 @@
 .transport .startPlay {
   color: var(--accent);
   font-size: 23px;
-}
-.transport .startPlay svg {
-  animation: confirm 185ms var(--motion);
 }
 .transport .pace {
   position: relative;
@@ -89,6 +305,12 @@
 }
 .transport .pace:has(:focus-visible) {
   outline: 3px solid var(--accent);
+}
+.timeRail .fullMoment {
+  width: 5px;
+  height: 5px;
+  translate: -50% -1px;
+  border-radius: 1px;
 }
 @container playback (width < 620px) {
   .screen:not(:has(.floorZone)) .playCue {
@@ -154,6 +376,8 @@ body:has(.playback.expanded) {
   overscroll-behavior: none;
 }
 .playback.expanded {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   position: fixed;
   inset: 0;
   z-index: 20;
@@ -212,5 +436,102 @@ body:has(.playback.expanded) {
 @container playback (width < 300px) {
   .expanded .transport .now small {
     display: none;
+  }
+}
+.screen {
+  background: var(--frame-bg);
+  border-radius: var(--radius) var(--radius) 0 0;
+  overflow: hidden;
+}
+.movie {
+  border-radius: 0;
+}
+.transport {
+  border-radius: 0 0 var(--radius) var(--radius);
+  padding: 8px;
+  gap: 8px;
+}
+.transport .now {
+  font-size: 13px;
+  font-weight: 510;
+  white-space: nowrap;
+}
+.transport .now small {
+  font-size: 12px;
+}
+.transport .switch {
+  font-size: 13px;
+}
+.playback .pace:hover {
+  background: var(--rise);
+}
+.transport .startPlay {
+  border-radius: 50%;
+  color: var(--on);
+  background: var(--accent);
+  font-size: 18px;
+}
+.transport .startPlay:hover:not(:disabled) {
+  background: var(--text);
+  color: var(--bg);
+}
+.transport .settings .icon {
+  font-size: 20px;
+}
+.expanded,
+.expanded .screen {
+  border-radius: 0;
+}
+.playback:has(.screen:hover) .playCue {
+  background: var(--accent);
+  color: var(--on);
+}
+.playCue {
+  display: grid;
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--film-border);
+}
+.timeRail .tipTime {
+  width: 9px;
+  height: 9px;
+  background: var(--peach);
+  translate: -50% -2.5px;
+  rotate: 45deg;
+  border-radius: 2px;
+  z-index: 1;
+}
+@container playback (width < 620px) {
+  .playback .transport {
+    padding: 4px 8px 8px;
+    gap: 0;
+  }
+  .playback .pace {
+    min-width: 44px;
+  }
+  .transport .switch {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+  .transport .steps,
+  .transport .settings {
+    gap: 4px;
+  }
+}
+@container playback (width < 352px) {
+  .playback .transport {
+    padding-inline: 3px;
+  }
+  .transport .now small {
+    font-size: 11px;
+  }
+  .transport .switch svg {
+    display: none;
+  }
+  .transport .steps,
+  .transport .settings {
+    gap: 0;
+  }
+  .playback .transport .scale {
+    gap: 2px;
   }
 }

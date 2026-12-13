@@ -98,10 +98,19 @@ try {
     let end = 0
     for (const r of rallies) {
       assert.ok(end <= r.start && r.start < r.end && r.end <= m.duration + 0.01)
-      assert.equal(r.win, null)
+      if (r.win !== null) {
+        assert.equal(typeof r.win, "boolean")
+        assert.equal(r.estimate.win, r.win)
+        assert.ok(["service", "landing"].includes(r.estimate.source))
+      }
+      if (r.estimate) assert.equal(r.game, r.estimate.game)
       end = r.end
     }
-    for (const series of [players, shuttle, events, projections]) {
+    assert.equal(m.summary.labelled, rallies.filter((r) => r.win !== null).length)
+    assert.equal(m.summary.won, rallies.filter((r) => r.win === true).length)
+    const flight = m.report.flight ?? []
+    assert.equal(new Set([...shuttle, ...flight].map((p) => p[0])).size, shuttle.length + flight.length)
+    for (const series of [players, shuttle, flight, events, projections]) {
       assert.ok(series.every(([t], i) => t >= 0 && (!i || t >= series[i - 1][0]) && t <= m.duration + 0.01))
     }
     const camera = new Map(projections.map(([t, ...matrix]) => [t, matrix]))
@@ -131,6 +140,7 @@ try {
     await page.waitForFunction(() => document.querySelector(".movie video")?.readyState >= 2)
     if (m.report.viewports?.length) {
       const [start, stop] = m.report.viewports[0]
+      await page.getByLabel("Весь матч").check()
       await page.locator(".movie video").evaluate(
         (v, t) => {
           v.currentTime = t
@@ -155,24 +165,63 @@ try {
       }
     }
     await page.getByRole("button", { name: "Статистика", exact: true }).click()
-    const zone = page.locator(".map button:enabled").first()
+    const zone = page.locator(".mapFrame button:enabled").first()
     await zone.click()
-    await page.locator(".notice").waitFor()
-    await page.locator(".movie .foot").first().waitFor()
-    const activeZone = page.locator(".coordinates .mini rect[stroke]")
-    await activeZone.waitFor()
     await page.locator(".movie .floorZone").waitFor()
-    if ((await page.locator(".rallies button").count()) > 1) {
-      await page.getByRole("button", { name: "Следующий розыгрыш" }).click()
+    await page.locator(".movie .foot").first().waitFor()
+    const next = page.getByRole("button", { name: "Следующий эпизод" })
+    if (await next.isEnabled()) {
+      await next.click()
       await page.waitForFunction(() => !document.querySelector(".movie video").seeking)
-      await activeZone.waitFor()
       await page.locator(".movie .floorZone").waitFor()
-      await page.locator(".movie .foot").first().waitFor()
     }
+    await page.getByRole("button", { name: "Открыть розыгрыш" }).click()
+    await page.locator(".pickedList").waitFor()
+    await page.locator(".movie .floorZone").waitFor()
+    await page.locator(".movie .foot").first().waitFor()
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth),
       false,
     )
+    const actor = rallies.find((r) => r.estimate?.fault)?.estimate.fault
+    if (actor) {
+      // Verify that list summaries and player-filtered deep links match the
+      // automatically marked rallies in a fresh, disposable account.
+      const me = actor.player,
+        mate = actor.side.find((v) => v !== me) ?? null
+      const changed = await page.request.patch("/api/matches/" + id + "/settings?compact=true", {
+        ...request,
+        data: { me, mate, revision: m.revision },
+      })
+      assert.ok(changed.ok(), "Selecting measured player failed with " + changed.status())
+      const updated = await changed.json()
+      const faults = updated.report.rallies.filter(
+        (row) => row.estimate?.fault?.player === me && row.win === false,
+      )
+      const group = faults.filter((r) => r.estimate.fault.reason === actor.reason)
+      assert.ok(group.length)
+      assert.equal(updated.summary.errors?.[actor.reason], group.length)
+      await page.goto("/app/progress/")
+      const link = page.locator('.matchSamples a[href*="' + id + '#loss-"]')
+      const table = page.locator(".progressErrors .lossBreakdown")
+      await table.waitFor()
+      for (const item of await table.getByRole("button").all()) {
+        await item.click()
+        if (
+          (await link.getAttribute("href", { timeout: 850 }).catch(() => null))?.includes(
+            "#loss-" + actor.reason,
+          )
+        )
+          break
+      }
+      assert.equal((await link.getAttribute("href")).split("#")[1], "loss-" + actor.reason)
+      await link.click()
+      await page.locator(".pickedList").waitFor()
+      assert.equal(await page.locator(".rallies button").count(), group.length)
+      await page.waitForFunction(() => document.querySelector(".movie video")?.readyState >= 2)
+      assert.equal(await page.locator(".movie video").evaluate((v) => v.paused), true)
+      console.log("Player errors", index + 1, updated.summary.errors)
+    }
     console.log("Automatic report", index + 1, {
       seconds: Math.round(m.duration),
       elapsed: elapsed(),
@@ -180,6 +229,12 @@ try {
       rallies: rallies.length,
       points: shuttle.length,
       contacts: events.length,
+      additional: flight.length,
+      scored: m.summary.labelled,
+      games: m.summary.scores.map((r) => r.score),
+      portrait: players.filter(
+        (p) => p[4] !== null && m.report.viewports?.some(([a, b]) => p[0] >= a && p[0] < b),
+      ).length,
     })
   }
   assert.deepEqual(errors, [])

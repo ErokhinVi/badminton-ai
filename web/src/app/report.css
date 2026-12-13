@@ -1,0 +1,730 @@
+.report {
+  gap: 24px;
+}
+.scoreboard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.overview {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px 28px;
+  flex-wrap: wrap;
+}
+.overview > div {
+  min-width: 0;
+}
+.overview h1,
+.overview h2 {
+  font-size: clamp(28px, 2.4vw, 36px);
+  line-height: 1.15;
+  letter-spacing: -0.048em;
+  font-weight: 630;
+}
+.overview p {
+  display: flex;
+  align-items: center;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+  margin-top: 7px;
+  font-size: 14px;
+}
+.overview p > svg {
+  margin-left: 9px;
+  flex-shrink: 0;
+}
+.demoLabel {
+  display: inline-flex;
+  vertical-align: middle;
+  margin: 0 0 3px 4px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 540;
+  color: var(--accent);
+  background: var(--tint);
+  border-radius: 8px;
+  letter-spacing: 0;
+}
+.score {
+  font-size: 23px;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.overview {
+  justify-content: space-between;
+}
+.gameScore {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 6px 20px;
+  font-variant-numeric: tabular-nums;
+}
+.gameScore small {
+  grid-column: 1/-1;
+  text-align: right;
+  font-size: 12px;
+}
+.scoreTotals,
+.scoreGames {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.scoreTotals b {
+  font-size: 15px;
+  font-weight: 550;
+}
+.scoreTotals strong {
+  font-size: 24px;
+  letter-spacing: -0.04em;
+}
+.scoreGames {
+  gap: 6px;
+}
+.scoreGames .score {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--layer);
+  padding: 8px 11px;
+  font-size: 16px;
+  min-height: 40px;
+}
+.scoreGames .score:hover {
+  background: var(--tint);
+}
+.tabTarget {
+  scroll-margin-top: 12px;
+}
+.tabTarget {
+  position: relative;
+}
+.jumpAnchor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+.tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-radius: 16px;
+  background: var(--layer);
+  padding: 4px;
+  max-width: 100%;
+  width: 364px;
+  margin-bottom: 18px;
+}
+.tabs button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 550;
+  font-size: 15px;
+  min-height: 43px;
+  color: var(--muted);
+  border-radius: 12px;
+}
+.tabs button svg {
+  font-size: 19px;
+}
+.tabs button[aria-pressed="true"] {
+  color: var(--text);
+}
+.tabs button[aria-pressed="true"] svg {
+  color: var(--accent);
+}
+.tabs button small {
+  min-width: 18px;
+  font-size: 12px;
+  padding: 1px 5px;
+  color: var(--accent);
+  border-radius: 6px;
+  background: var(--tint);
+}
+.tabThumb {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: var(--rise);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--text) 6%, transparent),
+    0 3px 6px var(--shadow);
+}
+
+.report :is(.tabs, .queueMode, .segmented, .mapFrame, .lossBreakdown, .rallies) button:active,
+.report .phase:active,
+.matchCard:active,
+.options.segmented .pill:active {
+  scale: 1;
+  transform: none;
+}
+.replay {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(340px, 31%, 408px);
+  grid-template-areas: "film list" "film map";
+  gap: 16px 22px;
+  align-items: start;
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+}
+.replay > .stack:not(.playlist),
+.replay .player {
+  display: contents;
+}
+.replay > .stack > p {
+  grid-column: 1/-1;
+}
+.movieOptions,
+.studyPanel {
+  display: contents;
+}
+.replay .videoMain {
+  grid-area: film;
+}
+.replay .coordinates {
+  grid-area: map;
+}
+.replay .playlist {
+  grid-area: list;
+  min-width: 0;
+  gap: 10px;
+}
+.videoMain {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 12px;
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 14px;
+}
+.tools .icon {
+  border-color: var(--line);
+  font-size: 19px;
+  color: var(--muted);
+}
+
+.tools button.icon:first-of-type {
+  margin-left: auto;
+}
+.tools label.pointEdit,
+.queueHead label.filter {
+  position: relative;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  cursor: pointer;
+  color: var(--muted);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.tools label.pointEdit {
+  padding: 0 12px;
+  font-size: 14px;
+}
+.tools .pointEdit:hover,
+.queueHead .filter:is(:hover, .on) {
+  background: var(--rise);
+  color: var(--text);
+}
+.pointEdit select,
+.queueHead .filter select {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.pointEdit:focus-within,
+.filter:focus-within {
+  outline: 2px solid var(--accent);
+}
+.pairWarning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 10px 18px;
+  gap: 4px 12px;
+  color: var(--text);
+  font-size: 14px;
+  background: var(--tint);
+  border-radius: var(--button);
+}
+.pairWarning button {
+  color: var(--accent);
+  min-height: 44px;
+}
+.videoMain details summary {
+  font-size: 14px;
+  color: var(--muted);
+  padding-block: 8px;
+}
+.videoMain details .pill {
+  font-weight: 500;
+  min-height: 40px;
+}
+.tools a[aria-busy="true"] {
+  color: var(--accent);
+  background: var(--rise);
+  cursor: progress;
+}
+.exportStatus {
+  color: var(--text);
+  padding: 10px 12px;
+  border-radius: var(--button);
+  background: var(--layer);
+}
+
+.queueHead,
+.queueMode,
+.pickedList {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 5px;
+}
+.queueHead h3 {
+  margin-right: auto;
+  font-size: 17px;
+}
+.pickedList {
+  flex: 1;
+  justify-content: space-between;
+  background: var(--tint);
+  padding-left: 12px;
+  border-radius: 12px;
+  line-height: 1.2;
+  font-size: 14px;
+}
+.pickedList .mapReturn {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  min-height: 40px;
+  min-width: 0;
+  gap: 8px;
+  flex: 1;
+  color: inherit;
+  transition: color 0.18s ease;
+}
+.pickedList .mapReturn svg {
+  color: var(--accent);
+  flex: none;
+}
+.pickedList .mapReturn:is(:hover, :focus-visible) {
+  color: var(--accent);
+}
+.courtExplore {
+  scroll-margin-top: 16px;
+}
+.queueHead label.filter,
+.queueHead .icon {
+  min-width: 38px;
+  min-height: 40px;
+  height: 40px;
+  width: 38px;
+  font-size: 18px;
+  flex: none;
+}
+.queueHead label.filter {
+  border-color: transparent;
+}
+.queueMode {
+  border-radius: 13px;
+  background: var(--layer);
+  padding: 3px;
+  flex: 1;
+  gap: 0;
+}
+.queueMode button {
+  justify-content: center;
+  border-radius: 10px;
+  flex: 1 1 auto;
+  min-height: 36px;
+  font-size: 14px;
+  font-weight: 520;
+  gap: 6px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.queueMode button[aria-pressed="true"] {
+  color: var(--text);
+}
+.queueMode button[aria-pressed="true"] small {
+  color: var(--accent);
+}
+.queueMode small {
+  font-size: 12px;
+}
+.queueThumb {
+  background: var(--rise);
+  border-radius: 10px;
+}
+.filterTag {
+  color: var(--accent);
+  font-size: 13px;
+  min-height: 32px;
+}
+.rallies {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: auto;
+  gap: 6px;
+  padding: 1px 5px 1px 1px;
+  max-height: clamp(222px, 30vh, 330px);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+}
+.expandList {
+  display: none;
+}
+.rallies button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 14px;
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 72px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--layer);
+  border: 1px solid var(--separator);
+  scroll-snap-align: start;
+  scroll-margin-inline-start: 2px;
+}
+.rallies button:focus-visible {
+  outline-offset: -3px;
+}
+.rallies button[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 53%, var(--line));
+  background: var(--tint);
+}
+.rallyNumber {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 630;
+  flex: none;
+  width: 31px;
+  height: 31px;
+  background: var(--rise);
+}
+[aria-pressed="true"] > .rallyNumber {
+  background: var(--accent);
+  color: var(--on);
+}
+.rallyTimes,
+.rallyResult {
+  display: grid;
+  gap: 4px;
+}
+.rallyTimes b {
+  font-weight: 560;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.rallyTimes small,
+.rallyResult small {
+  font-size: 12px;
+}
+.rallyResult {
+  text-align: right;
+  margin-left: auto;
+  font-size: 12px;
+}
+.won {
+  color: var(--won);
+}
+.lost {
+  color: var(--lost);
+}
+.rallies button:has(.won, .lost) {
+  gap: 9px;
+  padding-inline: 12px;
+}
+.rallies button:not([aria-pressed="true"]):hover {
+  background: var(--rise);
+}
+
+.rallyTimes small {
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.rallyTimes small svg {
+  color: var(--accent);
+}
+.rallyResult {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rallyResult > b {
+  font-size: 15px;
+}
+.rallyResult small {
+  font-size: 11px;
+}
+.rallies button {
+  transition:
+    background 0.22s ease-out,
+    border-color 0.22s ease-out;
+}
+.rallyNumber {
+  transition:
+    color 0.22s ease-out,
+    background 0.22s ease-out;
+}
+.playlist .queueHead .icon {
+  border: 1px solid var(--line);
+}
+.reportPane {
+  min-width: 0;
+}
+@media (min-width: 720px) {
+  .replay:has(.movie.portrait):has(.coordinates, .coachAction, .wristChecks) {
+    grid-template-columns: minmax(0, 0.91fr) minmax(0, 1fr);
+    grid-template-areas: "film study" "list list";
+    grid-template-rows: auto auto;
+    gap: 14px;
+  }
+  .replay:has(.movie.portrait) .studyPanel:not(:empty) {
+    grid-area: study;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+  .studyPanel .coachAction {
+    grid-template-columns: minmax(0, 1fr);
+    padding: clamp(14px, 1.3vw, 20px);
+    gap: 10px;
+  }
+  .studyPanel .coachHead h3 {
+    font-size: clamp(20px, 1.55vw, 24px);
+  }
+  .studyPanel .coachAction p {
+    font-size: 15px;
+    line-height: 1.43;
+  }
+  .studyPanel .coachBtns {
+    grid-row: 3;
+    justify-content: space-between;
+  }
+  .studyPanel:has(.coachAction) .coordinates {
+    gap: 8px;
+    padding: 14px;
+  }
+  .studyPanel:has(.coachAction) .courtPlane {
+    width: 100%;
+    max-width: 360px;
+    align-self: center;
+  }
+  .studyPanel:has(.coachAction) .distancePanel {
+    order: -1;
+    border-block: 0;
+    margin: 0;
+    padding: 0 0 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .studyPanel:has(.coachAction) .distanceValue {
+    top: 5px;
+  }
+}
+@media (min-width: 1090px) {
+  .replay:has(.movie.portrait):has(.coordinates, .coachAction, .wristChecks) {
+    grid-template-columns: minmax(298px, 0.94fr) minmax(322px, 1.05fr) minmax(310px, 0.95fr);
+    grid-template-areas: "film study list";
+    grid-template-rows: auto;
+  }
+  .replay:has(.movie.portrait) .rallies {
+    max-height: clamp(405px, 73svh, 920px);
+  }
+}
+@media (min-width: 891px) and (max-width: 1089px) {
+  .replay:has(.movie.portrait) .rallies {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .replay:has(.movie.portrait) .queueMode {
+    max-width: 340px;
+  }
+}
+@media (max-width: 719px) {
+  .replay:has(.movie.portrait):has(.coachAction) {
+    grid-template-areas: "film" "advice" "options" "list" "map";
+  }
+  .replay:has(.movie.portrait):has(.coachAction) .videoMain {
+    display: contents;
+  }
+  .replay:has(.movie.portrait) .playback {
+    grid-area: film;
+  }
+  .replay:has(.movie.portrait) .coachAction {
+    grid-area: advice;
+  }
+  .replay:has(.movie.portrait) .movieOptions {
+    grid-area: options;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .replay:has(.movie.portrait) .movieOptions:empty {
+    display: none;
+  }
+}
+@media (max-width: 1090px) {
+  .replay {
+    grid-template-columns: minmax(0, 1fr) 324px;
+    column-gap: 14px;
+  }
+  .queueMode button {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .rallyTimes b {
+    font-size: 13px;
+  }
+}
+@media (max-width: 890px) {
+  .replay {
+    grid-template-areas: "film" "list" "map";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+  .gameScore small {
+    text-align: left;
+  }
+  .queueMode {
+    max-width: 305px;
+  }
+  .expandList {
+    display: inline-flex;
+    margin-left: auto;
+  }
+  .rallies {
+    flex-direction: row;
+    gap: 9px;
+    max-height: none;
+    scroll-snap-type: x proximity;
+    padding: 2px 2px 8px;
+    overscroll-behavior: auto;
+  }
+  .rallies button {
+    flex: 0 0 min(318px, 92%);
+  }
+  .rallies.allRallies {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
+    max-height: 394px;
+    scroll-snap-type: none;
+  }
+  .report {
+    gap: 16px;
+  }
+}
+@media (max-width: 600px) {
+  .overview {
+    gap: 12px;
+  }
+  .overview h1,
+  .overview h2 {
+    font-size: 25px;
+  }
+  .overview p {
+    font-size: 13px;
+  }
+  .gameScore {
+    gap: 4px 12px;
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .gameScore small {
+    width: 100%;
+  }
+  .scoreGames .score {
+    font-size: 14px;
+    padding: 6px 9px;
+    min-height: 36px;
+  }
+  .scoreTotals strong {
+    font-size: 18px;
+  }
+  .scoreTotals {
+    gap: 7px;
+  }
+  .tabs {
+    width: 100%;
+    margin-bottom: 13px;
+  }
+  .tabs button {
+    font-size: 14px;
+  }
+  .tools {
+    gap: 5px;
+  }
+  .tools label.pointEdit {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  .tools .switch {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .tools .icon {
+    font-size: 17px;
+    width: 38px;
+    height: 41px;
+    min-height: 41px;
+  }
+  .queueHead {
+    gap: 3px;
+  }
+  .queueHead .icon,
+  .queueHead label.filter {
+    min-width: 35px;
+    width: 35px;
+    min-height: 38px;
+    height: 38px;
+  }
+  .rallyResult small {
+    font-size: 11px;
+  }
+  .replay {
+    row-gap: 12px;
+  }
+}
+@media (max-width: 365px) {
+  .queueMode small {
+    display: none;
+  }
+  .queueMode button {
+    font-size: 12px;
+  }
+}

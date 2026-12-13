@@ -469,7 +469,8 @@ def test_legacy_revision_upgrade_and_manual_loss(db_path, mov, monkeypatch):
         assert result["summary"]["scores"] == [{"game": 1, "score": [0, 1]}]
 
 
-def test_removing_active_job(client, mov, monkeypatch, db_path):
+@pytest.mark.parametrize("file_gone", [False, True])
+def test_removing_active_job(client, mov, monkeypatch, db_path, caplog, file_gone):
     register(client)
     url = upload(client, mov)
     started, release = threading.Event(), threading.Event()
@@ -478,6 +479,8 @@ def test_removing_active_job(client, mov, monkeypatch, db_path):
         progress(0.5, "В работе")
         started.set()
         release.wait(5)
+        if file_gone:
+            raise FileNotFoundError(path)
         progress(1, "Завершение")
 
     monkeypatch.setattr(analysis, "analyze", blocked)
@@ -490,6 +493,7 @@ def test_removing_active_job(client, mov, monkeypatch, db_path):
     finally:
         release.set()
     app.state.jobs.analyses.submit(lambda: None).result(timeout=5)
+    assert "Job failed for match" not in caplog.text
     assert client.get(url).status_code == 404
     assert not list((db_path / "media").iterdir())
     with app.state.store.connect() as db:
@@ -691,3 +695,29 @@ def test_clear_identity_preserves_manual_teams():
     Settings(me=0, mate=1).apply(config)
     Settings(me=2).apply(config)
     assert config["mate"] == 3
+
+
+def test_repeated_calibration_keeps_player_and_score_edits(client, mov, monkeypatch):
+    register(client)
+    url = upload(client, mov)
+    game = client.get(url).json()
+    owner = client.patch(url + "/settings", json={"me": 1, "mate": 0, "revision": game["revision"]}).json()
+    assert owner["config"]["me"] == 1
+    edited = edit_game(
+        client, url, [{"start": 0.15, "end": 1.2, "game": 1, "win": False, "serve": True, "mine": True}]
+    )
+
+    def rearrange(path, progress):
+        location = fake_location(path, progress)
+        location["players"].reverse()
+        return location
+
+    monkeypatch.setattr(analysis, "calibrate", rearrange)
+    params = {"automatic": True, "revision": edited["revision"]}
+    assert client.post(url + "/analyze", json=params).status_code == 200
+    updated = wait_for(client, url, "ready")
+    assert updated["revision"] != edited["revision"] and not updated["error"]
+    assert updated["config"]["me"] == updated["report"]["me"] == 2
+    assert updated["config"]["mate"] == updated["report"]["mate"] == 3
+    assert updated["report"]["rallies"] == edited["report"]["rallies"]
+    assert updated["summary"]["mine"] == [0, 1]

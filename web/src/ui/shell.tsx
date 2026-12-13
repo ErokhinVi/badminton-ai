@@ -2,14 +2,13 @@
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { createContext, useCallback, useContext, useEffect, useState, useRef, ReactNode } from "react"
-import { ChartLineUp, UserCircle, FilmSlate, UploadSimple, X } from "@phosphor-icons/react/ssr"
+import { ChartLine, CircleUserRound, Clapperboard, Upload as UploadIcon, X } from "lucide-react"
 import { Game, User, working, matchURL } from "@/data/game"
 import { api, ApiError } from "@/data/api"
 import { send } from "@/data/transfer"
 import { changed, watchTabs } from "@/data/tabs"
 import { t } from "@/data/ru"
 import { Brand } from "./common"
-import { StylePicker } from "./styles"
 import { Upload } from "./upload"
 import { Meter } from "./progress"
 import Loading from "@/app/app/loading"
@@ -322,20 +321,19 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="limit row">
             <Brand app />
             <nav aria-label="Приложение">
-              {[FilmSlate, ChartLineUp, UserCircle].map((Icon, i) => {
+              {[Clapperboard, ChartLine, CircleUserRound].map((Icon, i) => {
                 const href = ["/app/", "/app/progress/", "/app/profile/"][i],
                   active = i === 0 ? !/progress|profile/.test(path) : path.includes(href.slice(0, -1))
                 return (
                   <Link key={href} href={href} aria-current={active ? "page" : undefined}>
-                    <Icon weight={active ? "fill" : "regular"} size={21} />
+                    <Icon strokeWidth={active ? 2.45 : 1.9} size={21} />
                     {t.nav[i]}
                   </Link>
                 )
               })}
             </nav>
-            <StylePicker />
             <button className="btn gold upload" aria-label={t.upload} onClick={upload}>
-              <UploadSimple size={19} />
+              <UploadIcon size={19} />
               <span>{transferring ? Math.floor(sending * 100) + "%" : t.upload}</span>
             </button>
             <Link
@@ -344,7 +342,7 @@ export function Shell({ children }: { children: ReactNode }) {
               aria-label={t.nav[2]}
               style={profile.photo ? { backgroundImage: "url(" + profile.photo + ")" } : {}}
             >
-              {!profile.photo && profile.name[0]}
+              {!profile.photo && <span aria-hidden="true">{profile.name[0]?.toLocaleUpperCase()}</span>}
             </Link>
           </div>
         </header>
@@ -366,7 +364,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <div className="row spread" role="alert">
               {failure}
               <button aria-label="Закрыть сообщение" className="icon" onClick={() => fail("")}>
-                <X />
+                <X size="1em" />
               </button>
             </div>
           )}

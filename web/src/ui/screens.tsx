@@ -1,17 +1,11 @@
 "use client"
 import Link from "next/link"
+import { AnimatedGroup } from "@/components/ui/animated-group"
 import { useSearchParams } from "next/navigation"
 import { useEffect, useState } from "react"
-import {
-  ArrowRight,
-  ArrowLeft,
-  UploadSimple,
-  Trash,
-  ArrowsDownUp,
-  FilmStrip,
-} from "@phosphor-icons/react/ssr"
-import { Game, matchInfo, format, matchURL, working, pct, score, stamp, today, Summary } from "@/data/game"
-import { points, t } from "@/data/ru"
+import { ChevronLeft, Upload, Trash, ListFilter, Film, Play } from "lucide-react"
+import { Game, matchInfo, matchTitle, format, matchURL, working, pct, score, stamp } from "@/data/game"
+import { points, repetitions, t } from "@/data/ru"
 import { api } from "@/data/api"
 import { changed } from "@/data/tabs"
 import { Select, Modal } from "./common"
@@ -26,31 +20,46 @@ function Card({ m }: { m: Game }) {
   const image = "/cover?at=" + (m.config?.at ?? "preview")
   return (
     <Link href={matchURL(m.id)} className="matchCard">
-      <div className="poster">
+      <div className={s?.repetitions ? "poster trainingCover" : "poster"}>
         {preview ? (
           <img loading="lazy" src={"/api/matches/" + m.id + image} alt="" />
         ) : working(m) ? (
           <CourtPreview />
         ) : (
-          <FilmStrip size={44} weight="light" />
+          <Film size={44} strokeWidth={1.5} />
+        )}
+        {m.status === "ready" && (
+          <i className="cardPlay">
+            <Play fill="currentColor" size={20} />
+          </i>
         )}
         <span>{stamp(m.duration)}</span>
       </div>
       <div className="stack">
         {(!!m.repeated || matchInfo(m)) && (
-          <small>{[!!m.repeated && "Копия", matchInfo(m)].filter(Boolean).join(" · ")}</small>
+          <small>
+            {m.repeated ? "Копия, " : ""}
+            {matchInfo(m)}
+          </small>
         )}
-        <h3>{m.title}</h3>
+        <h3>{matchTitle(m)}</h3>
         {m.status === "ready" && s ? (
           <div className="summaryLine">
-            <b>{s.labelled ? score(s) : points(s.count)}</b>
-            {s.labelled > 0 && <small>{points(s.count)}</small>}
+            {s.result && m.config?.me != null && (
+              <b className={s.result}>{s.result === "won" ? "Победа" : "Поражение"}</b>
+            )}
+            <b>
+              {s.repetitions
+                ? repetitions(s.repetitions)
+                : s.labelled
+                  ? (s.estimated ? "≈ " : "") + score(s)
+                  : points(s.count)}
+            </b>
           </div>
         ) : (
           <Job m={m} compact />
         )}
       </div>
-      <ArrowRight size={24} />
     </Link>
   )
 }
@@ -59,11 +68,15 @@ export function Matches() {
   const [abandon, confirm] = useState<string>()
   const [filter, set] = useState(0),
     [asc, flip] = useState(false)
-  const current = matches.filter((m) => !m.repeated && m.summary && m.date >= today(30))
-  const total = (key: "count" | "won" | "labelled") =>
-    current.reduce((s, m) => s + (m.summary?.[key] || 0), 0)
+  const categories = ["Все", "Пары", "Одиночка"]
+  if (matches.some((m) => m.summary?.repetitions)) categories.push("Тренировки")
+  const selection = categories[filter] ? filter : 0
   const list = matches
-    .filter((m) => !filter || m.config?.players.length === (filter === 2 ? 2 : 4))
+    .filter(
+      (m) =>
+        !selection ||
+        (selection === 3 ? !!m.summary?.repetitions : m.config?.players.length === (selection === 2 ? 2 : 4)),
+    )
     .sort((a, b) => Number(working(b)) - Number(working(a)) || (asc ? 1 : -1) * a.date.localeCompare(b.date))
   const primary = list.filter((m) => !m.repeated)
   const copies = list.filter((m) => m.repeated)
@@ -74,8 +87,8 @@ export function Matches() {
           {partials.map((file) => (
             <div className="row spread wrap" key={file.id}>
               <button className="inline" onClick={upload}>
-                <UploadSimple size={20} />
-                Продолжить загрузку · {pct(file.offset, file.size)} из{" "}
+                <Upload size={20} />
+                Продолжить загрузку {pct(file.offset, file.size)} из{" "}
                 {(file.size / 1024 ** 2).toLocaleString("ru-RU", { maximumFractionDigits: 0 })} МБ
               </button>
               <button className="icon danger" onClick={() => confirm(file.id)} aria-label="Отменить загрузку">
@@ -88,7 +101,7 @@ export function Matches() {
       )}
       {abandon && (
         <Modal close={() => confirm(undefined)}>
-          <h2 id="modal-heading">Отменить загрузку ?</h2>
+          <h2 id="modal-heading">Отменить загрузку?</h2>
           <p>Если решите загрузить это видео позже, придется начать с начала.</p>
           <button
             className="btn danger"
@@ -106,62 +119,59 @@ export function Matches() {
         <section className="empty enter">
           <div className="stack">
             <h1>Ваш первый матч</h1>
-            <p>
-              Выберите запись с телефона или перетащите файл сюда. Найдем корт и разделим игру на розыгрыши.
-            </p>
+            <p>Перетащите запись сюда</p>
             <div className="stack emptyAction">
               <button className="btn gold" onClick={upload}>
-                <UploadSimple size={22} />
+                <Upload size={22} />
                 Выбрать видео
               </button>
-              <small>MP4 или MOV до 4 ГБ. С согласия участников.</small>
+              <small>MP4 или MOV до 4 ГБ</small>
             </div>
-            <Link className="inline txt" href="/#example">
-              Посмотреть пример
-            </Link>
           </div>
-          <img src="/0.webp" alt="Парный матч на корте" />
+          <Link className="sampleLink" href="/#example">
+            <img src="/0.webp" alt="Парный матч на корте" />
+            <span>
+              <Play fill="currentColor" size={17} /> Смотреть пример
+            </span>
+          </Link>
         </section>
       ) : (
         <>
           <div className="row spread wrap libraryHead">
             <div>
               <h1>Мои матчи</h1>
-              {!!current.length && (
-                <p className="month">
-                  За 30 дней {points(total("count"))}
-                  {total("labelled") > 0 &&
-                    ", " +
-                      pct(total("won"), total("labelled")) +
-                      " побед из " +
-                      total("labelled") +
-                      " отмеченных"}
-                </p>
-              )}
             </div>
             {matches.length > 1 && (
               <div className="row spread libraryFilters">
-                <Select labels={["Все", "Пары", "Одиночка"]} value={filter} onChange={set} />
-                <button className="inline sort" aria-label="Изменить порядок" onClick={() => flip(!asc)}>
-                  <ArrowsDownUp size={20} />
+                <Select labels={categories} value={selection} onChange={set} />
+                <button
+                  className="inline sort"
+                  aria-label="Изменить порядок"
+                  title={asc ? "Сначала старые" : "Сначала новые"}
+                  aria-pressed={asc}
+                  onClick={() => flip(!asc)}
+                >
+                  <ListFilter size={20} />
                   <span>{asc ? "Сначала старые" : "Сначала новые"}</span>
                 </button>
               </div>
             )}
           </div>
-          <div className="matches enter">
+          <AnimatedGroup className="matches" preset="slide">
             {(primary.length ? primary : list).map((m) => (
               <Card key={m.id} m={m} />
             ))}
-          </div>
+          </AnimatedGroup>
           {!!primary.length && !!copies.length && (
             <details className="copies">
-              <summary>Копии записей · {copies.length}</summary>
-              <div className="matches enter">
+              <summary>
+                Копии записей <span className="metaCount">{copies.length}</span>
+              </summary>
+              <AnimatedGroup className="matches" preset="slide">
                 {copies.map((m) => (
                   <Card key={m.id} m={m} />
                 ))}
-              </div>
+              </AnimatedGroup>
             </details>
           )}
           {!list.length && <p>Нет матчей в этом формате</p>}
@@ -260,7 +270,7 @@ export function Match() {
     <>
       <div className="row spread controls">
         <Link className="inline" href="/app/">
-          <ArrowLeft />
+          <ChevronLeft size="1em" />
           Матчи
         </Link>
         {game && ready && data?.report && (
@@ -319,13 +329,18 @@ export function Match() {
         <>
           {game.error && <p role="alert">{game.error}</p>}
           {!!game.repeated && <small>Вы открыли копию. В прогрессе этот матч учтен один раз.</small>}
-          {!canChoose && (
+          {!canChoose && !data.report.practice && (
             <p className="notice">
               Корт виден не полностью. Посмотрите видео и найденные отрезки. Для карты позиций уточните
               границы в настройках матча.
             </p>
           )}
-          <Report key={game.id} m={{ ...data, ...game, report: data.report }} saved={save} />
+          <Report
+            key={game.id}
+            m={{ ...data, ...game, report: data.report }}
+            saved={save}
+            pairSettings={<MatchOptions game={data} saved={save} changePair />}
+          />
         </>
       ) : (
         <section className={"work enter" + (canChoose && workingView ? " hasFrame" : "")}>
@@ -353,99 +368,13 @@ export function Match() {
       )}
       {confirm && (
         <Modal close={() => ask(false)}>
-          <h2 id="modal-heading">Удалить матч и видео ?</h2>
+          <h2 id="modal-heading">Удалить матч и видео?</h2>
           <p>Ссылки на клипы перестанут работать.</p>
           <button className="btn danger" disabled={busy} onClick={remove}>
             Удалить
           </button>
           <button onClick={() => ask(false)}>Отмена</button>
         </Modal>
-      )}
-    </>
-  )
-}
-export function Progress() {
-  const { matches } = useApp(),
-    [period, set] = useState(1)
-  const games = matches
-    .filter(
-      (m) =>
-        !m.repeated &&
-        m.status === "ready" &&
-        m.summary &&
-        (period === 2 || m.date >= today([30, 90][period])),
-    )
-    .reverse()
-    .sort((a, b) => a.date.localeCompare(b.date))
-  const metrics: [string, string, (s: Summary) => number | null][] = [
-    ["Победы в отмеченных розыгрышах", "%", (s) => (s.labelled ? (100 * s.won) / s.labelled : null)],
-    ["Розыгрыш в среднем", " с", (s) => s.avgSeconds ?? null],
-    ["Проигрыши из задней трети", "%", (s) => (s.mappedLost ? (100 * s.rearLost) / s.mappedLost : null)],
-    ["Пара друг за другом", "%", (s) => (s.front + s.side ? (100 * s.front) / (s.front + s.side) : null)],
-  ]
-  return (
-    <>
-      <h1>Прогресс</h1>
-      <Select labels={["Месяц", "Три месяца", "Все время"]} value={period} onChange={set} />
-      {games.length < 3 ? (
-        <section className="stack">
-          <h2>Для сравнения нужно три матча</h2>
-          <p>
-            В этом периоде разобрано {games.length} из 3.
-            {matches.some((m) => m.repeated) && " Повторные загрузки учитываются один раз."}
-          </p>
-          <Link className="inline txt" href="/app/">
-            Мои матчи <ArrowRight />
-          </Link>
-        </section>
-      ) : (
-        <div className="cols">
-          {metrics.map(([name, unit, metric], i) => {
-            const data = games.flatMap((g) => {
-              const n = metric(g.summary!)
-              return n === null ? [] : [{ g, n }]
-            })
-            const max = unit === "%" ? 100 : Math.max(...data.map((x) => x.n), 1)
-            const diff = data.length > 1 ? +(data.at(-1)!.n - data.at(-2)!.n).toFixed(1) : null
-            return (
-              <section className="panel stack" key={name}>
-                <h3>{name}</h3>
-                {diff !== null && (
-                  <p>
-                    {diff > 0 ? "+" : ""}
-                    {diff.toLocaleString("ru-RU")} {unit === "%" ? "п. п." : "с"} к прошлому матчу с данными
-                  </p>
-                )}
-                {data.length ? (
-                  <div className="graph">
-                    {data.map(({ g, n }) => (
-                      <Link key={g.id} title={g.title} href={matchURL(g.id)}>
-                        <b>
-                          {n.toLocaleString("ru-RU", { maximumFractionDigits: 1 })}
-                          {unit}
-                        </b>
-                        <div>
-                          <i style={{ transform: "scaleY(" + n / max + ")" }} />
-                        </div>
-                        <small>{g.date.slice(5).split("-").reverse().join(".")}</small>
-                      </Link>
-                    ))}
-                  </div>
-                ) : (
-                  <p>
-                    {i === 3
-                      ? "Нужны позиции обоих партнеров"
-                      : i === 1
-                        ? "Нет данных о длине розыгрышей"
-                        : i === 2
-                          ? "Нужны проигранные розыгрыши с видимой позицией в конце."
-                          : "Отметьте исходы в отчете"}
-                  </p>
-                )}
-              </section>
-            )
-          })}
-        </div>
       )}
     </>
   )

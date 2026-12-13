@@ -11,6 +11,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 
 from . import media
+from .scoring import apply_estimates, select_player
 from .storage import Store, encode, has_edits, restore_previous
 
 logger = logging.getLogger(__name__)
@@ -18,6 +19,83 @@ logger = logging.getLogger(__name__)
 
 class Interrupted(Exception):
     """Keep the durable job for next startup, unless its match has been deleted."""
+
+
+def lineup_map(before, after, positions=()):
+    """Map old to new player numbers only with unique matches on one frame.
+
+    A court rescan can give the same four players different indices. Compare
+    image coordinates, never the court coordinates that were recalibrated.
+    """
+    original = before.get("players", [])
+    current = after.get("players", [])
+    if not original or len(original) != len(current):
+        return None
+    if before.get("at") != after.get("at"):
+        at = before.get("at")
+        if at is None:
+            return None
+        rows = [p for p in positions if 0 <= p[1] < len(current) and p[6] >= 0.55 and abs(p[0] - at) <= 0.09]
+        if not rows:
+            return None
+        t = min(rows, key=lambda p: abs(p[0] - at))[0]
+        frame = {p[1]: p[2:4] for p in rows if p[0] == t}
+        if len(frame) != len(current):
+            return None
+        current = [frame[i] for i in range(len(original))]
+    result = {}
+    for i, (x, y) in enumerate(original):
+        matches = [j for j, (u, v) in enumerate(current) if (x - u) ** 2 + (y - v) ** 2 <= 0.024**2]
+        if len(matches) != 1 or matches[0] in result.values():
+            return None
+        result[i] = matches[0]
+    return result
+
+
+def map_selection(config, ids):
+    selection = {key: ids[config[key]] if config.get(key) is not None else None for key in ("me", "mate")}
+    if config.get("side"):
+        pair = {ids[i] for i in config["side"]}
+        selection["side"] = sorted(pair if 0 in pair else set(ids) - pair)
+    return selection
+
+
+def restore_edits(report, prior, selected, score_team):
+    """Keep edits on the team they describe, even if the user switches players."""
+    ids = lineup_map(prior, selected, report.get("players", ()))
+    report.pop("scoreTeam", None)
+    if ids is None:
+        if any(r.get("review") for r in report["rallies"]):
+            # Leave the last complete review intact if we cannot establish
+            # identity. The normal reanalysis rollback also restores its media.
+            raise ValueError("Cannot align reviewed players after recalibration")
+        for rally in report["rallies"]:
+            rally.pop("servedBy", None)
+            if estimate := rally.get("estimate"):
+                estimate["server"] = None
+                estimate.pop("fault", None)
+        report.update(me=selected["me"], mate=selected.get("mate"))
+        return
+    if score_team:
+        report["scoreTeam"] = [ids[i] for i in score_team]
+    for rally in report["rallies"]:
+        note = rally.get("review")
+        fault = (rally.get("estimate") or {}).get("fault")
+        for mark in (note, fault):
+            if mark:
+                mark["side"] = [ids[i] for i in mark["side"]]
+        for obj, key in (
+            (rally, "servedBy"),
+            (rally.get("estimate"), "server"),
+            (note, "player"),
+            (fault, "player"),
+            (note and note.get("cue"), "player"),
+        ):
+            if obj and obj.get(key) is not None:
+                obj[key] = ids[obj[key]]
+    identity = map_selection(prior, ids)
+    report.update(me=identity["me"], mate=identity["mate"])
+    select_player(report, selected["me"], selected.get("mate"))
 
 
 def update_auto_hits(report):
@@ -34,7 +112,7 @@ def fingerprint(path, progress):
         while block := f.read(4 << 20):
             digest.update(block)
             progress(0.18, "Проверяем запись")
-    return digest.hexdigest(), hashlib.sha256(b"court-v6" + digest.digest()).hexdigest()
+    return digest.hexdigest(), hashlib.sha256(b"court-v12" + digest.digest()).hexdigest()
 
 
 def _cover(path, at):
@@ -139,15 +217,18 @@ class Jobs:
             if not location and row["reprocessing"]:
                 # An optional rescan cannot take away a previously working court.
                 raise ValueError("Court not found during reanalysis")
+            previous_config = json.loads(row["previous_config"] or "{}")
             config = {
                 "title": row["title"],
                 "date": row["date"],
                 "automatic": True,
                 "me": None,
                 "mate": None,
-                "opponents": json.loads(row["previous_config"] or "{}").get("opponents", []),
+                "opponents": previous_config.get("opponents", []),
                 **(location or {"at": 0, "corners": [], "players": []}),
             }
+            if ids := lineup_map(previous_config, config):
+                config.update(map_selection(previous_config, ids))
             with self.store.connect(write=True) as db:
                 if not db.execute(
                     "UPDATE matches SET config=?,auto_key=?,recording_key=? WHERE id=?",
@@ -170,7 +251,8 @@ class Jobs:
         progress(0.998, "Собираем отчет")
         with self.store.connect(write=True) as db:
             current = db.execute(
-                "SELECT m.config, r.rallies FROM matches m LEFT JOIN reanalysis r ON r.match_id=m.id "
+                "SELECT m.config, r.rallies, json_extract(r.report, '$.scoreTeam') AS score_team "
+                "FROM matches m LEFT JOIN reanalysis r ON r.match_id=m.id "
                 "WHERE m.id=?",
                 (mid,),
             ).fetchone()
@@ -181,7 +263,13 @@ class Jobs:
                 # Even an empty list is intentional when the user removed every rally.
                 report.update(edited=True, rallies=json.loads(current["rallies"]))
                 update_auto_hits(report)
-            report.update(me=selected["me"], mate=selected.get("mate"), revision=uuid4().hex)
+                prior = json.loads(row["previous_config"] or "{}")
+                score_team = json.loads(current["score_team"] or "null")
+                restore_edits(report, prior, selected, score_team)
+            else:
+                report.update(me=selected["me"], mate=selected.get("mate"))
+                apply_estimates(report)
+            report["revision"] = uuid4().hex
             report["summary"] = summarize(report)
             db.execute(
                 "UPDATE matches SET status='ready', progress=1, stage='Разбор готов', "
@@ -250,7 +338,6 @@ class Jobs:
         except Interrupted:
             return
         except Exception as exc:
-            logger.exception("Job failed for match %s", mid)
             if isinstance(exc, HTTPException):
                 message = exc.detail
             elif preparing:
@@ -258,6 +345,11 @@ class Jobs:
             else:
                 message = "Не удалось закончить разбор. Видео сохранено, можно повторить."
             with self.store.connect(write=True) as db:
+                # A delete can race a file read before the next progress()
+                # checkpoint. This is cancellation, not a failed analysis.
+                if not db.execute("SELECT 1 FROM matches WHERE id=?", (mid,)).fetchone():
+                    return
+                logger.exception("Job failed for match %s", mid)
                 if not preparing and restore_previous(db, mid):
                     return
                 db.execute(

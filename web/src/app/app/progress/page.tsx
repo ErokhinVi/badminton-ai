@@ -1,1 +1,1 @@
-export { Progress as default } from "@/ui/screens"
+export { Progress as default } from "@/ui/trends"

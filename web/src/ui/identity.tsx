@@ -1,6 +1,6 @@
 "use client"
 import { useState } from "react"
-import { Check, Crosshair, SlidersHorizontal, UserFocus, Scan } from "@phosphor-icons/react/ssr"
+import { Check, Crosshair, SlidersHorizontal, ScanFace, Scan } from "lucide-react"
 import { api } from "@/data/api"
 import { Game, Config, today, stamp, format } from "@/data/game"
 import { Modal } from "./common"
@@ -11,7 +11,12 @@ import { useApp } from "./shell"
 type Props = { game: Game; saved: (game: Game) => void }
 type Dialog = "person" | "settings" | "court"
 
-export function MatchOptions({ game, saved, person = false }: { person?: boolean } & Props) {
+export function MatchOptions({
+  game,
+  saved,
+  person = false,
+  changePair = false,
+}: { person?: boolean; changePair?: boolean } & Props) {
   const [dialog, open] = useState<Dialog | null>(null)
   const { refresh } = useApp()
   const config = game.config
@@ -25,10 +30,15 @@ export function MatchOptions({ game, saved, person = false }: { person?: boolean
       {person ? (
         recognized && (
           <button className={assigned ? "inline person" : "btn identify"} onClick={() => open("person")}>
-            {assigned ? <Check weight="bold" /> : <UserFocus size={20} />}
+            {assigned ? <Check size="1em" strokeWidth={2.5} /> : <ScanFace size={20} />}
             {assigned ? "Я на кадре" : "Выбрать себя"}
           </button>
         )
+      ) : changePair ? (
+        <button className="inline txt" onClick={() => open("settings")}>
+          Сменить партнера
+          <SlidersHorizontal size={19} />
+        </button>
       ) : (
         <button
           className="icon"
@@ -109,10 +119,9 @@ function Settings({ game, saved, adjust }: Props & { adjust: () => void }) {
   if (rescan)
     return (
       <>
-        <h2 id="modal-heading">Определить корт заново ?</h2>
+        <h2 id="modal-heading">Определить корт заново?</h2>
         <p>
-          Проверим видео и найдем игроков. Счет и ваши правки розыгрышей останутся. Для личной статистики
-          нужно будет снова выбрать себя.
+          Сохраним счёт и правки розыгрышей. Если состав на кадре изменится, понадобится выбрать себя заново.
         </p>
         {issue && <p role="alert">{issue}</p>}
         <button
@@ -227,7 +236,7 @@ export function Identity({ game, saved, inline = false }: Props & { inline?: boo
   }
   const n = config.players.length
   const colors = playerColors(null, null, n)
-  const heading = config.me === null ? "Где вы на кадре ?" : "Вы на кадре под № " + (config.me + 1)
+  const heading = config.me === null ? "Где вы на кадре?" : "Вы на кадре под № " + (config.me + 1)
   return (
     <div className="stack identification">
       {inline ? (
@@ -297,7 +306,7 @@ export function Identity({ game, saved, inline = false }: Props & { inline?: boo
                 />
               </span>
               <b style={{ background: colors[i] }}>{i + 1}</b>
-              {picked === i && <Check size={18} weight="bold" />}
+              {picked === i && <Check size={18} strokeWidth={2.5} />}
             </button>
           )
         })}
@@ -307,9 +316,9 @@ export function Identity({ game, saved, inline = false }: Props & { inline?: boo
           ? "Сохраняем…"
           : inline
             ? config.me === null
-              ? "Нажмите на себя для личной статистики. Можно и позже."
+              ? "Выберите себя для личной статистики."
               : "Нажмите на другого игрока, чтобы сменить."
-            : format(game) + ", " + stamp(config.at) + ". Нажмите на себя для личной статистики."}
+            : format(game) + ", " + stamp(config.at)}
       </small>
       {config.me !== null && !inline && (
         <button type="button" className="inline" disabled={busy} onClick={() => save({ me: null })}>

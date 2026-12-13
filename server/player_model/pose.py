@@ -181,7 +181,8 @@ def people(session, image) -> list[Person]:
     return [p for _, p in kept]
 
 
-def _detect(session, image) -> list[Person]:
+def infer_pose(session, image):
+    """RTMO detections with their letterbox transform for both views."""
     h, w = image.shape[:2]
     scale = 640 / max(w, h)
     size = np.maximum(1, np.rint([w * scale, h * scale]).astype(int))
@@ -189,6 +190,12 @@ def _detect(session, image) -> list[Person]:
     canvas = np.full((640, 640, 3), 114, np.uint8)
     canvas[y : y + size[1], x : x + size[0]] = cv2.resize(image, tuple(size))
     boxes, poses = session.run(None, {"input": cv2.dnn.blobFromImage(canvas)})
+    return boxes, poses, canvas, x, y, size
+
+
+def _detect(session, image) -> list[Person]:
+    h, w = image.shape[:2]
+    boxes, poses, canvas, x, y, size = infer_pose(session, image)
     found = []
     for box, joints in zip(boxes[0], poses[0]):
         if box[4] < 0.16:

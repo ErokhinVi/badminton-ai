@@ -1,91 +1,290 @@
 "use client"
-import { useEffect, useMemo, useRef, useState } from "react"
-import { Plus, X, FunnelSimple } from "@phosphor-icons/react/ssr"
-import { Game, emptyRally, suggestInterval, stamp, timeRange, matchInfo, pct, Rally } from "@/data/game"
+import { AnimatedBackground } from "@/components/ui/animated-background"
+import { TransitionPanel } from "@/components/ui/transition-panel"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import {
+  Plus,
+  X,
+  Funnel,
+  ChartColumn,
+  Film,
+  PencilLine,
+  Play,
+  Expand,
+  Shrink,
+  Lightbulb,
+  MapPinned,
+} from "lucide-react"
+import { Game, emptyRally, suggestInterval, stamp, matchInfo, playingTime, Rally } from "@/data/game"
 import { points } from "@/data/ru"
+import { tactics } from "@/data/coaching"
+import { teams, conflictingPartner } from "@/data/tracking"
 import { api } from "@/data/api"
-import { Stats, Coaching, type ZoneVisits } from "./stats"
+import { PracticeReport } from "./practice"
+import { Stats, initialCourt } from "./stats"
 import { Edit, Player } from "./player"
-import { Select } from "./common"
-export function Report({
-  m,
-  example = false,
-  saved,
+import { pointLabel } from "@/data/insights"
+import { matchSelection } from "@/data/progress"
+const sections = ["#example", "#stats"]
+type Selection = { ids: number[]; label: string; slug?: string; source?: "court" }
+type Position = { t: number; zone?: number; play?: boolean }
+
+function ScoreEditor({
+  row,
+  disabled,
+  team,
+  save,
 }: {
+  row: Rally
+  disabled: boolean
+  team?: string
+  save: (win: boolean | null) => void
+}) {
+  const point = team ? team : "Наше очко"
+  const lost = team ? "Вторая сторона" : "Очко соперников"
+  const verdict = row.win === null ? "Без счёта" : row.win ? point : lost
+  const estimate = row.estimate
+  const corrected = estimate && estimate.win !== row.win
+  return (
+    <label
+      className="pointEdit"
+      aria-busy={disabled}
+      title={
+        corrected
+          ? "Исправлено вручную"
+          : estimate?.source === "service"
+            ? "По следующей подаче"
+            : estimate?.source === "landing"
+              ? "По приземлению волана"
+              : estimate?.source === "review"
+                ? "По разбору видео"
+                : "Исправить очко"
+      }
+    >
+      <span>{disabled ? "Сохраняем" : verdict}</span>
+      <PencilLine size={15} />
+      <select
+        aria-label="Исправить очко"
+        disabled={disabled}
+        value={String(row.win)}
+        onChange={(e) => {
+          const v = e.target.value
+          save(v === "reset" ? (estimate?.win ?? null) : v === "null" ? null : v === "true")
+        }}
+      >
+        <option value="true">{point}</option>
+        <option value="false">{lost}</option>
+        <option value="null">Не учитывать</option>
+        {corrected && <option value="reset">Вернуть оценку</option>}
+      </select>
+    </label>
+  )
+}
+
+type ReportProps = {
   m: Game
   example?: boolean
+  pairSettings?: ReactNode
   saved?: (g: Game) => void
-}) {
+}
+
+export function Report(props: ReportProps) {
+  const report = props.m.report!
+  if (report.practice && !report.rallies.length)
+    return <PracticeReport m={props.m} practice={report.practice} />
+  return <RallyReport {...props} />
+}
+
+function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
   const data = m.report!,
     s = data.summary,
     rows = data.rallies
-  const [tab, set] = useState(0),
-    [role, showRole] = useState(0),
+  const count = m.config?.players.length ?? 0
+  const pair = useMemo(() => teams(data, count)[0], [data, count])
+  const conflict = useMemo(() => !pair && conflictingPartner(data, count), [pair, data, count])
+  const tips = useMemo(() => tactics(data, pair, count), [data, pair, count])
+  const byIndex = useMemo(() => new Map(tips.map((t) => [t.index, t])), [tips])
+  const [tab, show] = useState(0),
     [filter, narrow] = useState(0),
-    [id, pick] = useState(0)
-  const [selection, select] = useState<{ ids: number[]; label: string; visits?: ZoneVisits } | null>(null)
-  const [editing, edit] = useState<{ add: boolean; r: Rally; src: string } | null>(null),
-    [pending, wait] = useState(false),
+    [id, pick] = useState(-1)
+  const [selection, select] = useState<Selection | null>(null)
+  const [editing, edit] = useState<{ add: boolean; r: Rally; src: string } | null>(null)
+  const [pending, wait] = useState(false),
     [error, fail] = useState("")
-  const target = useRef<HTMLDivElement>(null)
-  const playlist = useRef<HTMLDivElement>(null)
-  const [moment, seek] = useState<{ t: number; zone?: number } | undefined>()
-  const [continuous, chain] = useState(true)
+  const [moment, seek] = useState<Position>()
+  const [expanded, expand] = useState(false)
+  const target = useRef<HTMLDivElement>(null),
+    playlist = useRef<HTMLDivElement>(null)
+  const [coached, limit] = useState(true)
+  const [court, setCourt] = useState(initialCourt)
+  const hasTips = !!tips.length
+  const focused = coached && hasTips && !selection
+  function set(i: number) {
+    show(i)
+    if (i === 1) seek((prev) => (prev?.play ? { ...prev, play: false } : prev))
+    if (example) {
+      if (location.hash !== sections[i]) history.replaceState(history.state, "", sections[i])
+    } else if (i === 1 || location.hash === "#stats") {
+      history.replaceState(history.state, "", i === 1 ? "#stats" : location.pathname + location.search)
+    }
+  }
+  function reveal() {
+    requestAnimationFrame(() => {
+      const box = target.current
+      if (!box) return
+      if (box.getBoundingClientRect().top < 0 || box.getBoundingClientRect().top > window.innerHeight * 0.28)
+        box.scrollIntoView({
+          block: "start",
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+        })
+    })
+  }
   useEffect(() => {
-    // Old zone filters refer to the previously selected player or pair.
-    showRole(0)
+    if (!example) return
+    const handle = () => {
+      const i = location.hash === "#advice" ? 0 : sections.indexOf(location.hash)
+      if (i < 0) return
+      show(i)
+      if (location.hash === "#advice") {
+        limit(true)
+        select(null)
+        narrow(0)
+        pick(-1)
+      }
+      if (location.hash !== "#example")
+        requestAnimationFrame(() => target.current?.scrollIntoView({ block: "start" }))
+    }
+    handle()
+    window.addEventListener("hashchange", handle)
+    return () => window.removeEventListener("hashchange", handle)
+  }, [example])
+  useEffect(() => {
     select(null)
     seek(undefined)
+    pick(-1)
+    setCourt(initialCourt)
     narrow(0)
+    limit(true)
   }, [data.me, data.mate])
-  function open(ids: number[], label: string, visits?: ZoneVisits) {
-    seek(undefined)
-    select({ ids, label, visits })
-    narrow(0)
-    pick(ids[0] ?? 0)
-    set(0)
-    requestAnimationFrame(() => target.current?.scrollIntoView({ block: "start" }))
-  }
-  const ids = selection?.ids || rows.map((_, i) => i)
+  useEffect(() => {
+    if (example) return
+    const handle = () => {
+      if (location.hash === "#stats") {
+        show(1)
+        return
+      }
+      const selected = matchSelection(location.hash, data)
+      if (selected) {
+        select(selected)
+        narrow(0)
+        pick(selected.first ?? selected.ids.find((i) => byIndex.has(i)) ?? selected.ids[0])
+        seek(undefined)
+        show(0)
+        return
+      }
+      const number = /^#rally-([1-9]\d{0,3})$/.exec(location.hash)
+      if (!number) return
+      const index = Number(number[1]) - 1
+      if (!rows[index]) return
+      show(0)
+      limit(byIndex.has(index))
+      select(null)
+      narrow(0)
+      pick(index)
+      seek(undefined)
+    }
+    handle()
+    window.addEventListener("hashchange", handle)
+    return () => window.removeEventListener("hashchange", handle)
+  }, [example, m.id, data.me, data.mate])
+  const ids = selection?.ids ?? (focused ? tips.map((t) => t.index) : rows.map((_, i) => i))
   const visible = ids.filter((i) => {
     const r = rows[i]
-    return r && [true, r.win === true, r.win === false, (r.hits ?? 0) >= 15, r.mine, r.win === null][filter]
+    return (
+      r &&
+      [true, r.win === false, r.win === true, r.mine && r.serve, r.serve === false, r.win === null][filter]
+    )
   })
   const current = visible.includes(id) ? id : visible[0]
+  const tip = byIndex.get(current)
   const pos = visible.indexOf(current)
-  const cue = useMemo(() => {
-    const t = selection?.visits?.times.get(current)
-    return t === undefined ? moment : { t, zone: selection?.visits?.zone }
-  }, [current, selection, moment])
+  const row = rows[current],
+    playing = row || emptyRally(0, m.duration)
+  const labels = ["Все исходы", "Проиграли", "Выиграли", "Моя подача", "На приёме", "Без счета"]
+
   useEffect(() => {
+    if (example || tab || current === undefined) return
+    if (id === -1) return
+    const hash = "#" + (selection?.slug ?? "rally") + "-" + (current + 1)
+    if (location.hash !== hash) history.replaceState(history.state, "", hash)
+  }, [example, tab, current, id, selection?.slug])
+  function choose(i: number, lead = false) {
+    if (!rows[i]) return
+    const t = byIndex.get(i)
+    const start = t
+      ? Math.max(rows[i - 1]?.end ?? 0, 0, lead ? t.time - 2.2 : Math.min(rows[i].start, t.time - 1.85))
+      : rows[i].start
+    pick(i)
+    seek({ t: start, play: true })
+  }
+  function reset(coach: boolean) {
+    limit(coach)
+    select(null)
+    narrow(0)
+    seek(undefined)
+  }
+  function backToCourt() {
+    set(1)
+    requestAnimationFrame(() => {
+      const map = target.current?.querySelector<HTMLElement>(".courtExplore")
+      if (!map) return
+      map.focus({ preventScroll: true })
+      map.scrollIntoView({
+        block: "start",
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      })
+    })
+  }
+  function open(ids: number[], label: string, first?: number, at?: Position, source?: "court") {
+    if (!ids.length) return
+    select({ ids, label, source })
+    narrow(0)
+    const i = first !== undefined && ids.includes(first) ? first : ids[0]
+    if (at) {
+      pick(i)
+      seek(at)
+    } else choose(i, true)
+    set(0)
+    reveal()
+  }
+  useLayoutEffect(() => {
     const list = playlist.current
     const active = list?.querySelector<HTMLElement>("[aria-pressed=true]")
     if (!list || !active) return
-    const top = list.getBoundingClientRect().top
-    const off = active.getBoundingClientRect().top - top
-    const desktop = matchMedia("(min-width:891px)").matches
-    const usable =
-      desktop && top > 0 && top < innerHeight - active.offsetHeight
-        ? Math.min(list.clientHeight, innerHeight - top)
-        : list.clientHeight
-    if (off < 0 || off + active.offsetHeight > usable) {
-      // Keep the first visible row whole when advancing through the playlist.
-      let first = active
-      while (first.previousElementSibling instanceof HTMLElement) {
-        const previous = first.previousElementSibling
-        if (active.offsetTop - previous.offsetTop > (usable - active.offsetHeight) / 2) break
-        first = previous
-      }
-      list.scrollTop += first.getBoundingClientRect().top - top
+    const recenter = (smooth: boolean) => {
+      const x = active.offsetLeft - list.scrollLeft,
+        y = active.offsetTop - list.scrollTop
+      const vertical = expanded || list.scrollHeight > list.clientHeight + 10
+      const behavior =
+        smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant"
+      if (vertical && (y < 0 || y + active.offsetHeight > list.clientHeight))
+        list.scrollTo({ top: active.offsetTop - (list.clientHeight - active.offsetHeight) / 2, behavior })
+      if (!vertical && (x < 0 || x + active.offsetWidth > list.clientWidth))
+        list.scrollTo({ left: active.offsetLeft - (list.clientWidth - active.offsetWidth) / 2, behavior })
     }
-  }, [current, filter, selection, tab])
-  function choose(i: number) {
-    seek(undefined)
-    pick(i)
-  }
-  const row = rows[current],
-    playing = row || emptyRally(0, m.duration)
-  const labels = ["Все", "Выиграли", "Проиграли", "15+ ударов", "Моя подача", "Без исхода"]
+    recenter(!!moment?.play)
+    // The playlist changes from a vertical rail to a horizontal strip.
+    // Re-evaluate the selected row even if the rally did not change.
+    const size = () => list.clientWidth + "/" + list.clientHeight
+    let previous = size()
+    const observer = new ResizeObserver(() => {
+      if (size() === previous) return
+      previous = size()
+      recenter(false)
+    })
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [current, filter, selection, tab, expanded, focused, moment?.play])
   function beginEdit(add: boolean) {
     const movie = target.current?.querySelector("video")
     movie?.pause()
@@ -107,12 +306,13 @@ export function Report({
       })
       result.report = { ...data, ...result.report }
       saved?.(result)
-      // Marking an outcome does not move clips or change zone membership.
-      // Keep the drill-down and let the active filter advance through unmarked rallies.
-      if (outcomeOnly && (!selection || selection.visits)) return
-      select(null)
-      narrow(0)
-      choose(Math.max(0, at))
+      if (outcomeOnly) {
+        pick(current)
+        if (focused || filter || selection) reset(false)
+        return
+      }
+      reset(false)
+      pick(Math.max(0, at))
     } finally {
       wait(false)
     }
@@ -124,167 +324,187 @@ export function Report({
       throw new Error("Этот отрезок пересекается с другим розыгрышем. Сдвиньте начало или конец.")
     await replace(next, next.indexOf(r), editing === null)
   }
-  const completed = rows.flatMap((r, i) => (r.win !== null ? [i] : []))
-  const manual = rows.length > 0 && rows.every((r) => r.autoHits === false && r.hits !== null)
-  const inPlay = rows.reduce((total, row) => total + row.end - row.start, 0)
-  const average = rows.length ? inPlay / rows.length : 0
-  const longer = rows.flatMap((r, i) => (r.end - r.start >= average - 0.00001 ? [i] : []))
-  const before: string[] = []
+  const scores: string[] = []
   const games = new Map<number, [number, number]>()
   for (const r of rows) {
-    const pair = games.get(r.game) || [0, 0]
-    before.push(pair.join(" : "))
-    if (r.win !== null) pair[r.win ? 0 : 1]++
-    games.set(r.game, pair)
+    const value = games.get(r.game) ?? [0, 0]
+    if (r.win !== null) value[r.win ? 0 : 1]++
+    scores.push(value.join(" : "))
+    games.set(r.game, value)
   }
+  const seconds = rows.reduce((total, row) => total + row.end - row.start, 0)
+  const estimated =
+    !!s.estimated || rows.some((r) => r.estimate && r.win !== null && r.estimate.win === r.win)
+  const team =
+    data.me !== null
+      ? "Мы"
+      : data.scoreTeam?.length
+        ? (data.scoreTeam.length === 1 ? "Игрок " : "Игроки ") +
+          data.scoreTeam.map((id) => id + 1).join(" и ")
+        : "Первая сторона"
+  const outcome = s.result === "won" ? "Победа" : s.result === "lost" ? "Поражение" : null
   return (
     <div className="report stack">
       <div className="scoreboard">
         <div className="overview">
           <div>
-            {example ? <h3>{m.title}</h3> : <h1>{m.title}</h1>}
-            <p>{[!example && matchInfo(m), stamp(m.duration)].filter(Boolean).join(" / ")}</p>
+            {example ? (
+              <h2>
+                {m.title} <span className="demoLabel">Пример</span>
+              </h2>
+            ) : (
+              <h1>{m.title}</h1>
+            )}
+            <p>
+              {example ? "EuroGames в Берне, 2023" : matchInfo(m)}
+              {rows.length > 0 && <span>Игровое время {playingTime(seconds)}</span>}
+            </p>
           </div>
           {s.labelled > 0 && (
-            <div className="row wrap">
-              {s.scores.map((g) => (
-                <button
-                  key={g.game}
-                  className="score"
-                  title={"Гейм " + g.game}
-                  onClick={() =>
-                    open(
-                      completed.filter((i) => rows[i].game === g.game),
-                      "Гейм " + g.game,
-                    )
-                  }
-                >
-                  {g.score.join(" : ")}
-                </button>
-              ))}
-              {s.labelled !== rows.length && <small>Неполный счет</small>}
-            </div>
+            <section className="gameScore" aria-label="Счет матча">
+              <div className="scoreTotals">
+                <b>{data.me === null ? team : (outcome ?? "Счёт по геймам")}</b>
+                {s.games && outcome && <strong>{s.games.join(" : ")}</strong>}
+              </div>
+              <div className="scoreGames">
+                {s.scores.map((g) => (
+                  <button
+                    key={g.game}
+                    className="score"
+                    aria-label={"Гейм " + g.game + ", " + g.score.join(" : ")}
+                    onClick={() =>
+                      open(
+                        rows.flatMap((r, i) => (r.game === g.game ? [i] : [])),
+                        "Гейм " + g.game,
+                      )
+                    }
+                  >
+                    {g.score.join(" : ")}
+                  </button>
+                ))}
+              </div>
+              <small>
+                {estimated ? "Примерный счёт по видео" : team + " слева"}
+                {s.labelled !== rows.length && " / учтено " + s.labelled + " из " + rows.length}
+              </small>
+            </section>
           )}
         </div>
-        <div className="totals">
-          <button
-            onClick={() => {
-              set(0)
-              seek(undefined)
-              narrow(0)
-              select(null)
-            }}
-          >
-            <strong>{rows.length}</strong>
-            {points(rows.length).split(" ").slice(1).join(" ")}
-          </button>
-          <button
-            disabled={!rows.length}
-            title={s.labelled ? s.won + " из " + s.labelled : "Длительность игровых отрезков"}
-            onClick={() =>
-              open(
-                s.labelled ? completed : rows.map((_, i) => i),
-                s.labelled ? "Отмеченные исходы" : "Игровые отрезки",
-              )
-            }
-          >
-            <strong>{s.labelled ? pct(s.won, s.labelled) : stamp(inPlay)}</strong>
-            {s.labelled ? "выиграно " + s.won + " из " + s.labelled : "в игре"}
-          </button>
-          <button
-            disabled={!rows.length}
-            title={manual ? "Удары по вашей разметке" : "Показать розыгрыши от средней длительности"}
-            onClick={() => (manual ? set(1) : open(longer, "Не короче среднего · " + points(longer.length)))}
-          >
-            <strong>
-              {manual
-                ? s.avg?.toLocaleString("ru-RU")
-                : rows.length
-                  ? average.toLocaleString("ru-RU", { maximumFractionDigits: 1 }) + " с"
-                  : "–"}
-            </strong>
-            <span>{manual ? "ударов в среднем" : "в среднем"}</span>
-          </button>
-        </div>
       </div>
-      <div className="tabTarget" ref={target}>
+      <div className="tabTarget" ref={target} id={example ? "analysis" : undefined}>
+        {example && (
+          <>
+            <span className="jumpAnchor" id="stats" />
+            <span className="jumpAnchor" id="advice" />
+          </>
+        )}
         <div className="tabs" role="group" aria-label="Раздел разбора">
-          {["Розыгрыши", "Статистика", "Советы"].map((l, i) => (
-            <button
-              aria-pressed={i === tab}
-              key={i}
-              onClick={() => {
-                set(i)
-                if (matchMedia("(max-width:890px)").matches)
-                  target.current?.scrollIntoView({ block: "start" })
-              }}
-            >
-              {l}
-            </button>
-          ))}
+          <AnimatedBackground value={String(tab)} className="tabThumb">
+            {["Розыгрыши", "Статистика"].map((l, i) => (
+              <button
+                data-id={String(i)}
+                aria-pressed={i === tab}
+                key={i}
+                onClick={() => {
+                  set(i)
+                  if (matchMedia("(max-width:890px)").matches) reveal()
+                }}
+              >
+                {i === 0 ? <Film size="1em" /> : <ChartColumn size="1em" />}
+                {l}
+              </button>
+            ))}
+          </AnimatedBackground>
         </div>
-        {tab === 0 ? (
-          <div className="stack enter" key="video">
-            {selection && (
-              <div className="notice row spread">
-                {selection.visits ? (
-                  <span className="zoneTitle">
-                    <b>{selection.label}</b> {selection.visits.description}
-                  </span>
-                ) : (
-                  selection.label
-                )}
-                <button
-                  className="icon"
-                  aria-label="Сбросить выбор"
-                  onClick={() => {
-                    select(null)
-                    seek(undefined)
-                    narrow(0)
-                  }}
-                >
-                  <X />
-                </button>
-              </div>
-            )}
-            <div className="replay">
-              <div className="stack">
-                <Player
-                  m={m}
-                  r={playing}
-                  index={current}
-                  go={(offset) => choose(visible[pos + offset])}
-                  count={visible.length}
-                  pos={pos}
-                  moment={cue}
-                  continuous={continuous}
-                  chain={chain}
-                  example={example}
-                  edit={() => beginEdit(!row)}
-                />
-                {!example && row && (
-                  <div className="outcome" aria-busy={pending}>
-                    <b>
-                      № {current + 1} · {pending ? "Сохраняем…" : "Исход"}
-                    </b>
-                    <Select
-                      labels={["Выиграли", "Проиграли", "Не знаю"]}
-                      value={row.win === null ? 2 : row.win ? 0 : 1}
-                      onChange={(i) => {
-                        const win = [true, false, null][i]
-                        if (!pending && row.win !== win) save({ ...row, win }).catch((e) => fail(e.message))
-                      }}
-                    />
-                  </div>
-                )}
-                {error && <p role="alert">{error}</p>}
-              </div>
-              <div className="stack playlist">
-                <div className="row spread">
-                  <h3>{points(visible.length)}</h3>
-                  {!example && (
-                    <label className="filter" title="Фильтр розыгрышей">
-                      <FunnelSimple aria-hidden size={18} />
+        {conflict && (
+          <div className="pairWarning" role="status">
+            <span>
+              Игроки № {data.me! + 1} и № {data.mate! + 1} по разные стороны сетки. Проверьте пару.
+            </span>
+            {pairSettings}
+          </div>
+        )}
+        <TransitionPanel activeIndex={tab} className="reportPane">
+          {tab === 0 ? (
+            <div className="stack" key="video">
+              <div className="replay">
+                <div className="stack">
+                  <Player
+                    m={m}
+                    r={playing}
+                    index={current}
+                    go={(offset) => choose(visible[pos + offset])}
+                    count={visible.length}
+                    pos={pos}
+                    moment={moment}
+                    tip={tip}
+                    tips={tips}
+                    example={example}
+                    edit={() => beginEdit(!row)}
+                    scoreEditor={
+                      !example &&
+                      row && (
+                        <ScoreEditor
+                          row={row}
+                          team={data.me === null ? team : undefined}
+                          disabled={pending}
+                          save={(win) => {
+                            if (!pending && win !== row.win)
+                              save({ ...row, win }).catch((e) => fail(e.message))
+                          }}
+                        />
+                      )
+                    }
+                  />
+                  {error && <p role="alert">{error}</p>}
+                </div>
+                <aside className="stack playlist" aria-label="Выбор розыгрыша">
+                  <div className="queueHead">
+                    {selection ? (
+                      <div className="pickedList">
+                        {selection.source === "court" ? (
+                          <button
+                            className="mapReturn"
+                            aria-label="Вернуться на карту"
+                            title="Вернуться на карту"
+                            onClick={backToCourt}
+                          >
+                            <MapPinned size={17} aria-hidden="true" />
+                            <b>{selection.label}</b>
+                          </button>
+                        ) : (
+                          <b>{selection.label}</b>
+                        )}
+                        <button className="icon" aria-label="Сбросить выбор" onClick={() => reset(coached)}>
+                          <X size={18} />
+                        </button>
+                      </div>
+                    ) : hasTips ? (
+                      <div className="queueMode" role="group" aria-label="Показывать розыгрыши">
+                        <AnimatedBackground value={focused ? "tips" : "all"} className="queueThumb">
+                          <button data-id="tips" aria-pressed={focused} onClick={() => reset(true)}>
+                            С советами <small>{tips.length}</small>
+                          </button>
+                          <button data-id="all" aria-pressed={!focused} onClick={() => reset(false)}>
+                            Все <small>{rows.length}</small>
+                          </button>
+                        </AnimatedBackground>
+                      </div>
+                    ) : (
+                      <h3>{points(rows.length)}</h3>
+                    )}
+                    {visible.length > 3 && (
+                      <button
+                        className="icon expandList"
+                        aria-pressed={expanded}
+                        onClick={() => expand(!expanded)}
+                        aria-label={expanded ? "Свернуть список" : "Развернуть список"}
+                      >
+                        {expanded ? <Shrink size="1em" /> : <Expand size="1em" />}
+                      </button>
+                    )}
+                    <label className={"filter" + (filter ? " on" : "")} title={labels[filter]}>
+                      <Funnel aria-hidden size={17} />
                       <select
                         aria-label="Фильтр розыгрышей"
                         value={filter}
@@ -300,103 +520,107 @@ export function Report({
                         ))}
                       </select>
                     </label>
-                  )}
-                  {!example && (
-                    <button
-                      className="icon"
-                      title="Добавить розыгрыш"
-                      aria-label="Добавить розыгрыш"
-                      onClick={() => beginEdit(true)}
-                      disabled={pending}
-                    >
-                      <Plus />
+                    {!example && (
+                      <button
+                        className="icon"
+                        title="Добавить розыгрыш"
+                        aria-label="Добавить розыгрыш"
+                        onClick={() => beginEdit(true)}
+                        disabled={pending}
+                      >
+                        <Plus size={19} />
+                      </button>
+                    )}
+                  </div>
+                  {filter !== 0 && (
+                    <button className="inline filterTag" onClick={() => narrow(0)}>
+                      {labels[filter]} <X size={14} />
                     </button>
                   )}
-                </div>
-                <div ref={playlist} className="rallies">
-                  {visible.map((i) => {
-                    const r = rows[i]
-                    return (
-                      <button
-                        key={i}
-                        aria-pressed={i === current}
-                        onClick={() => {
-                          if (i === current) seek({ t: rows[i].start })
-                          else choose(i)
-                          if (matchMedia("(max-width:890px)").matches) target.current?.scrollIntoView()
-                        }}
-                      >
-                        <span>
-                          № {i + 1}
-                          {s.labelled > 0 && <small>{before[i]}</small>}
-                        </span>
-                        <span>
-                          {timeRange(r.start, r.end)}
-                          <small>
-                            {r.hits === null ? "" : (r.autoHits ? "≈ " : "") + r.hits + " уд. · "}
-                            {(r.end - r.start).toLocaleString("ru-RU", { maximumFractionDigits: 1 })} с
-                          </small>
-                        </span>
-                        <span className={r.win ? "accent" : "muted"}>
-                          {r.win === null
-                            ? i === current
-                              ? "Выбран"
-                              : ""
-                            : r.win
-                              ? "Выиграли"
-                              : "Проиграли"}
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-                {!visible.length &&
-                  (rows.length ? (
-                    <div className="row spread wrap">
-                      <p>Нет подходящих розыгрышей</p>
-                      <button
-                        className="inline txt"
-                        onClick={() => {
-                          narrow(0)
-                          select(null)
-                          seek(undefined)
-                        }}
-                      >
-                        Показать все
-                      </button>
-                    </div>
-                  ) : (
-                    <p>Не удалось выделить розыгрыши. Можно добавить их вручную.</p>
-                  ))}
-                <small>
-                  {rows.some((r) => r.autoHits && r.hits !== null) && "≈ Учтены только замеченные удары."}
-                  {!example && !s.labelled && " Отметьте исходы, чтобы увидеть счет."}
-                </small>
+                  <div ref={playlist} className={"rallies" + (expanded ? " allRallies" : "")}>
+                    {visible.map((i) => {
+                      const r = rows[i],
+                        advice = byIndex.get(i),
+                        title = advice?.title ?? pointLabel(r, data.me)
+                      return (
+                        <button
+                          key={i}
+                          aria-pressed={i === current}
+                          onClick={() => {
+                            choose(i)
+                            if (matchMedia("(max-width:890px)").matches) reveal()
+                          }}
+                        >
+                          <span className="rallyNumber" aria-hidden={i === current}>
+                            {i === current ? (
+                              <Play fill="currentColor" size={14} />
+                            ) : (
+                              String(i + 1).padStart(2, "0")
+                            )}
+                          </span>
+                          <span className="rallyTimes">
+                            <b>{title}</b>
+                            <small className="metaRow">
+                              {advice && <Lightbulb size={14} />}
+                              {i === current && <span>№ {i + 1}</span>}
+                              <time>{stamp(r.start)}</time>
+                              {s.scores.length > 1 && <span>Гейм {r.game}</span>}
+                            </small>
+                          </span>
+                          {r.win !== null && (
+                            <span className="rallyResult">
+                              <b className={r.win ? "won" : "lost"}>{scores[i]}</b>
+                              <small>
+                                {r.win
+                                  ? data.me === null
+                                    ? "Слева"
+                                    : "Наше очко"
+                                  : data.me === null
+                                    ? "Справа"
+                                    : "Их очко"}
+                              </small>
+                            </span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {!visible.length &&
+                    (rows.length ? (
+                      <div className="row spread wrap">
+                        <p>Нет подходящих розыгрышей</p>
+                        <button className="inline txt" onClick={() => reset(false)}>
+                          Показать все
+                        </button>
+                      </div>
+                    ) : (
+                      <p>В этом видео не удалось выделить розыгрыши.</p>
+                    ))}
+                </aside>
               </div>
             </div>
-          </div>
-        ) : tab === 1 ? (
-          <Stats
-            data={data}
-            open={open}
-            role={role}
-            set={(next) => {
-              if (next === role) return
-              showRole(next)
-              if (selection?.visits) {
-                select(null)
-                seek(undefined)
-                narrow(0)
-              }
-            }}
-          />
-        ) : (
-          <Coaching key={data.revision} data={data} id={m.id} open={open} />
-        )}
+          ) : (
+            <Stats
+              m={m}
+              pair={pair}
+              tips={tips}
+              open={open}
+              court={court}
+              setCourt={setCourt}
+              goToCourt={(value) => {
+                setCourt(value)
+                backToCourt()
+              }}
+              example={example}
+            />
+          )}
+        </TransitionPanel>
       </div>
       {editing && (
         <Edit
           events={data.events}
+          identified={data.me !== null}
+          doubles={count === 4}
           r={editing.r}
           src={editing.src}
           add={editing.add}

@@ -1,330 +1,273 @@
 .mast {
-  height: 84px;
-  border-bottom: 1px solid var(--line);
-  gap: 32px;
+  background: color-mix(in srgb, var(--layer) 32%, var(--bg));
+  border-bottom: 1px solid var(--separator);
 }
-.mast nav {
-  margin-left: 3vw;
-  gap: 32px;
-  color: var(--muted);
+.mast > .row {
+  height: 76px;
+  gap: 14px;
 }
-.intro {
-  display: grid;
-  grid-template-columns: 44% 56%;
+.brandSlot {
+  margin-right: auto;
+  line-height: 1;
+  font-size: inherit;
+}
+.logoPosition {
+  display: flex;
   align-items: center;
-  padding: clamp(34px, 4.6vw, 74px) 0;
-}
-.lead {
-  padding-right: 7%;
-}
-.lead h1 {
-  font-size: clamp(40px, 4.82vw, 68px);
-  letter-spacing: -0.062em;
-  line-height: 1.01;
-}
-.lead p {
-  font-size: clamp(17px, 1.45vw, 21px);
-  line-height: 1.5;
-  max-width: 39ch;
-  margin: 26px 0 36px;
-  text-wrap: pretty;
-}
-.lead .row {
-  gap: 12px 26px;
-}
-.lead .btn {
-  min-height: 56px;
-  padding: 0 23px;
-  font-size: 17px;
-}
-.heroFilm {
+  min-height: 44px;
+  width: max-content;
   position: relative;
-  overflow: hidden;
-  border-radius: var(--radius);
-  background: var(--film-bg);
-  aspect-ratio: 1.51;
 }
-.heroFilm video {
-  cursor: pointer;
-  touch-action: manipulation;
+[data-entry] .logoPosition {
+  z-index: 45;
 }
-.heroFilm picture {
-  position: absolute;
-  inset: 0;
+.logoPosition:hover {
+  color: var(--text);
+}
+.logoBackdrop {
+  display: none;
+}
+.mainMark {
+  --base-color: var(--text);
+  --base-gradient-color: var(--accent);
+  gap: 0.21em;
+  min-height: 0;
   pointer-events: none;
 }
-.heroFilm video,
-.heroFilm img {
+.brand.mainMark svg {
+  width: 1.55em;
+  height: 1.55em;
+}
+[data-entry] .logoPosition.entering {
+  position: fixed;
+  inset: 0;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 70% 50%;
+  justify-content: center;
+  pointer-events: none;
 }
-.heroFilm button {
-  position: absolute;
-  bottom: 15px;
-  right: 15px;
-  background: var(--film-shade);
-  color: white;
+[data-entry] .entering .mainMark {
+  font-size: clamp(34px, min(6vw, 14dvh), 90px);
+  font-weight: 680;
 }
-.example,
+[data-entry] .logoBackdrop {
+  position: fixed;
+  display: block;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  background: var(--bg);
+  z-index: 40;
+  cursor: pointer;
+  border: none;
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+  scale: none;
+}
+[data-entry] .logoBackdrop:hover {
+  background: var(--bg);
+}
+.mast .shootLink {
+  font-size: 15px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  margin-right: 12px;
+  color: var(--muted);
+}
+.mast .shootLink:hover {
+  color: var(--text);
+}
+.mast .btn {
+  border-radius: 24px;
+  padding-inline: 20px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.mast .loginLink svg {
+  display: none;
+}
+.example {
+  padding-block: clamp(24px, 2.1vw, 36px) clamp(44px, 5.5vw, 90px);
+}
+.exampleLoading {
+  min-height: 86svh;
+}
 .help {
-  padding-block: clamp(36px, 4vw, 72px);
   border-top: 1px solid var(--line);
-  scroll-margin-top: 0;
-}
-.example > .row {
-  margin-bottom: 30px;
-}
-.example .report {
-  background: var(--layer);
-  padding: clamp(16px, 2.4vw, 36px);
-  border-radius: var(--radius);
-}
-.example .overview h3 {
-  font-size: 25px;
-}
-.help {
   display: grid;
-  grid-template-columns: 40% 1fr;
+  grid-template-columns: 35% minmax(0, 1fr);
+  padding-block: clamp(32px, 4.2vw, 72px);
+}
+.help h2 {
+  padding-top: 10px;
 }
 .help details {
   border-bottom: 1px solid var(--line);
+}
+.help details:last-child {
+  border-bottom: 0;
 }
 .help summary {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
-  font-size: 20px;
-  font-weight: 540;
-  padding: 22px 0;
+  gap: 16px;
+  font-weight: 530;
+  letter-spacing: -0.018em;
+  font-size: 18px;
+  padding: 19px 0;
+}
+.help summary:hover {
+  color: var(--accent);
+}
+.help summary svg {
+  transition: transform 250ms var(--motion);
+  color: var(--muted);
 }
 .help details[open] svg {
   transform: rotate(45deg);
 }
 .help p {
-  max-width: 58ch;
-  padding-bottom: 20px;
+  max-width: 60ch;
+  padding-bottom: 14px;
 }
 footer.limit {
-  padding: 36px 0;
+  padding: 24px 0 34px;
   border-top: 1px solid var(--line);
 }
+
 .auth {
-  display: grid;
-  grid-template-columns: minmax(430px, 44%) 1fr;
   min-height: 100dvh;
+  padding: 0 var(--pad);
 }
 .auth section {
   display: flex;
-  align-items: center;
-  justify-content: center;
   flex-direction: column;
-  padding: 30px var(--pad);
-}
-.auth .brand {
-  align-self: flex-start;
-}
-.auth form {
-  width: min(420px, 100%);
-  margin: auto;
-  padding-block: 42px;
+  align-items: center;
+  min-height: 100dvh;
+  padding: 20px 0;
 }
 .auth h1 {
-  font-size: 40px;
+  font-size: clamp(35px, 3vw, 45px);
+  margin-bottom: 10px;
+  font-weight: 610;
 }
-.authPhoto {
-  background: var(--poster-bg) url(/poster.webp) 73% center / cover;
+.auth form {
+  width: min(410px, 100%);
+  margin: auto;
+  padding-block: 36px;
 }
-[data-design="paper"] .intro {
-  grid-template-columns: minmax(0, 1fr);
-  isolation: isolate;
-  position: relative;
-  min-height: min(56vw, 614px);
-  margin: 32px auto;
-  color: white;
-  padding: 5%;
+.auth input:not([type="checkbox"], [type="range"], [type="file"]) {
+  background: var(--layer);
+  min-height: 52px;
 }
-[data-design="paper"] .heroFilm {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  aspect-ratio: auto;
-}
-[data-design="paper"] .heroFilm:after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, var(--film-fade), transparent 95%);
-  pointer-events: none;
-}
-[data-design="paper"] .heroFilm button {
-  z-index: 1;
-}
-[data-design="paper"] .lead {
-  max-width: 650px;
-}
-[data-design="paper"] .lead p {
-  color: var(--film-text);
-}
-[data-design="paper"] .lead .btn {
-  background: var(--bg);
-  color: var(--text);
-}
-[data-design="paper"] .lead .inline:hover {
-  color: white;
-  text-decoration: underline;
-}
-[data-design="line"] .intro {
-  grid-template-columns: 51% 49%;
-  padding-block: 0;
-  border-left: 1px solid var(--line);
-  border-right: 1px solid var(--line);
-}
-[data-design="line"] .lead {
-  padding: 5%;
-}
-[data-design="line"] .lead h1 {
-  font-size: clamp(38px, 4.8vw, 76px);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: -0.045em;
-}
-[data-design="line"] .heroFilm {
-  aspect-ratio: auto;
-  height: 100%;
-  min-height: 32vw;
-}
-[data-design="line"] .heroFilm video {
-  position: absolute;
-  inset: 0;
-}
-@media (max-width: 1020px) {
-  .mast nav {
-    display: none;
-  }
-  .mast {
-    gap: 16px;
-  }
-  .heroFilm {
-    aspect-ratio: 1.16;
-  }
-  .lead p {
-    margin: 18px 0 22px;
-  }
-  .help {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 18px;
-  }
+.auth form .btn {
+  min-height: 52px;
+  margin-top: 8px;
 }
 @media (max-width: 800px) {
-  .intro,
-  [data-design="line"] .intro {
-    grid-template-columns: 100%;
-    gap: 24px;
-    padding-top: 30px;
+  .mast .shootLink {
+    display: none;
   }
-  .mast {
+  .mast > .row {
     height: 68px;
     gap: 8px;
   }
-  .lead {
-    padding: 0;
+  .mast .btn {
+    padding-inline: 16px;
   }
-  .lead h1 {
-    font-size: clamp(35px, 11vw, 62px);
-    letter-spacing: -0.05em;
-  }
-  .lead .btn {
-    min-height: 48px;
-    padding-inline: 14px;
-    font-size: 15px;
-  }
-  .lead .row {
-    gap: 8px 16px;
-  }
-  .lead .inline {
-    font-size: 14px;
-  }
-  .heroFilm,
-  [data-design="line"] .heroFilm {
-    aspect-ratio: 1.6;
-  }
-  .example > .row {
-    align-items: flex-start;
-    flex-direction: column;
-    margin-bottom: 18px;
-  }
-  .example .report {
-    margin-inline: calc(-1 * var(--pad));
-    border-radius: 0;
-    padding: 22px var(--pad);
-  }
-  .auth {
-    display: block;
-  }
-  .auth section {
-    min-height: 96dvh;
+  .help {
+    grid-template-columns: 100%;
+    gap: 12px;
   }
   .help summary {
+    font-size: 16px;
+  }
+}
+@media (max-width: 600px) {
+  .mast > .row {
+    gap: 3px;
+  }
+  .mast .btn {
+    font-size: 14px;
+    padding-inline: 14px;
+  }
+  .mast .loginLink {
+    padding: 0;
+    width: 44px;
+    justify-content: center;
+    flex: none;
+    border-color: transparent;
+  }
+  .mast .loginLink svg {
+    display: block;
+  }
+  .mast .loginLink span {
+    display: none;
+  }
+  .example {
+    padding-block: 18px 38px;
+  }
+  [data-entry] .entering .mainMark {
+    font-size: min(10vw, 15dvh);
+  }
+}
+@media (max-width: 475px) {
+  .mast .startMatch svg {
+    display: none;
+  }
+  .mast .startMatch {
+    font-size: 13px;
+    padding: 0 12px;
+  }
+  .mast .loginLink {
+    margin-right: 4px;
+  }
+  .mast .mainMark {
     font-size: 17px;
   }
-  [data-design="paper"] .intro {
-    padding: 32px 16px 72px;
+}
+@media (max-width: 406px) {
+  .mast > .row {
+    gap: 1px;
   }
-  [data-design="paper"] .heroFilm:after {
-    background: var(--film-overlay);
+  .mast .mainMark {
+    font-size: 16px;
   }
-  [data-design="paper"] .lead h1 {
-    font-size: clamp(31px, 9vw, 54px);
+  .mast .startMatch {
+    padding: 0 10px;
   }
-  [data-design="line"] .lead h1 {
-    font-size: clamp(26px, 8.5vw, 60px);
+  .mast .loginLink {
+    width: 39px;
   }
 }
-
-.exampleLoading {
-  min-height: 90svh;
+@media (max-width: 375px) {
+  .mast .matchWord {
+    display: none;
+  }
 }
-.lead h1 span {
-  display: block;
+@media (max-width: 365px) {
+  .mast .mainMark {
+    font-size: 15px;
+  }
+  .mast .btn {
+    font-size: 12px;
+  }
+  .mast .loginLink {
+    width: 34px;
+  }
+  .mast .startMatch {
+    padding: 0 8px;
+  }
 }
-.lead h1 {
-  text-wrap: balance;
-  letter-spacing: -0.055em;
+@media (max-width: 314px) {
+  .mast .mainMark {
+    font-size: 14px;
+  }
 }
-.mast nav a {
-  display: flex;
-  align-items: center;
-}
-.heroFilm button:hover {
-  background: var(--dark);
-  color: var(--pin);
-}
-.heroFilm button svg {
-  animation: confirm 205ms var(--motion);
-}
-.help summary svg {
-  transition: transform 205ms var(--motion);
-}
-.help summary:hover {
-  color: var(--accent);
-}
-.help summary:focus-visible,
-.filmAdvice summary:focus-visible {
-  outline-offset: 2px;
-}
-.lead .inline {
-  min-height: 44px;
-}
-.heroFilm button,
-.mast .btn,
-.landing footer button {
-  min-height: 44px;
-}
-@media (min-width: 801px) {
-  .lead .btn:hover svg {
-    transform: translate(1px, -1px);
+@media (prefers-reduced-motion: reduce) {
+  [data-entry] .logoBackdrop {
+    display: none;
   }
 }

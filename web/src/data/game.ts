@@ -21,7 +21,55 @@ export type Config = {
   mate: number | null
   opponents: string[]
 }
+export type Skill =
+  | "serve"
+  | "smash"
+  | "touch"
+  | "return"
+  | "lift"
+  | "drive"
+  | "block"
+  | "short"
+  | "step"
+  | "attack"
+  | "intercept"
+  | "moveBack"
+
+export type Cue = {
+  time: number
+  player: number
+  title: string
+  fact: string
+  action: string
+  drill: string
+  skill: Skill
+  mode: "step" | "shot"
+  shuttle: XY
+  from: XY
+  to: XY
+  via?: XY
+  positive?: boolean
+}
+export type Review = {
+  time?: number
+  outcome: boolean | null
+  side: number[]
+  player?: number
+  shot?: string
+  reason?: "serve" | "net" | "wide" | "long" | "miss" | "winner" | "reply" | "unclear"
+  cue?: Cue
+}
+export type Estimate = {
+  fault?: Omit<Review, "cue">
+  win: boolean | null
+  server: number | null
+  serve: boolean | null
+  game: number
+  source: "service" | "landing" | "review" | null
+}
 export type Rally = {
+  estimate?: Estimate
+  review?: Review
   autoHits?: boolean
   start: number
   end: number
@@ -31,7 +79,31 @@ export type Rally = {
   hits: number | null
   game: number
 }
+export type WristFrame = [number, XY | null, XY | null, XY, number]
+export type Repetition = {
+  start: number
+  end: number
+  prep: number
+  peak: number
+  bottom: number
+  reset: number | null
+  freeHigh: boolean
+}
+export type Practice = {
+  arm: "r" | "l"
+  frames: WristFrame[]
+  repeats: Repetition[]
+}
 export type Summary = {
+  repetitions?: number
+  seconds?: number
+  estimated?: number
+  serve?: [number, number]
+  return?: [number, number]
+  mine?: [number, number]
+  games?: [number, number]
+  result?: "won" | "lost"
+  errors?: Record<string, number>
   count: number
   labelled: number
   won: number
@@ -52,6 +124,7 @@ export type Advice = {
   items: { title: string; fact: string; exercise: string; ids: number[] }[]
 }
 export type ReportData = {
+  practice?: Practice
   silent?: boolean
   edited?: boolean
   viewports?: [number, number, number][]
@@ -60,6 +133,8 @@ export type ReportData = {
   players: Foot[]
   projections?: [number, number, number, number, number, number, number, number, number][]
   shuttle: Point[]
+  flight?: Point[]
+  scoreTeam?: number[]
   events: [number, number | null][]
   rallies: Rally[]
   summary: Summary
@@ -111,13 +186,27 @@ export function timeRange(start: number, end: number) {
 }
 export const pct = (n: number, d: number) => (d ? Math.round((n * 100) / d) + "%" : "Нет данных")
 export const format = (m: Game) =>
-  m.config?.players.length === 2 ? "Одиночка" : m.config?.players.length === 4 ? "Пара" : ""
+  m.summary?.repetitions
+    ? "Тренировка"
+    : m.config?.players.length === 2
+      ? "Одиночка"
+      : m.config?.players.length === 4
+        ? "Пара"
+        : ""
+export const matchTitle = (m: Game) =>
+  m.summary?.repetitions && /^Матч в \d\d:\d\d$/.test(m.title) ? "Замах сверху" : m.title
 export const matchInfo = (m: Game) =>
   [!m.title.includes(m.date.split("-").reverse().join(".")) && dateLabel(m.date, true), format(m)]
     .filter(Boolean)
     .join(" / ")
 export const matchURL = (id: string) => "/app/match/local/?id=" + encodeURIComponent(id)
 export const working = (m: Game) => ["processing", "queued", "preparing"].includes(m.status)
+export function playingTime(total: number) {
+  const n = Math.max(0, Math.round(total))
+  const mins = Math.floor(n / 60),
+    secs = n % 60
+  return mins ? mins + " мин" + (secs ? " " + secs + " с" : "") : secs + " с"
+}
 export const score = (s: Summary) => s.scores.map((g) => g.score.join(" : ")).join("  /  ")
 export function lower<T extends [number, ...unknown[]]>(a: T[], n: number) {
   let i = 0,
@@ -131,20 +220,6 @@ export function lower<T extends [number, ...unknown[]]>(a: T[], n: number) {
 }
 export function slice<T extends [number, ...unknown[]]>(a: T[], from: number, to: number) {
   return a.slice(lower(a, from), lower(a, to))
-}
-export function trail(points: Point[], time: number, from: number, to: number) {
-  if (time < from || time >= to) return []
-  const i = lower(points, time + 0.0001) - 1
-  if (i < 0 || points[i][0] < from || time - points[i][0] >= 1 / 30 - 0.0001) return []
-  let j = i
-  while (j > 0) {
-    const [t, x, y] = points[j],
-      [prev, a, b] = points[j - 1]
-    if (prev < from || prev < time - 0.32 || t - prev > 0.034 || Math.hypot(x - a, y - b) > 3 * (t - prev))
-      break
-    j--
-  }
-  return points.slice(j, i + 1)
 }
 export function zone(p: Foot) {
   const x = p[4],
