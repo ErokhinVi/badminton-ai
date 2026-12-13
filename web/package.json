@@ -1,0 +1,38 @@
+{
+  "name": "badminton-ai",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "npm run build && npm run preview",
+    "build": "next build --webpack",
+    "typecheck": "tsc --noEmit",
+    "preview": "node scripts/preview.mjs",
+    "postbuild": "node scripts/static-paths.mjs",
+    "test": "node scripts/smoke.mjs",
+    "test:transfer": "node scripts/transfer.mjs",
+    "test:poor-angle": "node scripts/poor-angle.mjs",
+    "test:recording": "node scripts/recording.mjs",
+    "test:interface": "node scripts/interface.mjs",
+    "test:unit": "node scripts/game.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/golos-text": "^5.3.1",
+    "@fontsource-variable/ibm-plex-sans": "^5.3.1",
+    "@fontsource-variable/onest": "^5.3.2",
+    "@phosphor-icons/react": "^2.1.10",
+    "@radix-ui/react-progress": "^1.2.4",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.1.18",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "playwright": "^1.58.2",
+    "sharp": "0.35.6",
+    "tailwindcss": "4.1.18",
+    "typescript": "^5.9.3"
+  }
+}

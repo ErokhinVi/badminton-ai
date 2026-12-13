@@ -1,0 +1,38 @@
+{
+	admin off
+	grace_period 30s
+
+	# Both access and HTTP error logs may contain a private clip URL.
+	log default {
+		exclude http
+	}
+
+	servers {
+		timeouts {
+			read_header 15s
+			read_body 4h
+			idle 90s
+		}
+		max_header_size 32KB
+	}
+}
+
+{$BADMINTON_ALLOWED_HOSTS} {
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+	}
+
+	# 4 GiB video + 64 KiB multipart envelope. Stream to the application.
+	request_body {
+		max_size 4295032832
+	}
+
+	reverse_proxy 127.0.0.1:8037 {
+		transport http {
+			dial_timeout 5s
+			keepalive 4s
+			compression off
+		}
+	}
+}

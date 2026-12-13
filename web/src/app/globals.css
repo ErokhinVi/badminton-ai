@@ -1,0 +1,610 @@
+@import "./tokens.css";
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+h3,
+p,
+form {
+  margin: 0;
+}
+html,
+body {
+  overflow-x: clip;
+}
+html {
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.48 var(--font);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  text-size-adjust: 100%;
+  accent-color: var(--accent);
+}
+body {
+  min-width: 300px;
+}
+html:has(dialog[open]) {
+  overflow-y: hidden;
+  scrollbar-gutter: stable;
+}
+a,
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+a,
+button {
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+  touch-action: manipulation;
+}
+button {
+  border: none;
+  background: none;
+  padding: 0;
+}
+button:disabled {
+  cursor: default;
+}
+button:not(:disabled):hover,
+a:hover,
+.txt,
+.accent {
+  color: var(--accent);
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+svg {
+  flex: none;
+}
+img,
+video {
+  display: block;
+  max-width: 100%;
+}
+h1,
+h2,
+h3,
+.brand {
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.12;
+  text-wrap: balance;
+  letter-spacing: -0.036em;
+}
+h1 {
+  font-size: clamp(34px, 4vw, 56px);
+}
+h2 {
+  font-size: clamp(28px, 3vw, 42px);
+}
+h3 {
+  font-size: clamp(21px, 1.8vw, 26px);
+}
+b,
+strong {
+  font-weight: 600;
+}
+h1,
+h2,
+h3,
+p,
+small,
+.legend span,
+[role="alert"] {
+  overflow-wrap: anywhere;
+}
+p,
+small,
+.muted {
+  color: var(--muted);
+}
+small {
+  font-size: 14px;
+  line-height: 1.42;
+}
+.danger,
+[role="alert"],
+button.danger:not(:disabled):hover {
+  color: var(--bad);
+}
+.limit {
+  width: min(var(--width), 100% - var(--pad) * 2);
+  margin-inline: auto;
+}
+.row,
+.inline,
+.btn,
+.brand,
+.icon,
+.theme,
+.options,
+.spread {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.inline,
+.brand,
+.btn,
+.theme {
+  display: inline-flex;
+  gap: 8px;
+  min-height: 44px;
+}
+.brand {
+  font-size: 21px;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+  font-weight: 650;
+}
+.brand svg {
+  color: var(--accent);
+}
+.spread {
+  justify-content: space-between;
+}
+.wrap,
+.options {
+  flex-wrap: wrap;
+}
+.stack,
+.sheet,
+label:not(.row, .inline, .theme) {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+}
+.btn,
+.icon,
+.pill {
+  min-height: 44px;
+  font-weight: 550;
+  justify-content: center;
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--button);
+  line-height: 1.2;
+}
+.btn:not(:disabled):hover,
+.icon:not(:disabled):hover,
+.pill:not(:disabled):hover {
+  background: var(--rise);
+  color: var(--text);
+}
+.icon {
+  width: 44px;
+  padding: 0;
+  flex: none;
+  border-color: transparent;
+  font-size: 21px;
+}
+.btn.gold,
+.pill[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on);
+  border: 1px solid transparent;
+}
+.btn.gold:not(:disabled):hover,
+.pill[aria-pressed="true"]:not(:disabled):hover {
+  color: var(--on);
+  background: color-mix(in srgb, var(--accent), var(--text) 20%);
+}
+.btn:disabled {
+  cursor: not-allowed;
+  border-color: var(--line);
+  background: var(--rise);
+  color: var(--muted);
+}
+.options {
+  gap: 6px;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 14px;
+  padding: 0 14px;
+  min-height: 44px;
+  color: var(--muted);
+}
+.theme {
+  margin-left: auto;
+  position: relative;
+  color: var(--muted);
+  gap: 0;
+}
+.theme select {
+  cursor: pointer;
+  min-height: 44px;
+}
+label:not(.row, .inline, .theme) {
+  gap: 7px;
+  font-size: 15px;
+  font-weight: 540;
+}
+input:not([type="checkbox"], [type="range"], [type="file"]),
+select {
+  border-radius: var(--button);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 11px 14px;
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+  color: var(--text);
+}
+.theme select {
+  border: 0;
+  padding: 0 4px;
+  font-size: 15px;
+  color: inherit;
+}
+input[type="checkbox"] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+  margin: 0;
+}
+input[type="range"] {
+  margin: 0;
+  cursor: pointer;
+  min-height: 44px;
+}
+progress {
+  width: 100%;
+  height: 10px;
+}
+dialog {
+  background: var(--layer);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  width: min(500px, 96vw);
+  box-shadow: 0 12px 64px var(--shadow);
+  padding: 0;
+  max-height: 95dvh;
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  background: var(--shade);
+}
+dialog:has(.canvas) {
+  width: min(960px, 97vw);
+}
+.sheet {
+  padding: clamp(20px, 3vw, 36px);
+  position: relative;
+  gap: 16px;
+}
+.sheet:has(.canvas) {
+  padding: 20px;
+  gap: 10px;
+}
+.sheet h2 {
+  padding-right: 36px;
+  font-size: 26px;
+  display: flex;
+  align-items: center;
+}
+.sheet .close {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+}
+.sheet a:not(.btn) {
+  text-decoration: underline;
+}
+.sheet > button:not(.icon),
+.sheet form > button {
+  min-height: 44px;
+}
+details summary {
+  cursor: pointer;
+  padding: 10px 0;
+}
+details p {
+  margin-bottom: 10px;
+}
+.notice,
+.quiet {
+  padding: 16px 20px;
+  background: var(--rise);
+  border-radius: var(--button);
+}
+@media (max-width: 770px) {
+  .theme {
+    width: 44px;
+    justify-content: center;
+  }
+  .theme select {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+  }
+  .theme:focus-within {
+    outline: 2px solid var(--accent);
+  }
+  .brand {
+    font-size: 18px;
+    gap: 4px;
+  }
+  .brand svg {
+    width: 27px;
+  }
+  .row {
+    gap: 8px;
+  }
+  .cols:not(.sheet .cols) {
+    grid-template-columns: 1fr;
+  }
+  .btn {
+    font-size: 15px;
+    padding-inline: 14px;
+  }
+  .sheet:has(.canvas) {
+    padding: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Short transitions leave the video timeline untouched. */
+:where(button, a, summary, label, .btn, .icon, .pill) {
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+a {
+  transition:
+    background-color 160ms,
+    color 160ms,
+    border-color 160ms,
+    transform var(--press) var(--motion);
+}
+:where(.btn, .icon, .pill, .portraits button, .switch):not(:disabled):active {
+  transform: scale(0.969, 0.95);
+}
+:where(.pill, .btn, .icon) > svg,
+.brand > svg {
+  transition: transform 230ms var(--motion);
+}
+.btn:not(:disabled):active > svg {
+  transform: translateY(1px) scale(0.93);
+}
+@media (hover: hover) {
+  .brand:hover > svg {
+    animation: arc 275ms var(--motion);
+  }
+  .btn.gold:not(:disabled):hover > svg {
+    transform: translateY(-2px);
+  }
+}
+@keyframes arc {
+  0%,
+  100% {
+    transform: none;
+  }
+  18% {
+    transform: translate(-1px, 1px) rotate(-7deg) scale(1.04, 0.95);
+  }
+  60% {
+    transform: translate(3px, -4px) rotate(16deg) scale(0.97, 1.04);
+  }
+  87% {
+    transform: translate(1px, 0) rotate(4deg);
+  }
+}
+@keyframes liftIn {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes sheetIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  78% {
+    opacity: 1;
+    transform: translateY(-1px) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes drawerIn {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.enter,
+.now,
+.meter [role="status"],
+.identification,
+.help details[open] p {
+  animation: liftIn var(--reveal) var(--motion);
+}
+.btn.gold {
+  font-weight: 600;
+}
+dialog[open] {
+  animation: sheetIn 240ms var(--motion);
+}
+dialog[open]::backdrop {
+  animation: fadeIn 165ms ease-out;
+}
+dialog[open][data-dismissing] {
+  pointer-events: none;
+}
+dialog[open][data-dismissing]::backdrop {
+  animation: fadeIn 145ms ease-out reverse both;
+}
+dialog .sheet > .close {
+  z-index: 5;
+}
+.grip {
+  display: none;
+}
+button[aria-label],
+input[type="range"] {
+  scroll-margin-block: 14px 92px;
+}
+dialog:has(.identification) {
+  width: min(720px, 96vw);
+}
+dialog h3 {
+  padding-right: 36px;
+}
+dialog .sheet :is(p, small) {
+  text-wrap: pretty;
+}
+dialog button:disabled {
+  cursor: not-allowed;
+  color: var(--muted);
+}
+@media (max-width: 640px) {
+  dialog[open],
+  dialog[open]:has(.canvas),
+  dialog[open]:has(.identification) {
+    position: fixed;
+    inset: auto 0 0;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - max(12px, env(safe-area-inset-top)));
+    border-radius: 22px 22px 0 0;
+    border-width: 1px 0 0;
+    animation-name: drawerIn;
+  }
+  dialog .sheet,
+  dialog .sheet:has(.canvas) {
+    padding: 28px var(--pad) calc(max(20px, env(safe-area-inset-bottom)) + 6px);
+  }
+  dialog[open] {
+    transition: translate 200ms var(--motion);
+  }
+  dialog.dragging {
+    transition: none;
+  }
+  .grip {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 15%;
+    width: 70%;
+    height: 28px;
+    touch-action: none;
+    cursor: grab;
+  }
+  .grip::before {
+    content: "";
+    background: var(--line);
+    width: 40px;
+    height: 4px;
+    position: absolute;
+    top: 10px;
+    left: calc(50% - 20px);
+    border-radius: 4px;
+  }
+  .sheet h2 {
+    font-size: 23px;
+  }
+  .sheet .close {
+    top: 18px;
+    right: 8px;
+  }
+  dialog .sheet:has(.canvas) .close {
+    top: 21px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog[open]::backdrop {
+    animation: none;
+  }
+  .btn,
+  .icon,
+  .pill,
+  .portraits button,
+  .switch,
+  .brand > svg,
+  .btn > svg {
+    transform: none !important;
+  }
+}
+
+.infoLinks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.infoLinks :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  color: inherit;
+}
+.infoLinks :is(button, a):hover {
+  color: var(--accent);
+}
+.auth .infoLinks {
+  width: min(420px, 100%);
+}

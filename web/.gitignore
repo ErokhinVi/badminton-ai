@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+.env*
+test-results/
+!public/club.mp4
+!public/doubles.mp4
+!public/singles.mp4
+
+!src/data/
+
+.hallmark/

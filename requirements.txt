@@ -1,0 +1,9 @@
+fastapi==0.168.0
+starlette==1.10.0
+uvicorn==0.56.0
+python-multipart==0.0.34
+numpy==2.5.5
+scipy==1.18.1
+opencv-python==5.1.0.95
+tokenizers==0.23.3
+google-auth[requests]==2.63.5
