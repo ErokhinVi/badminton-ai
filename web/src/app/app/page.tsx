@@ -1,98 +1,118 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Court } from "@/components/court/Court";
-import { Heatmap } from "@/components/court/Heatmap";
-import { ProcessSteps, leftText } from "@/components/app/Processing";
+import { CardSkeletons, MatchCard } from "@/components/app/MatchCard";
+import { isBusy } from "@/components/app/Processing";
+import { ShootingGuide } from "@/components/app/ShootingGuide";
 import { useShell } from "@/components/app/Shell";
-import { COURT, fmt, summary, type Match } from "@/lib/data";
-import { useStore } from "@/lib/store";
+import { source } from "@/lib/backend";
+import { fmt } from "@/lib/format";
+import { useAsync, usePoll } from "@/lib/hooks";
+import { messageOf } from "@/lib/source";
+import { useSession } from "@/lib/store";
+import type { MatchSummary } from "@/lib/types";
 
-type Filter = "all" | "doubles" | "singles";
-
-function MiniHeat({ m }: { m: Match }) {
-  return <Heatmap match={m} who={["me"]} label={`Где вы стояли в матче «${m.title}»`} />;
-}
-
-function MatchCard({ m }: { m: Match }) {
-  const s = summary(m);
-  const top = m.insights[0];
-  return (
-    <li className="mcard">
-      <div className="mcard__pic"><MiniHeat m={m} /></div>
-      <div className="mcard__body">
-        <h2 className="mcard__title"><Link href={`/app/match/?id=${m.id}`} className="mcard__link">{m.title}</Link></h2>
-        <p className="muted mcard__meta">{fmt.date(m.date)}, {m.format === "doubles" ? "пара" : "одиночка"}</p>
-        <p className="mcard__games num" aria-label={`Счет по геймам ${m.games.map((g) => g.join(":")).join(", ")}`}>
-          {m.games.map(([a, b], i) => <span key={i} className={a > b ? "mcard__won" : undefined}>{a}:{b}</span>)}
-        </p>
-        <p className="ink-2 mcard__line"><span className="num mcard__pct">{s.wonPct}%</span> розыгрышей выиграли</p>
-        <p className="mcard__insight"><span className="figure">{top.value}</span> {top.text}</p>
-      </div>
-    </li>
-  );
-}
-
-function ProcessingCard({ m, progress }: { m: Match; progress: number }) {
-  return (
-    <li className="mcard mcard--processing">
-      <div className="mcard__pic mcard__pic--live"><Court label="Матч обрабатывается" half="us" /><span className="mcard__scan" aria-hidden="true" /></div>
-      <div className="mcard__body">
-        <h2 className="mcard__title"><Link href={`/app/match/?id=${m.id}`} className="mcard__link">{m.title}</Link></h2>
-        <p className="muted mcard__meta">{fmt.date(m.date)}, {m.format === "doubles" ? "пара" : "одиночка"}</p>
-        <ProcessSteps progress={progress} />
-        <p className="muted num">{leftText(progress)}</p>
-      </div>
-    </li>
-  );
-}
+const ORDER: Record<MatchSummary["status"], number> = { processing: 0, queued: 1, uploading: 2, needs_setup: 3, failed: 4, ready: 5 };
+const sortOwn = (a: MatchSummary, b: MatchSummary) => ORDER[a.status] - ORDER[b.status] || b.date.localeCompare(a.date);
 
 export default function Matches() {
-  const { matches, progressOf } = useStore();
-  const { openUpload } = useShell();
-  const [filter, setFilter] = useState<Filter>("all");
-  const list = matches.filter((m) => filter === "all" || m.format === filter);
+  const session = useSession();
+  const { openUpload, version } = useShell();
+  const userKey = session.user?.id ?? "";
+  const list = useAsync(() => source().listMatches(), [version, userKey], messageOf);
+  const all = list.data ?? [];
+  const own = all.filter((m) => !m.example).sort(sortOwn);
+  const examples = all.filter((m) => m.example).sort((a, b) => b.date.localeCompare(a.date));
+  usePoll(list.reload, 3000, own.some((m) => isBusy(m.status)));
 
-  const month = useMemo(() => {
-    const ready = matches.filter((m) => m.status === "ready");
-    if (!ready.length) return null;
-    const last = new Date(ready[0].date);
-    const inMonth = ready.filter((m) => { const d = new Date(m.date); return d.getMonth() === last.getMonth() && d.getFullYear() === last.getFullYear(); });
-    const rallies = inMonth.reduce((a, m) => a + m.rallies.length, 0);
-    const won = inMonth.reduce((a, m) => a + m.rallies.filter((r) => r.winner === "us").length, 0);
-    return { name: fmt.monthIn(ready[0].date), n: inMonth.length, rallies, pct: Math.round((won / Math.max(1, rallies)) * 100) };
-  }, [matches]);
-
-  if (!matches.length) {
-    return (
-      <div className="container empty">
-        <div className="empty__pic"><Court label="Телефон за задней линией снимает весь корт">
-          <polygon points={`-1,${COURT.width / 2} ${COURT.length + 0.2},-0.35 ${COURT.length + 0.2},${COURT.width + 0.35}`} className="how__fov" />
-          <circle cx={-1} cy={COURT.width / 2} r={0.3} className="how__cam" />
-        </Court></div>
-        <h1>Загрузите первый матч, и здесь появится разбор</h1>
-        <button type="button" className="btn btn--primary" onClick={() => openUpload()}>Загрузить матч</button>
-      </div>
-    );
-  }
+  const isApi = session.mode === "api";
+  const signedIn = isApi && !!session.user;
+  const guest = isApi && session.status === "ready" && !session.user;
+  const firstLoad = list.loading && !list.data;
+  const readyOwn = own.filter((m) => m.status === "ready");
 
   return (
     <div className="container page">
       <div className="page__head">
         <div>
           <h1 className="page__title">Матчи</h1>
-          {month && <p className="ink-2 num">В {month.name} {month.n} {fmt.plural(month.n, "матч", "матча", "матчей")}, {month.rallies} {fmt.plural(month.rallies, "розыгрыш", "розыгрыша", "розыгрышей")}, выиграли {month.pct}%</p>}
-        </div>
-        <div className="seg" role="group" aria-label="Формат">
-          {([["all", "Все"], ["doubles", "Пары"], ["singles", "Одиночка"]] as const).map(([k, l]) => (
-            <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>
-          ))}
+          {signedIn && own.length > 0 && (
+            <p className="ink-2 num">
+              {ownSummary(own)}
+            </p>
+          )}
         </div>
       </div>
-      <ul className="mgrid">
-        {list.map((m) => (m.status === "processing" ? <ProcessingCard key={m.id} m={m} progress={progressOf(m.id)} /> : <MatchCard key={m.id} m={m} />))}
-      </ul>
+
+      {list.error && !list.data && (
+        <div className="notice" role="alert">
+          <p>{list.error}</p>
+          <button type="button" className="btn btn--quiet btn--sm" onClick={list.reload}>Повторить</button>
+        </div>
+      )}
+
+      {signedIn && (
+        <section className="msection" aria-labelledby="own-title">
+          <h2 id="own-title" className="sr-only">Мои матчи</h2>
+          {firstLoad ? (
+            <CardSkeletons />
+          ) : own.length ? (
+            <ul className="mgrid">
+              {own.map((m) => <MatchCard key={m.id} m={m} canEdit onSetup={() => openUpload({ setupId: m.id })} />)}
+            </ul>
+          ) : (
+            !list.error && (
+              <div className="first">
+                <div className="first__text">
+                  <h2 className="first__title">Загрузите первый матч</h2>
+                  <p className="ink-2">Снимите игру на телефон и загрузите файл. Мы разрежем матч на розыгрыши и посчитаем, где вы теряете очки.</p>
+                  <button type="button" className="btn btn--primary" onClick={() => openUpload()}>Загрузить матч</button>
+                </div>
+                <ShootingGuide />
+              </div>
+            )
+          )}
+        </section>
+      )}
+
+      {guest && (
+        <div className="notice">
+          <p>Войдите, чтобы загрузить свой матч. Примеры ниже открыты всем.</p>
+          <Link href="/login/?next=%2Fapp%2F" className="btn btn--primary btn--sm">Войти</Link>
+        </div>
+      )}
+
+      {(examples.length > 0 || (firstLoad && !signedIn)) && (
+        <section className="msection" aria-labelledby="ex-title">
+          <div className="msection__head">
+            <h2 id="ex-title" className="msection__title">Примеры</h2>
+            <p className="muted">Матчи нашей команды, показываем с согласия игроков</p>
+          </div>
+          {firstLoad ? (
+            <CardSkeletons n={2} />
+          ) : (
+            <ul className="mgrid">
+              {examples.map((m) => <MatchCard key={m.id} m={m} canEdit={false} onSetup={() => {}} />)}
+            </ul>
+          )}
+        </section>
+      )}
     </div>
   );
+}
+
+function ownSummary(own: MatchSummary[]) {
+  const n = (f: (m: MatchSummary) => boolean) => own.filter(f).length;
+  const ready = n((m) => m.status === "ready");
+  const busy = n((m) => m.status === "uploading" || m.status === "queued" || m.status === "processing");
+  const setup = n((m) => m.status === "needs_setup");
+  const failed = n((m) => m.status === "failed");
+  return [
+    ready && fmt.count(ready, "разбор готов", "разбора готовы", "разборов готово"),
+    busy && `${busy} в работе`,
+    setup && `${fmt.count(setup, "ждет", "ждут", "ждут")} разметки`,
+    failed && `${failed} с ошибкой`,
+  ]
+    .filter(Boolean)
+    .join(", ");
 }

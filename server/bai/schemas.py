@@ -64,6 +64,8 @@ class Rally(BaseModel):
     t1: float  # волан упал или розыгрыш остановлен
     game: int  # 1, 2, 3
     score_before: Optional[tuple[int, int]] = None  # [мы, они], примерный
+    # True: раньше в этом гейме были розыгрыши, где не видно, кто выиграл, поэтому счет приблизительный
+    score_approx: bool = False
     server: Optional[Side] = None
     winner: Optional[Side] = None
     end_kind: EndKind = "unknown"
@@ -97,7 +99,8 @@ class PlayerStats(BaseModel):
 class Stats(BaseModel):
     points_won: int
     points_lost: int
-    by_end: dict[str, int]  # our_winner, their_error_net, their_error_out, their_winner, our_error_net, our_error_out, unknown
+    by_end: dict[str, int]  # our_winner, their_error_net, their_error_out, their_fault, their_winner,
+    #                         our_error_net, our_error_out, our_fault, unknown (fault: подача мимо или волан не перелетел)
     rally_len_hist: list[tuple[str, int, int]]  # [подпись группы, выиграли, проиграли], группы по числу ударов
     serve: dict[str, int]  # our_serves, won_on_our_serve, their_serves, won_on_their_serve
     lost_zones: ZoneGrid  # куда падал волан на нашей половине в проигранных розыгрышах (только end_kind == in)
@@ -131,6 +134,19 @@ class MatchSummary(BaseModel):
     minutes: Optional[float] = None
 
 
+class DemoWindow(BaseModel):
+    """Отчет примера для статического демо: видео в нем только отрывок матча.
+
+    Времена розыгрышей в таком отчете считаются от начала отрывка, розыгрыши вне отрывка убраны;
+    статистика, счет и выводы посчитаны по всему матчу.
+    """
+
+    start: float  # где отрывок начинается в полном видео, с
+    duration: float  # длина отрывка, с
+    rallies_total: int  # розыгрышей во всем матче
+    note: str  # подпись для людей
+
+
 class MatchReport(MatchSummary):
     video: Optional[VideoMeta] = None
     names: dict[PlayerId, str]
@@ -139,6 +155,8 @@ class MatchReport(MatchSummary):
     stats: Optional[Stats] = None
     insights: list[Insight] = []  # первые 3 показываются наверху отчета
     model_info: dict[str, str] = {}
+    games_approx: bool = False  # счет геймов приблизительный: не во всех розыгрышах видно, кто выиграл
+    demo_window: Optional[DemoWindow] = None  # только в статическом демо: видео — отрывок матча
 
 
 class SetupPerson(BaseModel):

@@ -97,7 +97,8 @@ def detect_video(
         if progress:
             progress(min(1.0, len(xs) / n_total))
 
-    for frame in iter_frames(video.path, (W, H)):
+    # fps=video.fps: ровная частота кадров, иначе время кадра k = k/fps уплывает у видео с переменной частотой
+    for frame in iter_frames(video.path, (W, H), fps=video.fps):
         buf.append(frame)
         if len(buf) >= chunk:
             flush(buf)

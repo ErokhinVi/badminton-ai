@@ -1,90 +1,55 @@
-"use client";
+import m2 from "../../../public/demo/m2.json";
 
-import { useRef, useState, type KeyboardEvent } from "react";
-import { RallyReplay } from "@/components/court/RallyReplay";
-import { EndZones, Heatmap } from "@/components/court/Heatmap";
-import { sampleMatches } from "@/lib/data";
+type StripRally = { t0: number; t1: number; game: number; winner: "us" | "them" | null };
 
-const TABS = [
-  { id: "rallies", label: "Розыгрыши", line: "Матч сам делится на розыгрыши, паузы между ними пропадают. Любой розыгрыш можно пересмотреть или отправить партнеру." },
-  { id: "stats", label: "Статистика", line: "Где вы стоите, где заканчиваются розыгрыши и как вы с партнером делите корт." },
-  { id: "advice", label: "Советы", line: "За каждым советом стоит цифра из матча и розыгрыши, где это видно." },
-] as const;
+const PARTS = [
+  { term: "Розыгрыши", text: "Матч разрезан на розыгрыши без пауз. Нажмите на любой: видео начнется с подачи, поверх него полет волана." },
+  { term: "Зоны", text: "Половина корта разбита на девять клеток. В каждой число: сколько очков закончилось именно там." },
+  { term: "Советы", text: "За каждым советом стоит цифра из вашего матча и розыгрыши, где это видно." },
+];
+
+/** Матч 2 целиком по времени: каждый розыгрыш на своем месте, как полоса под плеером в отчете. */
+function MatchStrip() {
+  const rallies = (m2.rallies as StripRally[]).filter((r) => r.t1 > r.t0);
+  if (!rallies.length) return null;
+  const total = m2.coverage?.total_s || Math.max(...rallies.map((r) => r.t1));
+  const x = (t: number) => (t / total) * 1000;
+  const games = rallies.filter((r, i) => i === 0 || r.game !== rallies[i - 1].game);
+  const won = rallies.filter((r) => r.winner === "us").length;
+  return (
+    <figure className="strip" data-reveal>
+      <svg className="strip__svg" viewBox="0 0 1000 64" preserveAspectRatio="none" role="img" aria-label={`График матча 2: ${rallies.length} розыгрышей по времени, выиграно ${won}`}>
+        {games.map((g) => (
+          <line key={`g${g.game}`} className="strip__game" x1={x(g.t0) - 1.5} x2={x(g.t0) - 1.5} y1={0} y2={64} />
+        ))}
+        {rallies.map((r, i) => (
+          <rect key={i} className="strip__rally" data-w={r.winner ?? "none"} x={x(r.t0)} y={18} width={Math.max(1.6, x(r.t1) - x(r.t0))} height={40} />
+        ))}
+      </svg>
+      <div className="strip__games" aria-hidden="true">
+        {games.map((g) => (
+          <span key={g.game} style={{ insetInlineStart: `${(g.t0 / total) * 100}%` }}>Гейм {g.game}</span>
+        ))}
+      </div>
+      <figcaption className="strip__caption">Матч 2 по времени: каждая полоска это розыгрыш, золотом очки, которые выиграла наша пара</figcaption>
+    </figure>
+  );
+}
 
 export function Inside() {
-  const m = sampleMatches()[0];
-  const [tab, setTab] = useState(0);
-  const [rallyIdx, setRallyIdx] = useState(0);
-  const btns = useRef<(HTMLButtonElement | null)[]>([]);
-  const list = m.rallies.filter((r) => r.shots.length >= 6).slice(0, 5);
-  const advice = m.insights[1];
-
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-    const next = (tab + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length;
-    setTab(next);
-    btns.current[next]?.focus();
-  };
-
   return (
     <section className="inside" id="inside" aria-labelledby="inside-title">
       <div className="container">
-        <div className="inside__head">
-          <h2 id="inside-title">Что внутри разбора</h2>
-          <div className="seg" role="tablist" aria-label="Части разбора" onKeyDown={onKey}>
-            {TABS.map((t, i) => (
-              <button key={t.id} ref={(el) => { btns.current[i] = el; }} type="button" role="tab" id={`tab-${t.id}`} aria-controls={`panel-${t.id}`} aria-selected={tab === i} tabIndex={tab === i ? 0 : -1} onClick={() => setTab(i)}>
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div role="tabpanel" id="panel-rallies" aria-labelledby="tab-rallies" hidden={tab !== 0} className="inside__panel inside__panel--rallies">
-          <p className="lead ink-2">{TABS[0].line}</p>
-          <div className="inside__rallies">
-            <RallyReplay rally={list[rallyIdx]} names={m.names} playing={tab === 0} loop label={`Повтор розыгрыша ${list[rallyIdx].id}`} className="inside__replay" />
-            <ul className="rally-list" aria-label="Розыгрыши матча">
-              {list.map((r, i) => (
-                <li key={r.id}>
-                  <button type="button" className="rally-row" aria-pressed={i === rallyIdx} onClick={() => setRallyIdx(i)}>
-                    <span className="rally-row__id num">№{r.id}</span>
-                    <span className="num">{r.scoreBefore[0]}:{r.scoreBefore[1]}</span>
-                    <span className="num">{r.shots.length} ударов</span>
-                    <span className={r.winner === "us" ? "rally-row__won" : "muted"}>{r.winner === "us" ? "Выиграли" : "Проиграли"}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-
-        <div role="tabpanel" id="panel-stats" aria-labelledby="tab-stats" hidden={tab !== 1} className="inside__panel">
-          <p className="lead ink-2">{TABS[1].line}</p>
-          <div className="inside__stats">
-            <figure className="inside__fig">
-              <Heatmap match={m} who={["me"]} label="Тепловая карта ваших позиций на своей половине" />
-              <figcaption>Где вы стояли весь матч. Сетка справа.</figcaption>
-            </figure>
-            <figure className="inside__fig">
-              <EndZones match={m} label="Где заканчиваются проигранные розыгрыши" />
-              <figcaption>Где заканчиваются проигранные розыгрыши</figcaption>
-            </figure>
-          </div>
-        </div>
-
-        <div role="tabpanel" id="panel-advice" aria-labelledby="tab-advice" hidden={tab !== 2} className="inside__panel">
-          <p className="lead ink-2">{TABS[2].line}</p>
-          <article className="advice-card">
-            <p className="advice-card__fact"><span className="figure">{advice.value}</span> {advice.text}</p>
-            <p className="ink-2">{advice.detail}</p>
-            <div className="advice-card__drill">
-              <h3>{advice.drill.name}</h3>
-              <p className="ink-2">{advice.drill.how}</p>
-              <p className="muted num">{advice.drill.minutes} минут</p>
+        <h2 id="inside-title" className="inside__title" data-reveal>Что будет в отчете</h2>
+        <MatchStrip />
+        <dl className="inside__list">
+          {PARTS.map((p, i) => (
+            <div key={p.term} className="inside__row" data-reveal style={{ ["--i" as string]: i }}>
+              <dt className="inside__term">{p.term}</dt>
+              <dd className="inside__text">{p.text}</dd>
             </div>
-          </article>
-        </div>
+          ))}
+        </dl>
       </div>
     </section>
   );

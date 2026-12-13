@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
-import { COURT } from "@/lib/data";
+import { COURT } from "@/lib/geometry";
 
 const { length: L, width: W, net: N, shortService: S, longServiceDoubles: D, sideSingles: SS } = COURT;
 const LINE = 0.04; // настоящая ширина линии, 40 мм

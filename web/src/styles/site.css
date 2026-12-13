@@ -1,9 +1,8 @@
-/* Hallmark · shape: Pinned run, from the product · genre: editorial · theme: Hedgerow (deal 2/3, seed badminton-video-analysis-amateur-1bdc·219c5f0a·2026-12-12·r0) · job: try · draw: manual
- * hero: Stage · nav: edge-aligned, wordmark and one action · footer: mast · imagery: the product built (court replay, report), no photographs · signature: a figure that lights up its rallies on the court · hedgerow: hedge ground, gold signal by request
- * axes: dark/high-contrast-serif/warm-gold · posture: drenched · contrast: pass · fold: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: P, the hero argues one thing (every number opens its rallies) and the page keeps returning to it instead of listing features */
-/* Hallmark · waive 23 · gold carries controls and the data marks on the court · Lina asked for emerald and gold as the brand pair */
-/* Hallmark · waive 80 · the court is a diagram of a real system drawn to its 13.4 by 6.1 m lines · the product is the court and its rallies */
+/* Hallmark · shape: Product Proof, custom by request (emerald and gold, a club sport) · genre: editorial · theme: custom, direction: a club hall at night, scoreboard figures, bottle-green baize and brass · job: try (open a real example, then upload a match) · deal: custom
+ * hero: Split, a real frame from match 2 with the measured shuttle path · nav: edge-aligned, wordmark, one anchor and one action · footer: mast, wordmark over two links · imagery: frames from the two consented matches, no stock · signature: the gold shuttle path and its landing ring
+ * display: Sofia Sans Extra Condensed 600 (by request; Darkroom also sets it, kept because the brief names it) · body: Golos Text 400 and 500 · posture: drenched (emerald paper), gold restrained · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S5 R5 V4 · weakest: P, the page mostly explains; the hero carries the argument by showing one real smash the model traced, and the examples open the real reports */
+/* Hallmark · waive 80 · the court is a diagram of a real system drawn to its 13.4 by 6.1 m lines · the product reads matches off that court */
 @import url("./tokens.css");
 @import url("./base.css");
 
@@ -14,11 +13,12 @@ body { font-size: var(--text-md); }
 .skip { position: absolute; left: var(--space-md); top: var(--space-md); z-index: var(--z-tooltip); padding: var(--space-xs) var(--space-md); background: var(--color-ink); color: var(--color-paper); border-radius: var(--radius-pill); transform: translateY(-200%); }
 .skip:focus-visible { transform: none; }
 
-.wordmark { display: inline-flex; align-items: center; gap: var(--space-xs); font-family: var(--font-display); font-size: var(--text-lg); line-height: 1; color: var(--color-ink); text-decoration: none; white-space: nowrap; }
-.wordmark__mark { inline-size: 10px; block-size: 10px; border-radius: 50%; background: var(--color-accent); }
+.wordmark { display: inline-flex; align-items: center; gap: var(--space-xs); min-block-size: 44px; font-family: var(--font-display); font-weight: 600; font-size: 1.625rem; line-height: 1; letter-spacing: 0.01em; color: var(--color-ink); text-decoration: none; white-space: nowrap; }
+.wordmark__mark { inline-size: 12px; block-size: 12px; border-radius: 50%; border: 2px solid var(--color-accent); flex-shrink: 0; }
+.wordmark:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; border-radius: 4px; }
 
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: 48px; padding: 0 var(--space-lg); border: 1.5px solid var(--color-accent); border-radius: var(--radius-pill); background: transparent; color: var(--color-accent); font: 700 var(--text-sm)/1 var(--font-body); white-space: nowrap; text-decoration: none; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
-.btn:hover { background: color-mix(in oklab, var(--color-accent) 12%, transparent); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: 48px; padding: 0 var(--space-lg); border: 1px solid var(--color-accent); border-radius: var(--radius-pill); background: transparent; color: var(--color-accent); font: 500 var(--text-md)/1 var(--font-body); white-space: nowrap; text-decoration: none; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.btn:hover { background: color-mix(in oklab, var(--color-accent) 10%, transparent); }
 .btn:active { transform: translateY(1px); }
 .btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 .btn:disabled, .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; transform: none; }
@@ -27,7 +27,7 @@ body { font-size: var(--text-md); }
 .btn--primary:hover { background: var(--color-accent-2); border-color: var(--color-accent-2); }
 .btn--quiet { border-color: var(--color-rule); color: var(--color-ink); }
 .btn--quiet:hover { background: var(--color-paper-3); }
-.btn--sm { min-height: 40px; padding: 0 var(--space-md); }
+.btn--sm { min-height: 40px; padding: 0 var(--space-md); font-size: var(--text-sm); }
 .btn--icon { min-height: 40px; min-width: 40px; padding: 0; }
 .btn svg { flex-shrink: 0; }
 
@@ -39,7 +39,8 @@ body { font-size: var(--text-md); }
 .muted { color: var(--color-muted); }
 .ink-2 { color: var(--color-ink-2); }
 .num { font-variant-numeric: tabular-nums lining-nums; }
-.figure { font-family: var(--font-display); font-variant-numeric: lining-nums tabular-nums; line-height: 1; }
+/* у узкого шрифта табличные цифры слишком широкие: крупные цифры пропорциональные, колонки в Golos остаются табличными */
+.figure { font-family: var(--font-display); font-weight: 600; font-variant-numeric: lining-nums proportional-nums; line-height: 1; }
 
 /* сегменты и фильтры */
 .seg { display: inline-flex; flex-wrap: wrap; gap: var(--space-2xs); padding: var(--space-2xs); border: 1px solid var(--color-rule); border-radius: var(--radius-pill); background: var(--color-paper-2); }
@@ -56,7 +57,7 @@ body { font-size: var(--text-md); }
 .chip:active { transform: translateY(1px); }
 
 /* поверхности */
-.panel { background: var(--color-paper-2); border-radius: var(--radius-card); padding: var(--space-lg); }
+.panel { background: var(--color-paper-2); color: var(--color-ink); border-radius: var(--radius-card); padding: var(--space-lg); }
 .well { background: var(--color-paper-3); border-radius: var(--radius-well); }
 
 /* ---------- корт ---------- */
@@ -71,7 +72,7 @@ body { font-size: var(--text-md); }
 .replay__player--opp2 .replay__body { stroke: var(--player-opp2); }
 .replay__body--ours { stroke: none; fill: var(--player-partner); }
 .replay__player--me .replay__body { fill: var(--player-me); }
-.replay__initial { fill: var(--color-ink); font: 700 13px/1 var(--font-body); }
+.replay__initial { fill: var(--color-ink); font: 600 13px/1 var(--font-body); }
 .replay__player--me .replay__initial, .replay__player--partner .replay__initial { fill: var(--color-accent-ink); }
 .replay__shuttle { fill: var(--color-ink); }
 .replay__shadow { fill: var(--color-paper-2); }
@@ -83,7 +84,7 @@ body { font-size: var(--text-md); }
 
 .heatmap__cell { fill: var(--color-accent); transition: opacity var(--dur-long) var(--ease-out); }
 .zones__cell { fill: var(--color-accent); }
-.zones__label { fill: var(--color-ink); font: 700 13px/1 var(--font-body); font-variant-numeric: tabular-nums; }
+.zones__label { fill: var(--color-ink); font: 600 13px/1 var(--font-body); font-variant-numeric: tabular-nums; }
 
 /* ---------- графики ---------- */
 .chart { margin: 0; }
@@ -168,8 +169,26 @@ body { font-size: var(--text-md); }
 .rally-row[aria-pressed="true"] { background: var(--color-paper-3); }
 .rally-row:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 .rally-row__id { color: var(--color-muted); }
-.rally-row__won { color: var(--color-accent); font-weight: 700; }
-.advice-card { display: grid; gap: var(--space-md); max-inline-size: 760px; padding: var(--space-xl); border-radius: var(--radius-card); background: var(--color-paper-2); }
+.rally-row__won { color: var(--color-accent); font-weight: 600; }
+.advice-card { display: grid; gap: var(--space-md); max-inline-size: 760px; padding: var(--space-xl); border-radius: var(--radius-card); background: var(--color-paper-2); color: var(--color-ink); }
 .advice-card__fact { font-size: var(--text-xl); line-height: 1.3; }
 .advice-card__fact .figure { color: var(--color-accent); font-size: var(--text-3xl); margin-inline-end: var(--space-xs); }
 .advice-card__drill { display: grid; gap: var(--space-xs); padding-block-start: var(--space-md); border-block-start: 1px solid var(--color-rule); }
+
+/* ---------- шапка лендинга и служебных страниц ---------- */
+.site-nav { position: sticky; inset-block-start: 0; z-index: var(--z-sticky-nav); background: color-mix(in oklab, var(--color-paper) 90%, transparent); backdrop-filter: blur(12px); border-block-end: 1px solid var(--color-hair-ink); }
+.site-nav__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-lg); min-block-size: 72px; }
+.site-nav__end { display: flex; align-items: center; gap: var(--space-lg); }
+.site-nav__link { display: inline-flex; align-items: center; min-block-size: 44px; color: var(--color-ink-2); font-size: var(--text-sm); font-weight: 500; text-decoration: none; text-underline-offset: 0.3em; transition: color var(--dur-short) var(--ease-out); }
+.site-nav__link:hover { color: var(--color-ink); text-decoration: underline; text-decoration-color: var(--color-accent); }
+.site-nav__link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 4px; }
+
+/* ---------- 404 ---------- */
+.lost { display: grid; justify-items: start; gap: var(--space-lg); padding-block: var(--space-3xl); }
+.lost h1 { font-size: var(--text-display-s); }
+.lost__pic { inline-size: min(100%, 420px); }
+.lost__line { stroke: var(--color-ink-2); stroke-width: 2; stroke-linecap: round; }
+.lost__arc { fill: none; stroke: var(--color-accent); stroke-width: 2; stroke-dasharray: 2 7; stroke-linecap: round; }
+.lost__ring { fill: none; stroke: var(--color-accent); stroke-width: 2; }
+.lost__shuttle { fill: var(--color-accent); }
+

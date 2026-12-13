@@ -1,69 +1,105 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp } from "@phosphor-icons/react";
+import { useState } from "react";
+import Link from "next/link";
 import { ProgressLine } from "@/components/charts/Charts";
 import { useShell } from "@/components/app/Shell";
-import { COURT, fmt, summary, type Match } from "@/lib/data";
-import { useStore } from "@/lib/store";
+import { source } from "@/lib/backend";
+import { fmt } from "@/lib/format";
+import { useAsync } from "@/lib/hooks";
+import { progressPoint } from "@/lib/report";
+import { messageOf } from "@/lib/source";
+import { useSession } from "@/lib/store";
+import type { ProgressPoint } from "@/lib/types";
 
-type Metric = { id: string; label: string; unit: string; better: "up" | "down"; doublesOnly?: boolean; get: (m: Match) => number };
+type Metric = { id: string; label: string; short: string; unit: string; digits: number; get: (p: ProgressPoint) => number | null };
 
-const backThird = (m: Match) => {
-  const lost = m.rallies.filter((r) => r.winner === "them");
-  const deep = lost.filter((r) => r.endKind === "in" && r.end[0] >= 0 && r.end[0] < COURT.net / 3);
-  return Math.round((deep.length / Math.max(1, lost.length)) * 100);
-};
-
+const lost = (p: ProgressPoint) => p.rallies - p.won;
 const METRICS: Metric[] = [
-  { id: "won", label: "Выигранные розыгрыши", unit: "%", better: "up", get: (m) => summary(m).wonPct },
-  { id: "back", label: "Проигрыши в задней трети", unit: "%", better: "down", get: backThird },
-  { id: "len", label: "Ударов в розыгрыше", unit: "", better: "up", get: (m) => Math.round(summary(m).avgShots * 10) / 10 },
+  { id: "won", label: "Выигранные розыгрыши", short: "Выиграли", unit: "%", digits: 0, get: (p) => (p.rallies ? fmt.pct(p.won, p.rallies) : null) },
+  { id: "len", label: "Средняя длина розыгрыша", short: "Длина", unit: "с", digits: 1, get: (p) => p.avg_len_s },
+  { id: "net", label: "Наши ошибки в сетку, доля проигранных", short: "В сетку", unit: "%", digits: 0, get: (p) => (p.net_errors !== null && lost(p) ? fmt.pct(p.net_errors, lost(p)) : null) },
+  { id: "out", label: "Наши ауты, доля проигранных", short: "Ауты", unit: "%", digits: 0, get: (p) => (p.out_errors !== null && lost(p) ? fmt.pct(p.out_errors, lost(p)) : null) },
 ];
 
-const PERIODS = [
-  { id: "month", label: "Месяц", days: 31 },
-  { id: "quarter", label: "Три месяца", days: 92 },
-  { id: "all", label: "Все время", days: 100000 },
-] as const;
+const MAX_REPORTS = 12;
+
+async function loadPoints(mode: "api" | "static"): Promise<ProgressPoint[]> {
+  const src = source();
+  if (mode === "api") {
+    const fromServer = await src.progress();
+    if (fromServer) return fromServer;
+  }
+  // ручки нет: считаем сами из готовых отчетов (в демо это примеры)
+  const list = await src.listMatches();
+  const ready = list
+    .filter((m) => m.status === "ready" && (mode === "static" ? m.example : !m.example))
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, MAX_REPORTS);
+  const reports = await Promise.all(ready.map((m) => src.getMatch(m.id)));
+  return reports.map(progressPoint);
+}
 
 export default function Progress() {
-  const { matches } = useStore();
+  const session = useSession();
   const { openUpload } = useShell();
-  const [metric, setMetric] = useState(METRICS[0]);
-  const [period, setPeriod] = useState<(typeof PERIODS)[number]["id"]>("quarter");
+  const [metricId, setMetricId] = useState(METRICS[0].id);
+  const canLoad = session.mode === "static" || !!session.user;
+  const data = useAsync(() => (canLoad ? loadPoints(session.mode) : Promise.resolve([])), [canLoad, session.mode, session.user?.id], messageOf);
 
-  const ready = useMemo(() => matches.filter((m) => m.status === "ready").sort((a, b) => a.date.localeCompare(b.date)), [matches]);
-  const days = PERIODS.find((p) => p.id === period)!.days;
-  const since = Date.now() - days * 864e5;
-  const inPeriod = ready.filter((m) => new Date(m.date).getTime() >= since);
-  const points = inPeriod.map((m) => ({ date: m.date, value: metric.get(m) }));
-
-  if (ready.length < 3) {
-    const left = 3 - ready.length;
+  if (session.mode === "api" && session.status === "ready" && !session.user)
     return (
       <div className="container page empty">
-        <h1>Нужно хотя бы три матча, чтобы увидеть динамику</h1>
-        <p className="ink-2">Осталось загрузить {left} {fmt.plural(left, "матч", "матча", "матчей")}.</p>
-        <button type="button" className="btn btn--primary" onClick={() => openUpload()}>Загрузить матч</button>
+        <h1 className="page__title">Прогресс</h1>
+        <p className="ink-2">Динамика считается по вашим матчам. Войдите, чтобы ее увидеть.</p>
+        <div><Link href="/login/?next=%2Fapp%2Fprogress%2F" className="btn btn--primary">Войти</Link></div>
       </div>
     );
-  }
 
-  const [prev, last] = ready.slice(-2);
-  const changes = METRICS.map((mt) => {
-    const a = mt.get(prev), b = mt.get(last);
-    const d = Math.round((b - a) * 10) / 10;
-    const good = d === 0 ? null : (d > 0) === (mt.better === "up");
-    return { mt, a, b, d, good };
-  });
+  if (data.loading && !data.data)
+    return (
+      <div className="container page" aria-busy="true">
+        <div className="skeleton" style={{ blockSize: 56, inlineSize: 260 }} />
+        <div className="skeleton" style={{ blockSize: 320 }} />
+      </div>
+    );
+
+  if (data.error)
+    return (
+      <div className="container page">
+        <h1 className="page__title">Прогресс</h1>
+        <div className="notice" role="alert">
+          <p>{data.error}</p>
+          <button type="button" className="btn btn--quiet btn--sm" onClick={data.reload}>Повторить</button>
+        </div>
+      </div>
+    );
+
+  const points = [...(data.data ?? [])].sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
+  if (points.length < 2)
+    return (
+      <div className="container page empty">
+        <h1 className="page__title">Прогресс</h1>
+        <p className="ink-2">
+          Динамику видно, когда разобрано хотя бы два матча. {points.length === 1 ? "Пока готов один." : "Пока нет ни одного."}
+        </p>
+        {session.mode === "api" && <div><button type="button" className="btn btn--primary" onClick={() => openUpload()}>Загрузить матч</button></div>}
+      </div>
+    );
+
+  const metric = METRICS.find((m) => m.id === metricId) ?? METRICS[0];
+  const series = points.map((p) => ({ key: p.id, date: p.date, value: metric.get(p) })).filter((p): p is { key: string; date: string; value: number } => p.value !== null);
+  const show = (v: number | null, mt: Metric) => (v === null ? "нет данных" : `${fmt.num(v, mt.digits)}${mt.unit === "%" ? "%" : ` ${mt.unit}`}`);
 
   return (
     <div className="container page">
       <div className="page__head">
-        <h1 className="page__title">Прогресс</h1>
-        <div className="seg" role="group" aria-label="Период">
-          {PERIODS.map((p) => <button key={p.id} type="button" aria-pressed={period === p.id} onClick={() => setPeriod(p.id)}>{p.label}</button>)}
+        <div>
+          <h1 className="page__title">Прогресс</h1>
+          <p className="ink-2">
+            {fmt.count(points.length, "разобранный матч", "разобранных матча", "разобранных матчей")}
+            {session.mode === "static" && ", в демо это примеры"}
+          </p>
         </div>
       </div>
 
@@ -71,32 +107,41 @@ export default function Progress() {
         <div className="progress__head">
           <h2 id="pr-title" className="progress__title">{metric.label}</h2>
           <div className="chips" role="group" aria-label="Что показать">
-            {METRICS.map((mt) => <button key={mt.id} type="button" className="chip" aria-pressed={metric.id === mt.id} onClick={() => setMetric(mt)}>{mt.label}</button>)}
+            {METRICS.map((mt) => (
+              <button key={mt.id} type="button" className="chip" aria-pressed={metric.id === mt.id} onClick={() => setMetricId(mt.id)}>{mt.short}</button>
+            ))}
           </div>
         </div>
-        {points.length >= 2 ? (
-          <ProgressLine points={points} label={`${metric.label} по матчам`} unit={metric.unit} />
+        {series.length >= 2 ? (
+          <ProgressLine points={series} label={`${metric.label} по матчам`} unit={metric.unit} digits={metric.digits} />
         ) : (
-          <p className="muted">За этот период меньше двух матчей. Выберите период длиннее.</p>
+          <p className="muted">Для этого показателя пока мало данных.</p>
         )}
       </section>
 
-      <section className="changes" aria-labelledby="ch-title">
-        <h2 id="ch-title" className="changes__title">С прошлого матча</h2>
-        <p className="muted">{fmt.date(prev.date)} и {fmt.date(last.date)}</p>
-        <ul className="changes__list">
-          {changes.map(({ mt, a, b, d, good }) => (
-            <li key={mt.id} className="changes__row">
-              <span>{mt.label}</span>
-              <span className="num muted">{a.toLocaleString("ru-RU")}{mt.unit} → {b.toLocaleString("ru-RU")}{mt.unit}</span>
-              <span className="num changes__delta" data-good={good === null ? "flat" : good}>
-                {d > 0 ? <ArrowUp size={16} weight="bold" aria-hidden="true" /> : d < 0 ? <ArrowDown size={16} weight="bold" aria-hidden="true" /> : null}
-                {d === 0 ? "без изменений" : `${d > 0 ? "+" : ""}${d.toLocaleString("ru-RU")}${mt.unit}`}
-                <span className="sr-only">{good === null ? "" : good ? ", лучше" : ", хуже"}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
+      <section aria-labelledby="pr-table">
+        <h2 id="pr-table" className="progress__title">По матчам</h2>
+        <div className="table-wrap">
+          <table className="table ptable">
+            <thead>
+              <tr>
+                <th scope="col">Матч</th>
+                {METRICS.map((mt) => <th key={mt.id} scope="col" className="num">{mt.short}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {[...points].reverse().map((p) => (
+                <tr key={p.id}>
+                  <th scope="row">
+                    <Link href={`/app/match/?id=${encodeURIComponent(p.id)}`} className="link">{p.title}</Link>
+                    <span className="muted table__sub">{fmt.date(p.date)}, {fmt.count(p.rallies, "розыгрыш", "розыгрыша", "розыгрышей")}</span>
+                  </th>
+                  {METRICS.map((mt) => <td key={mt.id} className="num" data-label={mt.short}>{show(mt.get(p), mt)}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
     </div>
   );

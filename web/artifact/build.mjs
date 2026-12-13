@@ -1,7 +1,9 @@
 // Сборка прототипа в одну страницу для артефакта claude.ai: node artifact/build.mjs
 // React, Lenis и иконки грузятся с CDN, весь код прототипа и стили встраиваются в index.html.
+// Шрифты (Sofia Sans Extra Condensed и Golos Text, кириллица и латиница) и кадры примеров
+// встраиваются base64: страница не зависит от Google Fonts и от папки public.
 import { build } from "esbuild";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -29,11 +31,21 @@ const res = await build({
     "next/navigation": shim("next-navigation.ts"),
     "@phosphor-icons/react": shim("phosphor.tsx"),
   },
+  loader: { ".woff2": "dataurl" },
   logLevel: "warning",
   metafile: true,
 });
 
-const js = res.outputFiles.find((f) => f.path.endsWith(".js")).text;
+// Кадры для лендинга лежат в public/examples. В коде пути записаны целиком (components/landing/assets.ts),
+// здесь они заменяются на data URI.
+const EXAMPLES = ["hero-smash.webp", "m1.webp", "m2.webp"];
+let js = res.outputFiles.find((f) => f.path.endsWith(".js")).text;
+for (const name of EXAMPLES) {
+  const literal = `"/examples/${name}"`;
+  if (!js.includes(literal)) throw new Error(`в бандле нет ${literal}: поменялся assets.ts?`);
+  const b64 = readFileSync(join(here, "..", "public", "examples", name)).toString("base64");
+  js = js.split(literal).join(`"data:image/webp;base64,${b64}"`);
+}
 const css = res.outputFiles.find((f) => f.path.endsWith(".css")).text;
 
 const PH = "https://unpkg.com/@phosphor-icons/web@2.1.2/src";
@@ -43,15 +55,11 @@ const html = `<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Badminton AI: прототип</title>
-<meta name="claude:search" content="Кликабельный прототип веб-приложения Badminton AI, которое разбирает любительские матчи по бадминтону по видео с телефона. Есть лендинг, вход, список матчей, загрузка видео, отчет с розыгрышами на схеме корта, статистикой и советами, прогресс и профиль. Темный изумрудный фон, золотые акценты, антиква в заголовках. Все данные тестовые.">
-<meta name="theme-color" content="#0d2e22">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700&family=Prata&display=swap">
+<meta name="claude:search" content="Кликабельный прототип веб-приложения Badminton AI, которое разбирает любительские матчи по бадминтону по видео с телефона. Есть лендинг, вход, список матчей, загрузка видео, отчет с розыгрышами на схеме корта, статистикой и советами, прогресс и профиль. Темный изумрудный фон, золотые акценты, узкий гротеск Sofia Sans Extra Condensed в заголовках и цифрах счета, Golos Text в тексте. В примерах два настоящих матча.">
+<meta name="theme-color" content="#051d14">
 <link rel="stylesheet" href="${PH}/regular/style.css">
 <link rel="stylesheet" href="${PH}/bold/style.css">
 <link rel="stylesheet" href="${PH}/fill/style.css">
-<style>:root{--font-prata:"Prata";--font-manrope:"Manrope"}</style>
 <style>${css}</style>
 </head>
 <body>

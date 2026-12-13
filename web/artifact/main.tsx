@@ -3,7 +3,10 @@ import "@/styles/site.css";
 import "@/styles/landing.css";
 import "@/styles/app.css";
 import { createRoot } from "react-dom/client";
+import { setSource } from "@/lib/backend";
+import { createDemoSource } from "@/lib/demo";
 import { StoreProvider } from "@/lib/store";
+import type { MatchReport, MatchSummary } from "@/lib/types";
 import { Shell } from "@/components/app/Shell";
 import Home from "@/app/page";
 import Login from "@/app/login/page";
@@ -13,7 +16,19 @@ import MatchPage from "@/app/app/match/page";
 import Progress from "@/app/app/progress/page";
 import ProfilePage from "@/app/app/profile/page";
 import NotFound from "@/app/not-found";
+import index from "../public/demo/index.json";
+import m1 from "../public/demo/m1.json";
+import m2 from "../public/demo/m2.json";
 import { useRoute } from "./router";
+
+// Артефакт живет без сервера: только примеры, отчеты встроены в страницу. Видео лежит отдельно
+// и во фрейме обычно недоступно, плеер тогда честно пишет, что видео не загрузилось.
+setSource(
+  createDemoSource({
+    basePath: "",
+    data: { index: index as MatchSummary[], reports: { m1: m1 as unknown as MatchReport, m2: m2 as unknown as MatchReport } },
+  }),
+);
 
 const APP: Record<string, () => React.ReactElement> = {
   "/app/": Matches,
