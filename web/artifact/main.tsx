@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { setSource } from "@/lib/backend";
 import { createDemoSource } from "@/lib/demo";
 import { StoreProvider } from "@/lib/store";
+import { ThemeSwitch } from "@/components/site/ThemeSwitch";
 import type { MatchReport, MatchSummary } from "@/lib/types";
 import { Shell } from "@/components/app/Shell";
 import Home from "@/app/page";
@@ -22,10 +23,10 @@ import m2 from "../public/demo/m2.json";
 import { useRoute } from "./router";
 
 // Артефакт живет без сервера: только примеры, отчеты встроены в страницу. Видео лежит отдельно
-// и во фрейме обычно недоступно, плеер тогда честно пишет, что видео не загрузилось.
+// в папке demo/ рядом со страницей; если оно недоступно, плеер честно пишет, что видео не загрузилось.
 setSource(
   createDemoSource({
-    basePath: "",
+    basePath: ".", // видео и кадры лежат рядом со страницей: ./demo/m2.mp4
     data: { index: index as MatchSummary[], reports: { m1: m1 as unknown as MatchReport, m2: m2 as unknown as MatchReport } },
   }),
 );
@@ -53,5 +54,6 @@ createRoot(document.getElementById("root")!).render(
     <StoreProvider>
       <Screen />
     </StoreProvider>
+    <ThemeSwitch />
   </>,
 );

@@ -246,7 +246,11 @@ const server = createServer(async (req, res) => {
         }
         if (setup && req.method === "POST") {
           const body = await readBody(req);
-          if (!body.court || body.court.length !== 4 || !body.me) return json(res, 422, { detail: [{ msg: "field required" }] });
+          // как на сервере: точки корта (4 и больше) или старые 4 угла
+          const pts = body.court_points;
+          if (!body.me) return json(res, 422, { detail: [{ msg: "field required" }] });
+          if (pts != null && (!Array.isArray(pts) || pts.length < 4 || pts.some((q) => !q?.court || !q?.img))) return json(res, 422, { detail: "Нужно не меньше 4 точек корта" });
+          if (pts == null && (!body.court || body.court.length !== 4)) return json(res, 422, { detail: "Отметьте корт: нужно не меньше 4 точек корта на кадре" });
           m.setup = body;
           m.startedAt = Date.now();
           Object.assign(m.summary, { status: "queued", format: body.format, error: null });

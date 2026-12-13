@@ -1,0 +1,240 @@
+/* Hallmark · shape: app screen, design variant «Корт» of the existing product · genre: editorial · theme: custom, by request (light daytime hall: ivory paper, bottle-green ink and planes, brass only as a signal) · hero: kept from the main variant, a real frame with the traced smash · nav: kept · footer: kept · posture: restrained · display: Geologica 400 with SHRP 100 (by request) · body: Onest 400 and 500 · signature: the court's double back line as the section rule, and bottle-green court plans with ivory lines · v1.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V4 · weakest: P, a theme file cannot move the layout, so the argument sits in material: daylight paper, a green court plan and brass kept for our points only */
+/* Hallmark · waive 80 · div.shot__frame is a real match frame with the model's measured shuttle points over it · the product reads rallies off that frame */
+
+/* Вариант «Корт»: светлый дневной зал. Слоновая кость как бумага, бутылочно-зеленый как текст и плотные плоскости
+ * (кнопка, лента призыва, главный вывод, схемы корта), латунь только как сигнал: наши очки, полет волана, место падения.
+ * Шрифты: Geologica (ось SHRP=100, острые срезы) для заголовков и цифр, Onest для текста. Все правила под :root[data-theme="kort"]. */
+
+@font-face {
+  font-family: "Kort Geologica";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../../../node_modules/@fontsource-variable/geologica/files/geologica-cyrillic-shrp-normal.woff2") format("woff2-variations");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Kort Geologica";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../../../node_modules/@fontsource-variable/geologica/files/geologica-latin-shrp-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Kort Onest";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../../../node_modules/@fontsource-variable/onest/files/onest-cyrillic-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Kort Onest";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../../../node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* Запасные под метрики (замерено по строке кириллицы против Liberation Sans/Arial): текст не прыгает при подмене */
+@font-face {
+  font-family: "Kort Onest Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Helvetica");
+  size-adjust: 103.4%;
+  ascent-override: 93.8%;
+  descent-override: 29.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Kort Geologica Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Helvetica");
+  size-adjust: 106.6%;
+  ascent-override: 91.5%;
+  descent-override: 25.8%;
+  line-gap-override: 0%;
+}
+
+:root[data-theme="kort"] {
+  color-scheme: light;
+
+  /* бумага: слоновая кость, каждая следующая ступень на шаг темнее и чуть зеленее, как тень от сетки */
+  --color-paper: oklch(96.6% 0.013 92);
+  --color-paper-2: oklch(94.4% 0.015 100);
+  --color-paper-3: oklch(91.4% 0.019 108);
+  --color-rule: oklch(85.5% 0.02 120);
+  --color-hair-ink: oklch(26% 0.045 163 / 0.12);
+  --color-scrim: oklch(26% 0.045 163 / 0.34);
+
+  /* текст: бутылочно-зеленый в три роли */
+  --color-ink: oklch(26% 0.045 163);
+  --color-ink-2: oklch(37% 0.035 160);
+  --color-muted: oklch(49% 0.03 150);
+
+  /* латунь: на бумаге темная (текст AA), на зеленом и на видео светлая */
+  --color-accent: oklch(52% 0.1 84);
+  --color-accent-2: oklch(60% 0.11 84);
+  --color-accent-deep: oklch(45% 0.09 80);
+  --color-accent-ink: oklch(97.5% 0.01 95);
+  --color-focus: oklch(48% 0.1 78);
+
+  --color-cream: oklch(96% 0.02 90); --color-cream-ink: oklch(26% 0.045 163); --color-cream-muted: oklch(45% 0.035 155);
+  --color-error: oklch(50% 0.16 30); --color-success: oklch(48% 0.09 155);
+
+  /* плотные плоскости: бутылочное зеленое поле корта, на нем слоновая кость и светлая латунь */
+  --kort-field: oklch(33% 0.058 162);
+  --kort-field-2: oklch(39% 0.06 162);
+  --kort-on-field: oklch(96.5% 0.015 95);
+  --kort-on-field-2: oklch(82% 0.03 140);
+  --kort-line: oklch(96.5% 0.015 95 / 0.16);
+  --kort-gold: oklch(82% 0.12 86);
+  --kort-gold-2: oklch(87% 0.11 88);
+  --kort-quiet-border: oklch(26% 0.045 163 / 0.32);
+  /* план корта 13,4 x 6,1 м для ленты призыва: маска, цвет линий задает фон */
+  --kort-court: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-0.3 -0.3 14 6.7'%3E%3Cg fill='none' stroke='black' stroke-width='0.025'%3E%3Crect width='13.4' height='6.1'/%3E%3Cpath d='M0 .46H13.4M0 5.64H13.4M.76 0V6.1M12.64 0V6.1M4.72 0V6.1M8.68 0V6.1M0 3.05H4.72M8.68 3.05H13.4'/%3E%3C/g%3E%3Cpath d='M6.7 -.25V6.35' stroke='black' stroke-width='0.05'/%3E%3C/svg%3E");
+
+  --shadow-fab: 0 6px 16px oklch(26% 0.045 163 / 0.2);
+  --kort-shadow-dialog: 0 24px 56px -12px oklch(26% 0.045 163 / 0.28);
+  --shadow-card: none;
+
+  --player-me: var(--color-accent); --player-partner: var(--color-ink); --player-opp1: var(--color-muted); --player-opp2: var(--color-ink-2);
+  --heat-0: oklch(33% 0.058 162 / 0); --heat-1: oklch(33% 0.058 162 / 0.9);
+  --video-bg: var(--color-paper-3);
+
+  /* шрифты: Geologica шире узкой Sofia, поэтому шкала крупных размеров ниже */
+  --font-display: "Kort Geologica", "Kort Geologica Fallback", ui-sans-serif, sans-serif;
+  --font-body: "Kort Onest", "Kort Onest Fallback", ui-sans-serif, sans-serif;
+  --font-outlier: var(--font-display);
+  --tracking-display: -0.018em; --display-weight: 420;
+  --text-xl: 1.375rem; --text-2xl: 1.75rem; --text-3xl: 2.25rem;
+  --text-display: clamp(2.75rem, 5vw, 4.875rem);
+  --text-display-s: clamp(2rem, 1.5vw + 1.25rem, 3rem);
+  --text-section: clamp(1.875rem, 1.5vw + 1.1rem, 2.875rem);
+  --text-title: clamp(1.25rem, 0.45vw + 1.05rem, 1.5rem);
+
+  /* углы: строже, как разметка корта; круглыми остаются переключатель, аватар и круглая кнопка загрузки */
+  --radius-card: 6px; --radius-well: 4px; --radius-control: 4px; --radius-pill: 4px;
+  /* вторая линия двойной разметки: 1 px через 3 px под верхней границей */
+  --kort-double: linear-gradient(var(--color-ink), var(--color-ink)) 0 3px / 100% 1px no-repeat;
+
+  /* короткие имена, на которых построен переключатель вариантов в site.css: без них у него нет фона */
+  --paper: var(--color-paper); --paper-2: var(--color-paper-2); --rule: var(--color-rule); --ink-2: var(--color-ink-2); --muted: var(--color-muted);
+  --accent: var(--kort-field); --accent-ink: var(--kort-on-field); --focus: var(--color-focus);
+}
+
+/* ---------- шрифт и общие ---------- */
+:root[data-theme="kort"] { scrollbar-color: var(--color-rule) var(--color-paper); }
+:root[data-theme="kort"] body { font-variation-settings: "SHRP" 100; }
+:root[data-theme="kort"] ::selection { background: color-mix(in oklab, var(--color-accent-2) 28%, transparent); color: var(--color-ink); }
+:root[data-theme="kort"] h1 { line-height: 1; text-wrap: balance; }
+:root[data-theme="kort"] :is(.figure, .games, .facts dd, .zones__count, .step__n, .inside__term, .example__title, .dropzone-overlay p) { font-weight: 400; letter-spacing: -0.01em; }
+:root[data-theme="kort"] .step__n { font-weight: 300; color: var(--color-accent); }
+:root[data-theme="kort"] .games__sep { opacity: 1; color: var(--color-muted); }
+:root[data-theme="kort"] .wordmark { font-size: 1.3125rem; font-weight: 500; letter-spacing: -0.02em; }
+:root[data-theme="kort"] .wordmark__mark { inline-size: 11px; block-size: 11px; border-width: 1.5px; }
+
+/* кнопки: главная бутылочно-зеленая, тихая с тонкой зеленой обводкой */
+:root[data-theme="kort"] .btn { border-color: var(--kort-quiet-border); color: var(--color-ink); }
+:root[data-theme="kort"] .btn:hover { background: var(--color-paper-3); border-color: var(--color-ink); }
+:root[data-theme="kort"] .btn--primary { background: var(--kort-field); border-color: var(--kort-field); color: var(--kort-on-field); }
+:root[data-theme="kort"] .btn--primary:hover { background: var(--color-ink); border-color: var(--color-ink); }
+:root[data-theme="kort"] .btn--primary:active { background: var(--color-ink); transform: translateY(1px); }
+:root[data-theme="kort"] .seg { border-radius: calc(var(--radius-pill) + 4px); }
+:root[data-theme="kort"] :is(.seg [aria-selected="true"], .seg [aria-current="page"], .seg [aria-pressed="true"]) { background: var(--color-ink); color: var(--color-paper); }
+:root[data-theme="kort"] .topbar__pill { border-radius: var(--radius-card); }
+:root[data-theme="kort"] .switch__track { border-radius: 999px; }
+:root[data-theme="kort"] .fab { background: var(--kort-field); color: var(--kort-on-field); }
+
+/* двойная линия: задняя линия корта и линия подачи для пар, 1 px и просвет; раздел начинается с нее */
+:root[data-theme="kort"] :is(.how, .inside__list, .faq__item:first-child, .facts) { border-block-start: 1px solid var(--color-ink); background: var(--kort-double); }
+:root[data-theme="kort"] .step { border-block-start: 1px solid var(--color-ink); }
+:root[data-theme="kort"] .report__foot { border-block-start-color: var(--color-ink); }
+
+/* ---------- схемы корта: зеленое поле, линии слоновой кости, мы светлой латунью ---------- */
+:root[data-theme="kort"] :is(.court, .plan) {
+  --player-me: var(--kort-gold); --player-partner: var(--kort-on-field); --player-opp1: var(--kort-on-field-2); --player-opp2: var(--kort-on-field-2);
+}
+:root[data-theme="kort"] .court__floor, :root[data-theme="kort"] .how__court .court__floor, :root[data-theme="kort"] .mcard__court .court__floor, :root[data-theme="kort"] .guide__pic .court__floor { fill: var(--kort-field); }
+:root[data-theme="kort"] .court__dot { fill: var(--kort-line); }
+:root[data-theme="kort"] .court__lines { stroke: color-mix(in oklab, var(--kort-on-field) 78%, transparent); }
+:root[data-theme="kort"] .court__net { stroke: var(--kort-on-field); }
+:root[data-theme="kort"] :is(.how__fov, .guide__fov) { fill: color-mix(in oklab, var(--kort-gold) 16%, transparent); stroke: color-mix(in oklab, var(--kort-gold) 70%, transparent); }
+:root[data-theme="kort"] :is(.how__cam, .guide__cam) { fill: var(--kort-gold); }
+:root[data-theme="kort"] .mcard__court { opacity: 1; }
+:root[data-theme="kort"] .plan__floor { fill: var(--kort-field); }
+:root[data-theme="kort"] .plan__ours { fill: color-mix(in oklab, var(--kort-gold) 9%, transparent); }
+:root[data-theme="kort"] .plan__lines line { stroke: color-mix(in oklab, var(--kort-on-field) 60%, transparent); }
+:root[data-theme="kort"] .plan__lines .plan__net { stroke: var(--kort-on-field); }
+:root[data-theme="kort"] .plan__shot circle { fill: var(--kort-field-2); }
+:root[data-theme="kort"] .plan__shot[data-hitter="unknown"] circle { stroke: var(--kort-on-field-2); }
+:root[data-theme="kort"] .plan__landing line { stroke: var(--kort-gold); }
+
+/* вход: план корта тонкими линиями во весь экран, на компьютере без поворота */
+:root[data-theme="kort"] .login__bg { opacity: 1; }
+:root[data-theme="kort"] .login__bg .court { transform: none; inline-size: min(92vw, 1320px); }
+:root[data-theme="kort"] .login__bg .court__floor { fill: transparent; }
+:root[data-theme="kort"] .login__bg .court__dot { fill: transparent; }
+:root[data-theme="kort"] .login__bg .court__lines { stroke: color-mix(in oklab, var(--color-ink) 30%, transparent); }
+:root[data-theme="kort"] .login__bg :is(.court__lines > *, .court__net) { stroke-width: 1px; vector-effect: non-scaling-stroke; }
+:root[data-theme="kort"] .login__bg .court__net { stroke: color-mix(in oklab, var(--color-ink) 55%, transparent); stroke-width: 2px; }
+:root[data-theme="kort"] .dialog { border-color: var(--color-rule); box-shadow: var(--kort-shadow-dialog); }
+:root[data-theme="kort"] .login__card { background: var(--color-paper); border-color: var(--color-rule); backdrop-filter: none; }
+
+/* ---------- полет волана на кадре и на видео: светлая латунь, иначе на красном полу не видно ---------- */
+:root[data-theme="kort"] .shot__path { stroke: var(--kort-gold); opacity: 0.9; }
+:root[data-theme="kort"] .shot__dot { fill: var(--kort-gold); stroke: var(--color-ink); }
+:root[data-theme="kort"] .shot__ring { stroke: var(--kort-gold); }
+:root[data-theme="kort"] .player__canvas { color: var(--kort-gold); }
+:root[data-theme="kort"] :is(.setup__net, .setup__quad) { stroke: var(--kort-gold); }
+:root[data-theme="kort"] .setup__dot { fill: var(--kort-gold); stroke: var(--color-ink); }
+:root[data-theme="kort"] :is(.setup__corner[data-active="true"], .setup__corner:hover) .setup__dot { fill: var(--kort-gold-2); }
+:root[data-theme="kort"] .setup__ours { fill: color-mix(in oklab, var(--kort-gold) 14%, transparent); }
+:root[data-theme="kort"] .setup__person[data-role="me"] { --player-me: var(--kort-gold); }
+:root[data-theme="kort"] .setup__raw { --player-me: var(--kort-gold); --player-partner: var(--color-cream); }
+:root[data-theme="kort"] .setup__person[data-role="partner"] { --player-partner: var(--color-cream); }
+
+/* ---------- латунь заливкой: на ступень светлее текстовой, контраст с подложкой от 3:1 ---------- */
+:root[data-theme="kort"] :is(.chart__bar, .bars__fill, .fbar__part--accent, .fbar__key--accent, .swatch, .formation__part--accent, .mstatus__bar span, .upload__bar span) { background: var(--color-accent-2); fill: var(--color-accent-2); }
+:root[data-theme="kort"] :is(.strip__rally[data-w="us"]) { fill: var(--color-accent-2); }
+:root[data-theme="kort"] .scrub__mark[data-w="us"] { background: var(--color-accent-2); opacity: 1; }
+:root[data-theme="kort"] :is(.chart__line, .flow__line--won) { stroke: var(--color-accent-2); }
+
+/* ---------- зоны 3x3: плотность бутылочным зеленым; сильные клетки резко темнеют, цифры в них светлые ---------- */
+:root[data-theme="kort"] .zones__cell { background: color-mix(in oklab, var(--kort-field) calc(5% + var(--k) * 40%), var(--color-paper)); }
+:root[data-theme="kort"] .zones__cell[data-strong="true"] { background: color-mix(in oklab, var(--kort-field) calc(55% + var(--k) * 45%), var(--color-paper)); }
+:root[data-theme="kort"] .zones__cell[data-empty="true"] { background: transparent; box-shadow: inset 0 0 0 1px var(--color-rule); }
+:root[data-theme="kort"] .zones__cell[data-strong="true"] .zones__btn:hover { box-shadow: inset 0 0 0 2px var(--kort-gold); }
+:root[data-theme="kort"] .zones__net { border-color: var(--color-ink); }
+
+/* ---------- отчет ---------- */
+/* главный вывод: зеленая плоскость, цифра светлой латунью */
+:root[data-theme="kort"] .insight:first-child { background: var(--kort-field); color: var(--kort-on-field); }
+:root[data-theme="kort"] .insight:first-child .insight__value { color: var(--kort-gold); }
+:root[data-theme="kort"] .insight:first-child .insight__text { color: var(--kort-on-field); }
+:root[data-theme="kort"] .insight:first-child .link { color: var(--kort-on-field); text-decoration-color: var(--kort-gold); }
+:root[data-theme="kort"] .insight:first-child .link:focus-visible { outline-color: var(--kort-gold); }
+:root[data-theme="kort"] .rrow[aria-current="true"] { background: var(--color-paper-2); box-shadow: inset 3px 0 0 var(--color-accent); }
+:root[data-theme="kort"] .scrub__mark[data-sel="true"] { background: var(--color-ink); }
+:root[data-theme="kort"] .tabbar__link[aria-current="page"] { color: var(--color-ink); box-shadow: inset 0 2px 0 var(--color-accent); }
+:root[data-theme="kort"] .avatar { background: var(--color-paper); }
+
+/* ---------- лендинг: колонка заголовка шире под Geologica, лента призыва как корт сверху ---------- */
+:root[data-theme="kort"] .hero__grid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+:root[data-theme="kort"] .close { position: relative; isolation: isolate; background: var(--kort-field); color: var(--kort-on-field); }
+:root[data-theme="kort"] .close::before { content: ""; position: absolute; inset-block: var(--space-lg); inset-inline: max(var(--gutter), calc((100% - var(--container)) / 2 + var(--gutter))); z-index: -1; background: var(--kort-line); mask: var(--kort-court) right center / contain no-repeat; -webkit-mask: var(--kort-court) right center / contain no-repeat; pointer-events: none; }
+:root[data-theme="kort"] .close .btn--primary { background: var(--kort-gold); border-color: var(--kort-gold); color: var(--color-ink); }
+:root[data-theme="kort"] .close .btn--primary:hover { background: var(--kort-gold-2); border-color: var(--kort-gold-2); }
+:root[data-theme="kort"] .close :focus-visible { outline-color: var(--kort-gold); }
+:root[data-theme="kort"] .close__note { color: var(--kort-on-field-2); }
+:root[data-theme="kort"] .site-nav { background: color-mix(in oklab, var(--color-paper) 92%, transparent); }
+
+/* ---------- телефон ---------- */
+@media (max-width: 1024px) {
+  :root[data-theme="kort"] .hero__grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 767px) {
+  :root[data-theme="kort"] :is(.page__title, .report__title) { font-size: 2rem; }
+  /* план корта на телефоне встает вдоль экрана */
+  :root[data-theme="kort"] .login__bg .court { position: absolute; inset-inline-start: 50%; inset-block-start: 50%; transform: translate(-50%, -50%) rotate(90deg); inline-size: min(170vw, 760px); }
+}

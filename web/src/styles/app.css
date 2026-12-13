@@ -111,7 +111,7 @@
 /* ---------- окно загрузки ---------- */
 .upload { display: grid; align-content: start; }
 .upload:not([open]) { display: none; }
-.upload[data-step="who"] { inline-size: min(1040px, calc(100% - var(--space-xl))); }
+.upload[data-step="who"] { inline-size: min(1200px, calc(100% - var(--space-xl))); }
 .upload__head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); padding: var(--space-lg) var(--space-lg) 0; }
 .upload__title { font-size: var(--text-2xl); }
 .upload__body { display: grid; gap: var(--space-md); align-content: start; padding: var(--space-lg); }
@@ -146,7 +146,7 @@
 .setup__frame { fill: none; stroke: var(--color-hair-ink); vector-effect: non-scaling-stroke; stroke-width: 1px; }
 .setup__noimg { fill: var(--color-muted); font-family: var(--font-body); }
 .setup__ours { fill: color-mix(in oklab, var(--color-accent) 14%, transparent); }
-.setup__line { stroke: var(--color-cream); stroke-opacity: 0.85; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.setup__line { stroke: var(--color-accent); stroke-opacity: 0.95; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
 .setup__net { stroke: var(--color-accent); stroke-width: 3px; vector-effect: non-scaling-stroke; }
 .setup__half { fill: var(--color-cream); font-family: var(--font-body); font-weight: 600; paint-order: stroke; stroke: var(--color-paper); stroke-width: 3px; stroke-linejoin: round; }
 .setup__quad { fill: none; stroke: var(--color-accent); stroke-width: 1.5px; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
@@ -167,6 +167,45 @@
 .setup__corner:has(.setup__hit:focus-visible) .setup__dot { stroke: var(--color-focus); stroke-width: 4px; }
 .setup__corner[data-out="true"] .setup__dot { fill: var(--color-paper-2); stroke: var(--color-accent); stroke-width: 3px; stroke-dasharray: 3 2; }
 .setup__hint { min-block-size: 1lh; color: var(--color-ink-2); font-size: var(--text-sm); }
+.setup__hint[data-tone="error"] { color: var(--color-error); }
+.setup__corner[data-bad="true"] .setup__dot { fill: var(--color-error); }
+.setup__svg[data-placing="true"] { cursor: copy; }
+/* шаг «корт»: кадр и рядом панель со схемой корта */
+.setup__work { display: grid; gap: var(--space-md); align-items: start; }
+.setup[data-phase="court"] .setup__work { grid-template-columns: minmax(0, 1fr) 248px; }
+.setup__panel { display: grid; gap: var(--space-sm); align-content: start; }
+.setup__cam { display: grid; gap: var(--space-2xs); }
+.setup__label { font-size: var(--text-xs); color: var(--color-muted); }
+.setup__cams { display: grid; gap: var(--space-2xs); }
+.setup__cam-btn { display: flex; align-items: center; gap: var(--space-sm); min-block-size: 44px; padding: var(--space-2xs) var(--space-sm); border: 1px solid var(--color-rule); border-radius: var(--radius-well); background: transparent; color: var(--color-ink-2); font: 500 var(--text-sm)/1.2 var(--font-body); text-align: start; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out); }
+.setup__cam-btn:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.setup__cam-btn[aria-pressed="true"] { border-color: var(--color-accent); background: color-mix(in oklab, var(--color-accent) 12%, transparent); color: var(--color-ink); }
+.setup__cam-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.setup__cam-icon { flex: none; inline-size: 40px; block-size: 28px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.setup__cam-icon circle { fill: var(--color-accent); stroke: none; }
+.setup__scheme { display: block; inline-size: 100%; block-size: auto; max-block-size: 280px; user-select: none; }
+.setup__scheme-floor { fill: var(--color-paper-3); }
+.setup__scheme-lines line { stroke: var(--color-ink-2); stroke-opacity: 0.5; stroke-width: 0.06; }
+.setup__scheme-net { stroke: var(--color-accent); stroke-width: 0.12; stroke-linecap: round; }
+.setup__scheme-cam { fill: var(--color-muted); }
+.setup__spot { cursor: pointer; }
+.setup__spot:focus { outline: none; }
+.setup__spot-hit { fill: transparent; }
+.setup__spot:focus-visible .setup__spot-hit { stroke: var(--color-focus); stroke-width: 0.1; }
+.setup__spot-dot { fill: var(--color-paper); stroke: var(--color-ink-2); stroke-width: 0.08; transition: fill var(--dur-micro) var(--ease-out); }
+.setup__spot:hover .setup__spot-dot { stroke: var(--color-ink); fill: var(--color-paper-3); }
+.setup__spot[data-state="placed"] .setup__spot-dot { fill: var(--color-accent); stroke: var(--color-accent-ink); }
+.setup__spot[data-state="skipped"] .setup__spot-dot { fill: transparent; stroke: var(--color-muted); stroke-dasharray: 0.12 0.1; }
+.setup__spot[data-active="true"] .setup__spot-dot { fill: var(--color-accent-2); stroke: var(--color-accent-ink); }
+.setup__spot[data-bad="true"] .setup__spot-dot { fill: var(--color-error); }
+.setup__spot-ring { fill: none; stroke: var(--color-accent); stroke-width: 0.14; transform-box: fill-box; transform-origin: center; animation: setup-ring 1.6s var(--ease-out) infinite; }
+@keyframes setup-ring { 0% { opacity: 1; transform: scale(0.7); } 70%, 100% { opacity: 0; transform: scale(1.5); } }
+.setup__now { display: grid; gap: 2px; min-block-size: 2lh; }
+.setup__count { font-size: var(--text-xs); color: var(--color-muted); }
+.setup__key { font-weight: 500; }
+.setup__tip { font-size: var(--text-xs); color: var(--color-muted); margin-block-start: var(--space-3xs); }
+.setup__tools { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.setup__tools .btn { gap: var(--space-2xs); }
 .setup__bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-sm); }
 
 /* ---------- отчет ---------- */
@@ -458,11 +497,17 @@
   .dialog.upload, .upload[data-step="who"] { inline-size: 100%; max-inline-size: 100%; max-block-size: 100dvh; block-size: 100dvh; margin: 0; border-radius: 0; }
   .upload__body { padding: var(--space-md); }
   .setup__stage { margin-inline: calc(var(--space-md) * -1); border-radius: 0; }
+  .setup[data-phase="court"] .setup__work { grid-template-columns: minmax(0, 1fr); }
+  .setup__panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .setup__cam, .setup__tools { grid-column: 1 / -1; }
+  .setup__cams { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .setup__scheme { max-block-size: 200px; }
   .login__card { padding: var(--space-lg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .report__panel, .mstatus__bar[data-queued="true"] span { animation: none; }
   .mstatus__bar span, .upload__bar span { transition: none; }
+  .setup__spot-ring { animation: none; }
 }
 

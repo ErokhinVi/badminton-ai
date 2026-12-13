@@ -147,6 +147,39 @@ def test_second_run_uses_cache_and_new_setup_redoes_only_camera(video, models, t
     assert calls == {"players": 1, "shuttle": 1, "camera": 2, "features": 1}
 
 
+def test_court_points_setup_gives_camera_the_right_homography(video, models, tmp_path, fakes, monkeypatch):
+    calls, raw_p = fakes
+    seen = {}
+    orig = camera.camera_track
+
+    def cam_track(info, ref_t, H_ref, raw, **kw):
+        seen["H"] = H_ref
+        return orig(info, ref_t, H_ref, raw, **kw)
+
+    monkeypatch.setattr(camera, "camera_track", cam_track)
+    # видимые точки корта вместо 4 углов: стойки сетки, концы линий подачи, задние углы
+    pts = [(0.0, 0.0), (6.7, 0.0), (6.7, 6.1), (8.68, 6.1), (4.72, 3.05)]
+    img = [tuple(map(float, p)) for p in court.to_image(H, pts)]
+    setup = make_setup(raw_p).model_copy(update={
+        "court": None, "court_points": [schemas.CourtPoint(court=c, img=i) for c, i in zip(pts, img)]})
+    run.analyze(video, setup, SETUP_T, tmp_path / "w", lambda p, s: None, models)
+    # та же камера, что и по 4 углам (с той же «нашей» половиной и без зеркала)
+    by_corners = court.setup_homography(make_setup(raw_p).court, setup.me)
+    probe = [(2.0, 1.0), (10.0, 5.0), (6.7, 3.05)]
+    assert np.allclose(court.to_image(seen["H"], probe), court.to_image(by_corners, probe), atol=1e-5)
+
+
+def test_bad_court_points_give_clear_error(video, models, tmp_path, fakes):
+    calls, raw_p = fakes
+    pts = [(0.0, 0.0), (4.72, 0.0), (6.7, 0.0), (6.7, 6.1)]
+    img = [(0.1, 0.5), (0.3, 0.52), (0.5, 0.55), (0.4, 0.9)]
+    setup = make_setup(raw_p).model_copy(update={
+        "court": None, "court_points": [schemas.CourtPoint(court=c, img=i) for c, i in zip(pts, img)]})
+    with pytest.raises(AnalysisError) as e:
+        run.analyze(video, setup, SETUP_T, tmp_path / "w", lambda p, s: None, models)
+    assert "прям" in str(e.value)
+
+
 def test_missing_weights_give_clear_error(video, tmp_path, fakes):
     calls, raw_p = fakes
     empty = tmp_path / "no-models"

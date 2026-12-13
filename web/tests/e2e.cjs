@@ -229,8 +229,7 @@ async function runApi(b) {
     await shot(p, `${t}-setup-who`);
     check(`${t}: отмечены я и партнер`, (await p.locator('.setup__person[data-role="me"]').count()) === 1 && (await p.locator('.setup__person[data-role="partner"]').count()) === 1);
     await p.getByRole("button", { name: "Дальше", exact: true }).click();
-    await p.waitForSelector(".setup__dot");
-    // углы: тянем за край кадра
+    await p.waitForSelector(".setup__scheme");
     // доли кадра в координаты экрана через матрицу svg (учитывает вписывание по высоте)
     const at = (u, v) => p.evaluate(([u, v]) => {
       const svg = document.querySelector(".setup__svg");
@@ -241,40 +240,65 @@ async function runApi(b) {
       const q = pt.matrixTransform(svg.getScreenCTM());
       return [q.x, q.y];
     }, [u, v]);
-    // стартовые точки стоят по DEFAULT_CORNERS; после каждого отпускания порядок может нормализоваться,
-    // поэтому точку ищем по положению, а не по номеру. Цель: выпуклый четырехугольник, один угол за краем кадра.
-    const starts = [[0.12, 0.88], [0.88, 0.88], [0.7, 0.34], [0.3, 0.34]];
-    const targets = [[-0.12, 0.96], [1.12, 1.04], [0.74, 0.3], [0.27, 0.32]];
-    const moved = new Set();
-    for (let i = 0; i < 4; i++) {
-      const dots = await p.evaluate(() => [...document.querySelectorAll(".setup__dot")].map((c) => [+c.getAttribute("cx"), +c.getAttribute("cy")]));
-      const [W, H] = await p.evaluate(() => { const im = document.querySelector(".setup__svg image"); return [+im.getAttribute("width"), +im.getAttribute("height")]; });
-      let best = -1, bd = Infinity;
-      dots.forEach(([x, y], j) => {
-        if (moved.has(j)) return;
-        const d = Math.hypot(x / W - starts[i][0], y / H - starts[i][1]);
-        if (d < bd) { bd = d; best = j; }
-      });
-      const bb = await p.locator(".setup__hit").nth(best).boundingBox();
-      await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
-      await p.mouse.down();
-      const [x, y] = await at(...targets[i]);
-      await p.mouse.move(x, y, { steps: 6 });
-      await p.mouse.up();
-      const after = await p.evaluate(() => [...document.querySelectorAll(".setup__dot")].map((c) => [+c.getAttribute("cx"), +c.getAttribute("cy")]));
-      moved.clear();
-      targets.slice(0, i + 1).forEach(([u, v]) => {
-        let k = -1, kd = Infinity;
-        after.forEach(([ax, ay], j) => { const d = Math.hypot(ax / W - u, ay / H - v); if (d < kd) { kd = d; k = j; } });
-        moved.add(k);
-      });
-    }
-    await settle(p, 400);
-    await shot(p, `${t}-setup-done`);
+    const tap = async (u, v) => { const [x, y] = await at(u, v); await p.mouse.click(x, y); await settle(p, 120); };
+    const activeKey = () => p.evaluate(() => document.querySelector('.setup__spot[data-active="true"]')?.getAttribute("data-key") ?? null);
+    const spot = (k) => p.locator(`.setup__spot[data-key="${k}"]`);
+    check(`${t}: по умолчанию камера сбоку у сетки`, (await p.getByRole("button", { name: "Сбоку у сетки" }).getAttribute("aria-pressed")) === "true");
+    check(`${t}: на схеме горит первая точка`, (await activeKey()) === "c00");
+    await shot(p, `${t}-setup-court-start`);
+    // камера сбоку у сетки (вид матча 2): дальний левый угол, задняя линия подачи справа (чуть за краем кадра),
+    // ближняя стойка, конец передней линии подачи у ближней боковой
+    const SIDE = { c00: [0.32, 0.511], l2_0: [1.0175, 0.786], p0: [0.526, 0.593], pW: [0.128, 0.711], s2_W: [0.235, 0.886] };
+    await tap(...SIDE.c00);
+    check(`${t}: после точки схема предлагает следующую`, (await activeKey()) === "l2_0");
+    const tip = await p.locator(".setup__tip").textContent();
+    check(`${t}: подсказка, как не спутать заднюю линию подачи с углом`, /идет через нее дальше/.test(tip || ""), tip);
+    await tap(...SIDE.l2_0);
+    // нарочно ставим третью точку на ту же дальнюю боковую линию: выбираем ее на схеме, ждем понятную ошибку
+    await spot("p0").click();
+    check(`${t}: другую точку выбирают на схеме`, (await activeKey()) === "p0");
+    await tap(...SIDE.p0);
+    check(`${t}: после трех точек схема предлагает четвертую`, (await activeKey()) === "pW");
+    await tap(...SIDE.pW);
+    await shot(p, `${t}-setup-court-line`);
+    const err = await p.locator('.setup__hint[data-tone="error"]').textContent();
+    check(`${t}: три точки на одной линии корта: понятная ошибка`, /одной линии корта/.test(err || ""), err);
+    check(`${t}: с ошибкой разбор не начать`, await p.getByRole("button", { name: "Начать разбор" }).isDisabled());
+    // убираем лишнюю точку и ставим нужную
+    await spot("p0").click();
+    await p.getByRole("button", { name: "Убрать точку" }).click();
+    await spot("s2_W").click();
+    await tap(...SIDE.s2_W);
+    await settle(p, 300);
     const lines = await p.locator(".setup__court line").count();
     check(`${t}: сетка корта по гомографии нарисована`, lines >= 10, `${lines} линий`);
-    const outside = await p.evaluate(() => [...document.querySelectorAll(".setup__dot")].some((c) => +c.getAttribute("cx") < 0 || +c.getAttribute("cy") > 720));
-    check(`${t}: точку можно увести за край кадра`, outside);
+    // перетаскивание: ближнюю стойку тянем мышью чуть в сторону и обратно
+    const handle = p.locator('.setup__corner[data-key="pW"] .setup__hit');
+    const bb = await handle.boundingBox();
+    await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
+    await p.mouse.down();
+    const [dx, dy] = await at(SIDE.pW[0] + 0.03, SIDE.pW[1] + 0.02);
+    await p.mouse.move(dx, dy, { steps: 6 });
+    await p.mouse.up();
+    const cx = async () => +(await p.locator('.setup__corner[data-key="pW"] .setup__dot').getAttribute("cx"));
+    const afterDrag = await cx();
+    check(`${t}: точку тянут мышью`, Math.abs(afterDrag - (SIDE.pW[0] + 0.03) * 1280) < 6, String(afterDrag));
+    // клавиатура: стрелки двигают выбранную точку
+    await handle.focus();
+    for (let i = 0; i < 5; i++) await p.keyboard.press("ArrowLeft");
+    check(`${t}: стрелки двигают точку`, (await cx()) < afterDrag - 10);
+    // вернем точно на место
+    const bb2 = await handle.boundingBox();
+    await p.mouse.move(bb2.x + bb2.width / 2, bb2.y + bb2.height / 2);
+    await p.mouse.down();
+    const [bx, by] = await at(...SIDE.pW);
+    await p.mouse.move(bx, by, { steps: 4 });
+    await p.mouse.up();
+    await settle(p, 400);
+    await shot(p, `${t}-setup-done`);
+    const outside = await p.evaluate(() => [...document.querySelectorAll(".setup__corner .setup__dot")].some((c) => +c.getAttribute("cx") > 1280 || +c.getAttribute("cx") < 0));
+    check(`${t}: точка может стоять за краем кадра`, outside);
+    check(`${t}: можно начинать разбор`, await p.getByRole("button", { name: "Начать разбор" }).isEnabled());
     await p.getByRole("button", { name: "Начать разбор" }).click();
     await p.waitForSelector(".toast", { timeout: 5000 });
     await settle(p, 400);

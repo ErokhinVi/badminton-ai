@@ -1,0 +1,5 @@
+/* Варианты дизайна. Основной вариант «Изумруд» = tokens.css без атрибута data-theme.
+ * Остальные включаются атрибутом <html data-theme="..."> (переключатель ThemeSwitch). */
+@import "./kort.css";
+@import "./tablo.css";
+@import "./klub.css";

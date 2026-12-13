@@ -12,7 +12,7 @@ const PARTS = [
 function MatchStrip() {
   const rallies = (m2.rallies as StripRally[]).filter((r) => r.t1 > r.t0);
   if (!rallies.length) return null;
-  const total = m2.coverage?.total_s || Math.max(...rallies.map((r) => r.t1));
+  const total = (m2 as { demo_window?: { duration: number } | null }).demo_window?.duration || m2.coverage?.total_s || Math.max(...rallies.map((r) => r.t1));
   const x = (t: number) => (t / total) * 1000;
   const games = rallies.filter((r, i) => i === 0 || r.game !== rallies[i - 1].game);
   const won = rallies.filter((r) => r.winner === "us").length;

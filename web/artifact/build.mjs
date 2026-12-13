@@ -9,6 +9,8 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const shim = (f) => join(here, "shims", f);
+// Ранняя установка варианта дизайна (как THEME_BOOT в src/lib/theme.ts), чтобы не было вспышки.
+const THEME_BOOT_JS = `(function(){try{var ok=["emerald","kort","tablo","klub"];var t=localStorage.getItem("bai-theme");if(t&&t!=="emerald"&&ok.indexOf(t)>=0)document.documentElement.dataset.theme=t;}catch(e){}})();`;
 
 const res = await build({
   entryPoints: [join(here, "main.tsx")],
@@ -65,6 +67,7 @@ const html = `<!DOCTYPE html>
 <body>
 <div id="root"></div>
 <noscript><p style="padding:24px">Прототипу нужен JavaScript.</p></noscript>
+<script>window.__BAI_VARIANTS__=true;${THEME_BOOT_JS}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.28/dist/lenis.min.js"></script>

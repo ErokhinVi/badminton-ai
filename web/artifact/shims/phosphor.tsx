@@ -13,6 +13,9 @@ function make(name: string) {
   return Icon;
 }
 
+export const ArrowCounterClockwise = make("ArrowCounterClockwise");
+export const EyeSlash = make("EyeSlash");
+export const Trash = make("Trash");
 export const ArrowClockwise = make("ArrowClockwise");
 export const ArrowDown = make("ArrowDown");
 export const ArrowLeft = make("ArrowLeft");

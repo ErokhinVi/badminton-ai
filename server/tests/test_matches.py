@@ -167,6 +167,53 @@ def test_setup_validates_body(api, tiny_video):
     assert api.post(f"/api/matches/{m['id']}/setup", json=off).status_code == 422
 
 
+# камера сбоку у сетки: дальние углы, ближняя стойка и конец линии подачи у ближней боковой
+SIDE_POINTS = [
+    {"court": [0.0, 0.0], "img": [0.32, 0.51]},
+    {"court": [13.4, 0.0], "img": [1.08, 0.79]},
+    {"court": [6.7, 6.1], "img": [0.12, 0.71]},
+    {"court": [8.68, 6.1], "img": [0.24, 0.88]},
+    {"court": [6.7, 0.0], "img": [0.54, 0.58]},
+]
+
+
+def test_setup_accepts_court_points_without_corners(api, tiny_video, app_settings):
+    login(api)
+    m = _ready_upload(api, tiny_video)
+    body = {k: v for k, v in SETUP_BODY.items() if k != "court"} | {"court_points": SIDE_POINTS}
+    r = api.post(f"/api/matches/{m['id']}/setup", json=body)
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "queued"
+    from bai.db import Database
+
+    row = Database(app_settings.db_path).get_match(m["id"])
+    assert row["setup"]["court_points"][1] == {"court": [13.4, 0.0], "img": [1.08, 0.79]}
+
+
+def test_setup_court_points_errors_are_clear(api, tiny_video):
+    login(api)
+    m = _ready_upload(api, tiny_video)
+    url = f"/api/matches/{m['id']}/setup"
+    base = {k: v for k, v in SETUP_BODY.items() if k != "court"}
+
+    def detail(body):
+        r = api.post(url, json=body)
+        assert r.status_code == 422, r.text
+        d = r.json()["detail"]
+        assert isinstance(d, str) and any("а" <= ch <= "я" for ch in d.lower()), d
+        return d
+
+    assert "4" in detail(base | {"court_points": SIDE_POINTS[:3]})
+    line = [{"court": [x, 0.0], "img": [0.1 + 0.2 * i, 0.5 + 0.01 * i]} for i, x in enumerate((0.0, 4.72, 6.7, 13.4))]
+    assert "прям" in detail(base | {"court_points": line})
+    far = [dict(p) for p in SIDE_POINTS]
+    far[1] = {"court": [13.4, 0.0], "img": [2.5, 0.79]}
+    assert "кадр" in detail(base | {"court_points": far})
+    assert "корт" in detail(base)  # ни углов, ни точек
+    # старые 4 угла по-прежнему работают
+    assert api.post(url, json=SETUP_BODY).status_code == 200
+
+
 def test_setup_before_video_ready_is_conflict(api, app_settings):
     user = login(api)
     app_settings.matches_dir.mkdir(parents=True, exist_ok=True)

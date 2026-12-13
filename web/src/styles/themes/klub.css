@@ -1,0 +1,304 @@
+/* Hallmark · theme variant: Klub, custom by request (an old English badminton club: club-room cloth green, ivory programme cards laid on it, gilt hairlines) · genre: editorial · posture: drenched (the cloth green is the page surface; ivory is the card surface; the accent is gold leaf in hairlines and our points) · hero: Split, kept from the main design · nav: deep cloth masthead with a gilt rule, wordmark in spaced capitals · footer: mast, kept · display: Spectral 500 by request · body: Golos Text 400 and 500 · labels: scorecard column heads in spaced serif capitals by request · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V5 · weakest: S, a green page with gold could read as the main design; the ivory cards carry the content, the serif and gilt rules set the club, gold never fills a button */
+/* Hallmark · waive 80 · the hero frame is a real photograph from match 2 under the model's measured shuttle points · the trace is the product's own output, kept from the main design */
+/* Hallmark · dismissed 41 · --klub-ink is the text colour of the ivory cards only; nothing set in it sits on --video-bg, the dark cloth letterbox behind the video */
+/* Hallmark · waive 72 · the rows past the edge sit inside .rlist, a scroll container (overflow-y: auto) within the ivory card · the rally list scrolls in its card, so the rows below the fold are clipped scroll content, not text crowding the box */
+/* Hallmark · dismissed F3 · text-wrap: balance on h1 to h3 comes from base.css, this file only changes line height */
+/* Hallmark · waive 39b · the 32px buttons are the variant switch (ThemeSwitch), not part of this theme · the switch is a shared comparison tool that every variant shows alike */
+/* Hallmark · note 67 · the spaced capitals on scorecard column heads, tags and the game label were asked for in the brief («подписи прописными с разрядкой»); kept to short words over figures, never on nav, buttons or running text */
+
+/* Вариант «Клуб». Клубная комната: страница цвета сукна, на ней карточки из слоновой кости, как программка турнира и карточка счета.
+ * Почему так, а не светлые страницы: светлый вариант с костью и зеленым уже есть («Корт»), темный изумруд почти черный («Изумруд»).
+ * Здесь зеленый средний, тканевый, а читается все с кости: статистика, список розыгрышей, советы, карточки матчей.
+ * Золото как тиснение: тонкие линейки, кольцо знака, полет волана, наши очки на сукне. Кнопку золото не заливает никогда.
+ * Заголовки Spectral, интерфейс Golos Text. Все правила под :root[data-theme="klub"]. */
+
+/* Spectral (OFL) из @fontsource/spectral: 400, 500, 600, латиница и кириллица. Свое имя, чтобы не пересекаться с другими вариантами. */
+@font-face { font-family: "Spectral Klub"; font-style: normal; font-weight: 400; font-display: swap; src: url("../../../node_modules/@fontsource/spectral/files/spectral-cyrillic-400-normal.woff2") format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "Spectral Klub"; font-style: normal; font-weight: 400; font-display: swap; src: url("../../../node_modules/@fontsource/spectral/files/spectral-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Spectral Klub"; font-style: normal; font-weight: 500; font-display: swap; src: url("../../../node_modules/@fontsource/spectral/files/spectral-cyrillic-500-normal.woff2") format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "Spectral Klub"; font-style: normal; font-weight: 500; font-display: swap; src: url("../../../node_modules/@fontsource/spectral/files/spectral-latin-500-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Spectral Klub"; font-style: normal; font-weight: 600; font-display: swap; src: url("../../../node_modules/@fontsource/spectral/files/spectral-cyrillic-600-normal.woff2") format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "Spectral Klub"; font-style: normal; font-weight: 600; font-display: swap; src: url("../../../node_modules/@fontsource/spectral/files/spectral-latin-600-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+/* Запасной шрифт под метрики Spectral (замерено по файлам: ширина на 9% больше Liberation Serif, подъем 1.059, спуск 0.463) */
+@font-face { font-family: "Spectral Klub Fallback"; src: local("Georgia"), local("Liberation Serif"), local("Times New Roman"); size-adjust: 109%; ascent-override: 97%; descent-override: 42.5%; line-gap-override: 0%; }
+
+/* ---------- палитра ---------- */
+:root[data-theme="klub"] {
+  /* сукно: страница и ее ступени */
+  --klub-cloth: oklch(30.5% 0.056 158);
+  --klub-cloth-2: oklch(34.5% 0.058 157);
+  --klub-cloth-3: oklch(39% 0.06 156);
+  --klub-cloth-deep: oklch(25.5% 0.045 162);
+  --klub-cloth-rule: oklch(45% 0.048 156);
+  --klub-cloth-rule-2: oklch(95.5% 0.017 92 / 0.5);
+  --klub-cloth-hair: oklch(95.5% 0.017 92 / 0.13);
+  --klub-on-cloth: oklch(95.5% 0.017 92);
+  --klub-on-cloth-2: oklch(87.5% 0.026 105);
+  --klub-on-cloth-muted: oklch(78.5% 0.036 125);
+  /* слоновая кость: карточки */
+  --klub-ivory: oklch(96.4% 0.014 92);
+  --klub-ivory-2: oklch(93.4% 0.018 90);
+  --klub-ivory-3: oklch(90% 0.022 88);
+  --klub-ink: oklch(25% 0.04 162);
+  --klub-ink-2: oklch(36% 0.032 160);
+  --klub-muted: oklch(47.5% 0.026 150);
+  --klub-rule: oklch(83% 0.022 128);
+  --klub-rule-strong: oklch(44% 0.035 160);
+  --klub-hair: oklch(25% 0.04 162 / 0.12);
+  /* зелень сукна как краска на кости: кнопка, выбранное, наши очки */
+  --klub-green: oklch(41% 0.085 157);
+  --klub-green-2: oklch(35% 0.075 158);
+  /* золото: тиснение на сукне; на кости только темное */
+  --klub-gold: oklch(81% 0.1 84);
+  --klub-gold-2: oklch(87% 0.09 88);
+  --klub-gold-deep: oklch(62% 0.1 78);
+  --klub-gilt: oklch(70% 0.09 80);
+  --klub-bronze: oklch(55% 0.105 74);
+  --klub-scrim: oklch(20% 0.04 162 / 0.74);
+  --klub-shadow: oklch(18% 0.04 162 / 0.4);
+  --klub-error-cloth: oklch(78% 0.12 35);
+  --klub-error: oklch(50% 0.16 28);
+  --klub-success-cloth: oklch(82% 0.1 150);
+  --klub-success: oklch(45% 0.1 152);
+
+  --shadow-fab: 0 4px 14px var(--klub-shadow);
+  --video-bg: var(--klub-cloth-deep);
+
+  /* короткие имена для переключателя вариантов */
+  --paper: var(--klub-cloth); --paper-2: var(--klub-cloth-2); --paper-3: var(--klub-cloth-3); --rule: var(--klub-cloth-rule-2);
+  --ink: var(--klub-on-cloth); --ink-2: var(--klub-on-cloth-2); --muted: var(--klub-on-cloth-muted);
+  --accent: var(--klub-on-cloth); --accent-2: var(--klub-on-cloth-2); --accent-ink: var(--klub-cloth-deep); --focus: var(--klub-gold-2); --error: var(--klub-error-cloth);
+
+  --font-display: "Spectral Klub", "Spectral Klub Fallback", "PT Serif", Georgia, serif;
+  --font-outlier: var(--font-display);
+  --display-weight: 500;
+  --tracking-display: -0.006em;
+  --tracking-caps: 0.12em;
+
+  /* Spectral шире узкого шрифта основного варианта: крупные ступени на шаг меньше */
+  --text-xl: 1.5rem; --text-2xl: 1.875rem; --text-3xl: 2.5rem;
+  --text-display: clamp(3rem, 3.2vw + 1.6rem, 5.5rem);
+  --text-display-s: clamp(2.25rem, 2vw + 1.3rem, 3.5rem);
+  --text-section: clamp(2rem, 1.5vw + 1.3rem, 3.125rem);
+  --text-title: clamp(1.375rem, 0.5vw + 1.1rem, 1.75rem);
+
+  /* углы: печатные рамки прямые, у управления 2px */
+  --radius-card: 0; --radius-well: 0; --radius-control: 2px; --radius-pill: 2px;
+  --app-top: 64px;
+}
+@media (max-width: 767px) { :root[data-theme="klub"] { --app-top: 60px; } }
+
+/* ---------- сукно: страница и все, что лежит прямо на ткани или поверх кадра ---------- */
+:root[data-theme="klub"],
+:root[data-theme="klub"] :is(.court, .plan, .setup__stage, .setup__svg, .shot__trace, .player__canvas, .player__note, .player__otime, .player__empty, .strip, .insight:first-child) {
+  color-scheme: dark;
+  --color-paper: var(--klub-cloth);
+  --color-paper-2: var(--klub-cloth-2);
+  --color-paper-3: var(--klub-cloth-3);
+  --color-rule: var(--klub-cloth-rule);
+  --color-rule-2: var(--klub-cloth-rule-2);
+  --color-hair-ink: var(--klub-cloth-hair);
+  --color-scrim: var(--klub-scrim);
+  --color-ink: var(--klub-on-cloth);
+  --color-ink-2: var(--klub-on-cloth-2);
+  --color-muted: var(--klub-on-cloth-muted);
+  --color-accent: var(--klub-gold);
+  --color-accent-2: var(--klub-gold-2);
+  --color-accent-deep: var(--klub-gold-deep);
+  --color-accent-ink: var(--klub-cloth-deep);
+  --color-focus: var(--klub-gold-2);
+  --color-cream: var(--klub-on-cloth);
+  --color-cream-ink: var(--klub-ink);
+  --color-cream-muted: var(--klub-muted);
+  --color-error: var(--klub-error-cloth);
+  --color-success: var(--klub-success-cloth);
+  --heat-0: var(--klub-cloth-2);
+  --heat-1: var(--klub-gold);
+  /* кнопка на сукне цвета кости */
+  --klub-button: var(--klub-on-cloth);
+  --klub-button-2: var(--klub-on-cloth-2);
+  --klub-button-ink: var(--klub-cloth-deep);
+  --player-me: var(--klub-gold);
+  --player-partner: var(--klub-on-cloth);
+  --player-opp1: var(--klub-on-cloth-muted);
+  --player-opp2: var(--klub-on-cloth-2);
+}
+/* корт на схемах: мат из сукна, поле чуть светлее окружения */
+:root[data-theme="klub"] :is(.court, .plan) { --color-paper-2: var(--klub-cloth); --color-paper-3: var(--klub-cloth-2); }
+
+/* ---------- кость: карточки, на которых читают ---------- */
+:root[data-theme="klub"] :is(.how, .faq, .facts, .insight:not(:first-child), .ws__side, .rinfo, .panel, .advice-card, .mcard, .first, .dialog, .login__card) {
+  color-scheme: light;
+  --color-paper: var(--klub-ivory);
+  --color-paper-2: var(--klub-ivory-2);
+  --color-paper-3: var(--klub-ivory-3);
+  --color-rule: var(--klub-rule);
+  --color-rule-2: var(--klub-rule-strong);
+  --color-hair-ink: var(--klub-hair);
+  --color-ink: var(--klub-ink);
+  --color-ink-2: var(--klub-ink-2);
+  --color-muted: var(--klub-muted);
+  --color-accent: var(--klub-green);
+  --color-accent-2: var(--klub-green-2);
+  --color-accent-deep: var(--klub-green-2);
+  --color-accent-ink: var(--klub-ivory);
+  --color-focus: var(--klub-bronze);
+  --color-error: var(--klub-error);
+  --color-success: var(--klub-success);
+  --heat-0: var(--klub-ivory-2);
+  --heat-1: var(--klub-green);
+  --klub-button: var(--klub-green);
+  --klub-button-2: var(--klub-cloth-deep);
+  --klub-button-ink: var(--klub-ivory);
+  /* «я» везде золото: на кости темное, на сукне светлое */
+  --player-me: var(--klub-bronze);
+  --player-partner: var(--klub-ink);
+  --player-opp1: var(--klub-muted);
+  --player-opp2: var(--klub-ink-2);
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+}
+
+/* ---------- шрифт и подписи ---------- */
+:root[data-theme="klub"] h1 { line-height: 1.04; }
+:root[data-theme="klub"] h2 { line-height: 1.08; }
+:root[data-theme="klub"] h3 { line-height: 1.16; }
+/* Подписи столбцов, как в карточке счета: прописные Spectral с разрядкой. Только короткие слова над цифрами и метки. */
+:root[data-theme="klub"] :is(.facts dt, .table thead th, .rlist__head, .rinfo__facts dt, .zones__net, .tag, .mcard__state, .topbar__mode) {
+  font-family: var(--font-display); font-weight: 600; font-size: 0.75rem; line-height: 1.3; letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--color-ink-2);
+}
+:root[data-theme="klub"] :is(.figure, .games, .facts dd, .zones__count, .step__n, .inside__term, .example__title) { font-weight: 500; }
+
+/* знак: название клуба прописными с разрядкой и кольцо */
+:root[data-theme="klub"] .wordmark { gap: var(--space-sm); font-weight: 600; font-size: 1.0625rem; letter-spacing: 0.16em; text-transform: uppercase; }
+:root[data-theme="klub"] .wordmark__mark { inline-size: 14px; block-size: 14px; border-width: 1.5px; }
+:root[data-theme="klub"] .wordmark:focus-visible { border-radius: var(--radius-control); }
+@media (max-width: 720px) { :root[data-theme="klub"] .wordmark { gap: var(--space-xs); font-size: 0.875rem; letter-spacing: 0.1em; } }
+
+/* ---------- управление ---------- */
+:root[data-theme="klub"] .btn { letter-spacing: 0.01em; }
+:root[data-theme="klub"] :is(.btn--primary, .fab) { background: var(--klub-button); border-color: var(--klub-button); color: var(--klub-button-ink); }
+:root[data-theme="klub"] .btn--primary:hover { background: var(--klub-button-2); border-color: var(--klub-button-2); }
+:root[data-theme="klub"] .btn--quiet { border-color: var(--color-rule-2); }
+:root[data-theme="klub"] .btn--quiet:hover { background: var(--color-paper-2); }
+/* сегменты: строка карточки счета, ячейки разделены линейкой */
+:root[data-theme="klub"] .seg { gap: 0; padding: 0; border-color: var(--color-rule-2); background: var(--color-paper); }
+:root[data-theme="klub"] .seg :is(button, a) { min-height: 44px; padding: 0 var(--space-md); border-radius: 0; }
+:root[data-theme="klub"] .seg :is(button, a) + :is(button, a) { border-inline-start: 1px solid var(--color-rule); }
+:root[data-theme="klub"] .seg :is([aria-selected="true"], [aria-current="page"], [aria-pressed="true"]) { background: var(--color-ink); color: var(--color-paper); }
+:root[data-theme="klub"] .seg :is(button, a):focus-visible { outline-offset: -4px; }
+:root[data-theme="klub"] .seg :is(button, a):active, :root[data-theme="klub"] .topbar__link:active { background: var(--color-paper-3); }
+:root[data-theme="klub"] .report__tabs .seg button { padding: 0 var(--space-lg); }
+@media (max-width: 767px) { :root[data-theme="klub"] .report__tabs .seg button { padding: 0 var(--space-sm); } }
+:root[data-theme="klub"] .chip { border-color: var(--color-rule-2); }
+:root[data-theme="klub"] .chip:hover { background: var(--color-paper-2); border-color: var(--color-ink-2); }
+:root[data-theme="klub"] .chip[aria-pressed="true"] { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-paper); }
+:root[data-theme="klub"] .switch__track::after { border-radius: 1px; }
+:root[data-theme="klub"] .swatch, :root[data-theme="klub"] .fbar__key { border-radius: 0; }
+
+/* ---------- шапки: полоса темного сукна с золотой линейкой ---------- */
+:root[data-theme="klub"] .site-nav { background: var(--klub-cloth-deep); backdrop-filter: none; border-block-end: 1px solid var(--klub-gilt); }
+:root[data-theme="klub"] .topbar { inset-block-start: 0; padding: 0; background: var(--klub-cloth-deep); border-block-end: 1px solid var(--klub-gilt); pointer-events: auto; }
+:root[data-theme="klub"] .topbar__pill { max-inline-size: var(--app-max); min-block-size: 64px; padding: 0 var(--gutter); border: 0; border-radius: 0; background: transparent; backdrop-filter: none; }
+:root[data-theme="klub"] .topbar__link { border-radius: 0; }
+:root[data-theme="klub"] .topbar__link:hover { background: var(--color-paper); }
+:root[data-theme="klub"] .topbar__link[aria-current="page"] { background: transparent; color: var(--color-ink); box-shadow: inset 0 -2px 0 var(--color-accent); }
+:root[data-theme="klub"] .topbar__mode { color: var(--color-muted); }
+:root[data-theme="klub"] .avatar { background: var(--color-paper-2); }
+@media (max-width: 767px) {
+  :root[data-theme="klub"] .topbar__pill { min-block-size: 60px; padding: 0 var(--space-sm) 0 var(--gutter); }
+}
+:root[data-theme="klub"] .tabbar { background: var(--klub-cloth-deep); backdrop-filter: none; border-block-start: 1px solid var(--klub-gilt); }
+:root[data-theme="klub"] .tabbar__link[aria-current="page"] { color: var(--color-accent); box-shadow: inset 0 2px 0 var(--color-accent); }
+:root[data-theme="klub"] .upload-pill { border-color: var(--klub-gilt); background: var(--klub-cloth-deep); }
+
+/* ---------- лендинг ---------- */
+/* первый экран на сукне: заголовок Spectral, кадр в золотом паспарту */
+:root[data-theme="klub"] .hero__grid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+:root[data-theme="klub"] .hero__copy { container-type: inline-size; }
+/* название в одну строку: кегль по ширине колонки (в Spectral «Badminton AI» около 6,4 em) */
+:root[data-theme="klub"] .hero__title { font-size: min(var(--text-display), 15cqi); line-height: 1; letter-spacing: -0.012em; }
+:root[data-theme="klub"] .shot, :root[data-theme="klub"] .example { padding: calc(var(--space-xs) + 1px); } /* паспарту не выходит за край колонки */
+:root[data-theme="klub"] .shot__frame { box-shadow: 0 0 0 var(--space-xs) var(--color-paper), 0 0 0 calc(var(--space-xs) + 1px) var(--klub-gilt); }
+:root[data-theme="klub"] .shot__frame::after { box-shadow: none; }
+:root[data-theme="klub"] .shot__caption { margin-block-start: var(--space-xs); }
+@media (max-width: 1024px) { :root[data-theme="klub"] .hero__grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* как это работает: страница программки из кости, схемы на сукне */
+:root[data-theme="klub"] .how { padding-block: var(--section-gap-s); border-block-start: 0; }
+:root[data-theme="klub"] .how__court { box-shadow: inset 0 0 0 1px var(--klub-gilt); }
+:root[data-theme="klub"] .step { border-block-start: 1px solid var(--color-rule-2); }
+:root[data-theme="klub"] .step__n { color: var(--color-accent); }
+
+/* что в отчете: полоса матча на темном сукне, золотом наши очки (так и сказано в подписи) */
+:root[data-theme="klub"] .strip { padding: var(--space-lg) var(--space-lg) var(--space-md); background: var(--klub-cloth-deep); box-shadow: inset 0 0 0 1px var(--klub-gilt); }
+:root[data-theme="klub"] .strip__rally:not([data-w="us"]) { opacity: 0.5; }
+:root[data-theme="klub"] .inside__list, :root[data-theme="klub"] .faq__item:first-child { border-block-start: 3px double var(--color-rule-2); }
+
+/* примеры: кадры в паспарту */
+:root[data-theme="klub"] .example__img { box-shadow: 0 0 0 var(--space-xs) var(--color-paper), 0 0 0 calc(var(--space-xs) + 1px) var(--color-rule-2); }
+:root[data-theme="klub"] .example:hover .example__img { box-shadow: 0 0 0 var(--space-xs) var(--color-paper), 0 0 0 calc(var(--space-xs) + 1px) var(--klub-gilt); }
+:root[data-theme="klub"] .example__body { margin-block-start: var(--space-xs); }
+
+/* вопросы: страница из кости, вопрос набран Spectral, как пункт оглавления */
+:root[data-theme="klub"] .faq__item summary { font-family: var(--font-display); font-weight: 500; font-size: var(--text-xl); line-height: 1.25; }
+
+/* финальный призыв на темном сукне */
+:root[data-theme="klub"] .close { background: var(--klub-cloth-deep); border-block-start: 1px solid var(--klub-gilt); }
+:root[data-theme="klub"] .close__title { max-width: 18ch; }
+:root[data-theme="klub"] .mast { border-block-start: 1px solid var(--klub-gilt); }
+
+/* ---------- приложение ---------- */
+:root[data-theme="klub"] .notice, :root[data-theme="klub"] .coverage { box-shadow: inset 0 0 0 1px var(--color-rule); }
+:root[data-theme="klub"] .dialog { border-color: var(--klub-gilt); }
+@media (max-width: 767px) { :root[data-theme="klub"] .upload__head { padding: var(--space-md) var(--space-md) 0; } } /* заголовок окна на одной вертикали с текстом */
+:root[data-theme="klub"] .tag { background: transparent; box-shadow: inset 0 0 0 1px var(--color-rule-2); padding: var(--space-3xs) var(--space-xs); font-size: 0.6875rem; }
+/* карточки из кости с тонкой рамкой внутри, как у программки */
+:root[data-theme="klub"] :is(.panel, .rinfo, .ws__side, .insight:not(:first-child), .first) { box-shadow: inset 0 0 0 var(--space-xs) var(--color-paper), inset 0 0 0 calc(var(--space-xs) + 1px) var(--color-rule); }
+:root[data-theme="klub"] .advice-card { box-shadow: inset 0 0 0 1px var(--color-rule-2), inset 0 0 0 5px var(--color-paper), inset 0 0 0 6px var(--color-rule); }
+:root[data-theme="klub"] .advice-card__drill { border-block-start-color: var(--color-rule-2); }
+
+/* мои матчи */
+:root[data-theme="klub"] .mcard:has(.mcard__link):hover { background: var(--color-paper-2); }
+:root[data-theme="klub"] .mcard__pic { margin: var(--space-xs) var(--space-xs) 0; }
+:root[data-theme="klub"] .mcard__state { background: var(--color-paper); padding: var(--space-2xs) var(--space-xs); }
+
+/* отчет: факты матча как карточка счета */
+:root[data-theme="klub"] .facts { padding-inline: var(--space-lg); border-block: 0; box-shadow: inset 0 3px 0 var(--klub-gilt); }
+:root[data-theme="klub"] .facts > div { padding-block: var(--space-lg) var(--space-md); }
+:root[data-theme="klub"] .facts dt { margin-block-end: var(--space-2xs); }
+@media (max-width: 767px) { :root[data-theme="klub"] .facts { padding-inline: var(--space-sm); } }
+/* главный вывод: табличка темного сукна в золотой рамке, цифра золотом */
+:root[data-theme="klub"] .insight:first-child { background: var(--klub-cloth-deep); color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--klub-gilt); }
+:root[data-theme="klub"] .insight:first-child .insight__text { color: var(--color-ink); }
+
+/* плеер: видео прямо на сукне, полет волана золотом */
+:root[data-theme="klub"] .player__stage { box-shadow: 0 0 0 1px var(--klub-gilt); }
+:root[data-theme="klub"] .player__note { background: var(--klub-cloth-deep); color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--klub-gilt); }
+:root[data-theme="klub"] .player__empty { color: var(--color-ink-2); }
+:root[data-theme="klub"] .scrub__marks { background: var(--color-paper-3); }
+:root[data-theme="klub"] .plan__ours { fill: color-mix(in oklab, var(--klub-gold) 9%, transparent); }
+:root[data-theme="klub"] .plan__landing line { stroke: var(--klub-gold); }
+
+/* список розыгрышей: лист счета на кости */
+:root[data-theme="klub"] .ws__side { padding: var(--space-md); }
+:root[data-theme="klub"] .rlist { border-block-start: 3px double var(--color-rule-2); }
+:root[data-theme="klub"] .rlist__head { max-width: none; padding-block: var(--space-xs); }
+:root[data-theme="klub"] .rrow[aria-current="true"] { background: var(--color-paper-2); box-shadow: inset 3px 0 0 var(--color-accent); }
+@media (max-width: 767px) { :root[data-theme="klub"] .ws__side { padding: var(--space-sm); } }
+
+/* статистика: зоны печатной таблицей, чем больше очков, тем гуще зелень; сильные клетки с костяными цифрами */
+:root[data-theme="klub"] .zones__cell { border-radius: 0; background: color-mix(in oklab, var(--color-accent) calc(5% + var(--k) * 55%), var(--color-paper-2)); }
+:root[data-theme="klub"] .zones__cell[data-strong="true"] { background: color-mix(in oklab, var(--color-accent) calc(82% + (var(--k) - 0.6) * 45%), var(--color-paper-2)); }
+:root[data-theme="klub"] .zones__cell[data-empty="true"] { background: var(--color-paper-2); }
+:root[data-theme="klub"] .zones__btn, :root[data-theme="klub"] .zones__inner { border-radius: 0; }
+:root[data-theme="klub"] .zones__net { border-block-end-color: var(--color-ink); }
+:root[data-theme="klub"] .zones__net--bottom { border-block-start-color: var(--color-ink); }
+:root[data-theme="klub"] .stat__block { border-block-start-color: var(--color-rule-2); }
+:root[data-theme="klub"] .table thead th { border-block-end: 1px solid var(--color-rule-2); }
+@media (max-width: 767px) { :root[data-theme="klub"] :is(.table thead th, .facts dt) { font-size: 0.6875rem; letter-spacing: 0.05em; } }
+
+/* вход: карточка члена клуба на сукне, в золотой рамке */
+:root[data-theme="klub"] .login__card { backdrop-filter: none; border: 1px solid var(--klub-gilt); box-shadow: inset 0 0 0 5px var(--color-paper), inset 0 0 0 6px var(--color-rule); }
+:root[data-theme="klub"] .login__dev { box-shadow: inset 0 0 0 1px var(--color-rule); }

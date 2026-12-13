@@ -165,6 +165,15 @@ def _check_points(setup: SetupIn) -> None:
 
     if not inside(setup.me, 0, 1) or (setup.partner is not None and not inside(setup.partner, 0, 1)):
         raise HTTPException(422, "Точка игрока должна быть внутри кадра")
+    if setup.court_points is not None:
+        from ..pipeline.court import court_points_problem  # numpy и OpenCV грузим только здесь
+
+        problem = court_points_problem([p.court for p in setup.court_points], [p.img for p in setup.court_points])
+        if problem:
+            raise HTTPException(422, problem)
+        return
+    if setup.court is None:
+        raise HTTPException(422, "Отметьте корт: нужно не меньше 4 точек корта на кадре")
     if not all(inside(p, -3, 4) for p in setup.court):
         raise HTTPException(422, "Углы корта слишком далеко за кадром")
 

@@ -9,7 +9,7 @@
 | players.npz | люди и скелеты RTMO-m, 5 кадров/с | нет |
 | shuttle.npz | волан TrackNetV3 в каждом кадре | нет |
 | features.npz | внешность людей (цвет одежды) раз в секунду | нет |
-| camera.json | гомография корт -> кадр по времени | да (углы корта, кадр настройки) |
+| camera.json | гомография корт -> кадр по времени | да (точки корта, кадр настройки) |
 | tracks.npz | треки игроков и стороны команд | да (+ клики «я» и «партнер») |
 
 Шаги и веса прогресса: подготовка 0.1, игроки 0.25, камера и корт 0.1, волан 0.45, розыгрыши и отчет 0.1.
@@ -155,7 +155,7 @@ def model_info(rtmo: Path, tn: Path) -> dict[str, str]:
 
 
 def setup_key(setup: schemas.SetupIn, setup_t: float) -> str:
-    """От чего зависят камера и треки: формат, клики и углы корта, момент кадра настройки (не имена)."""
+    """От чего зависят камера и треки: формат, клики и точки корта, момент кадра настройки (не имена)."""
     d = setup.model_dump(mode="json", exclude={"names"})
     d["t"] = round(float(setup_t), 3)
     return hashlib.sha1(json.dumps(d, sort_keys=True).encode()).hexdigest()[:16]
@@ -264,8 +264,11 @@ def analyze(video_path: Path, setup: schemas.SetupIn, setup_t: float, workdir: P
         cam = load_camera(c_path, key) if c_path.is_file() else None
         if cam is None:
             try:
-                H_ref = court.setup_homography(setup.court, setup.me)
+                H_ref = court.setup_homography_for(setup)
             except ValueError as e:
+                if setup.court_points:
+                    raise AnalysisError(f"Точки корта стоят неправильно. {e}. "
+                                        "Откройте настройку и поставьте точки заново.") from e
                 raise AnalysisError("Углы корта стоят неправильно: три из них на одной линии. "
                                     "Откройте настройку и поставьте углы заново.") from e
             cam = camera.camera_track(info, setup_t, H_ref, raw_players, progress=prog.sub("camera"))

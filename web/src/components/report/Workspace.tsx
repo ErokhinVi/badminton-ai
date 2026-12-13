@@ -376,7 +376,7 @@ export function Workspace({ report, videoUrl, posterUrl, list, filterBar, autoNe
           <div className="rinfo__text">
             {shown ? (
               <>
-                <h3 className="rinfo__title">Розыгрыш {shown.id}<span className="muted num"> из {rallies.length}</span></h3>
+                <h3 className="rinfo__title">Розыгрыш {shown.id}<span className="muted num"> из {report.demo_window?.rallies_total ?? rallies.length}</span></h3>
                 <dl className="rinfo__facts">
                   <div><dt>Гейм</dt><dd className="num">{shown.game}</dd></div>
                   <div><dt>Счет до</dt><dd className="num">{scoreText(shown) ?? "не видно"}</dd></div>

@@ -123,6 +123,97 @@ def setup_homography(corners: Sequence[Pt], me: Pt) -> np.ndarray:
     return H
 
 
+# ---------------------------------------------------------------- точки корта шага настройки
+
+IMG_REACH = (-0.5, 1.5)  # насколько точка кадра может быть за краем (доли кадра)
+COURT_REACH = 0.5  # насколько точка корта может быть за линиями, м
+COLLINEAR_M = 0.2  # три точки корта ближе 20 см к одной прямой считаем лежащими на ней
+COLLINEAR_IMG = 0.004  # то же на кадре, в долях кадра
+MAX_REPROJ = 0.15  # точка дальше этого от остальных (доли кадра) явно поставлена не туда
+
+
+def _height(a, b, c) -> float:
+    """Высота треугольника abc на самую длинную сторону: насколько точки далеки от одной прямой."""
+    a, b, c = (np.asarray(p, float) for p in (a, b, c))
+    area2 = abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
+    side = max(np.hypot(*(b - a)), np.hypot(*(c - b)), np.hypot(*(a - c)))
+    return float(area2 / side) if side > 0 else 0.0
+
+
+def _general_quads(pts: np.ndarray, tol: float):
+    """Четверки индексов, где никакие три точки не на одной прямой (с допуском tol)."""
+    for quad in itertools.combinations(range(len(pts)), 4):
+        if all(_height(pts[i], pts[j], pts[k]) >= tol for i, j, k in itertools.combinations(quad, 3)):
+            yield quad
+
+
+def court_points_problem(court_pts: Sequence[Pt], img_pts: Sequence[Pt]) -> str | None:
+    """Что не так с точками корта шага настройки, по-русски для человека; None, если все хорошо."""
+    src = np.asarray(court_pts, float).reshape(-1, 2)
+    dst = np.asarray(img_pts, float).reshape(-1, 2)
+    if len(src) != len(dst):
+        return "Точек корта и точек на кадре должно быть поровну"
+    if len(src) < 4:
+        return "Нужно не меньше 4 точек корта"
+    if not (np.isfinite(src).all() and np.isfinite(dst).all()):
+        return "Координаты точек должны быть числами"
+    lo, hi = IMG_REACH
+    if ((dst < lo) | (dst > hi)).any():
+        return "Точка корта слишком далеко за кадром. Ставьте точки на кадре или у самого края"
+    r = COURT_REACH
+    if ((src[:, 0] < -r) | (src[:, 0] > L + r) | (src[:, 1] < -r) | (src[:, 1] > Wd + r)).any():
+        return "Точка не на корте: корт 13,4 м в длину и 6,1 м в ширину"
+    d = np.hypot(*(src[:, None] - src[None]).transpose(2, 0, 1))
+    if (d[np.triu_indices(len(src), 1)] < 0.05).any():
+        return "Одна и та же точка корта отмечена дважды"
+    quads = list(_general_quads(src, COLLINEAR_M))
+    if not quads:
+        if len(src) == 4:
+            return "Три точки лежат на одной прямой корта. Замените одну из них точкой с другой линии"
+        return "Точки лежат на одной-двух прямых корта. Нужны 4 точки, из которых никакие три не на одной прямой"
+    # на кадре неколлинеарные точки корта не могут оказаться на одной прямой: камера смотрит на пол сверху
+    for quad in quads:
+        for i, j, k in itertools.combinations(quad, 3):
+            if _height(dst[i], dst[j], dst[k]) < COLLINEAR_IMG:
+                return "На кадре три точки стоят на одной прямой, а на корте нет. Проверьте, что каждая точка на своем месте"
+    try:
+        H = homography_from_points(dst, src)
+    except ValueError:
+        return "По этим точкам корт не строится. Проверьте, что каждая точка на своем месте"
+    w = np.c_[src, np.ones(len(src))] @ H.T
+    if not ((w[:, 2] > 0).all() or (w[:, 2] < 0).all()):
+        return "Точки перепутались: корт выворачивается наизнанку. Проверьте, что каждая точка на своем месте"
+    if len(src) > 4 and np.hypot(*(w[:, :2] / w[:, 2:3] - dst).T).max() > MAX_REPROJ:
+        return "Одна из точек не сходится с остальными. Проверьте, что каждая точка на своем месте"
+    return None
+
+
+def setup_homography_points(court_pts: Sequence[Pt], img_pts: Sequence[Pt], me: Pt) -> np.ndarray:
+    """Гомография по точкам корта шага настройки (4 и больше, все точки по методу наименьших квадратов).
+
+    Лево и право прощаем (убираем зеркальность); если «я» на половине x > 6.7, разворачиваем корт.
+    ValueError с понятным текстом, если точки не годятся (court_points_problem).
+    """
+    problem = court_points_problem(court_pts, img_pts)
+    if problem:
+        raise ValueError(problem)
+    H = proper(homography_from_points(img_pts, court_pts))
+    x, _ = to_court(H, [me])[0]
+    if x > NET:
+        H = flip_halves(H)
+    return H
+
+
+def setup_homography_for(setup) -> np.ndarray:
+    """Гомография корт -> кадр по SetupIn: court_points, если есть, иначе 4 угла court."""
+    if setup.court_points:
+        return setup_homography_points([tuple(p.court) for p in setup.court_points],
+                                       [tuple(p.img) for p in setup.court_points], tuple(setup.me))
+    if not setup.court:
+        raise ValueError("Нет точек корта")
+    return setup_homography(setup.court, setup.me)
+
+
 def front_sign(H: np.ndarray) -> float:
     """Знак третьей координаты для точек пола перед камерой (по низу кадра, там всегда пол)."""
     p = np.linalg.inv(H) @ np.array([0.5, 1.0, 1.0])
@@ -135,6 +226,38 @@ def horizon(H: np.ndarray) -> np.ndarray:
     if l @ np.array([0.5, 1.0, 1.0]) < 0:
         l = -l
     return l
+
+
+# ---------------------------------------------------------------- правдоподобная камера
+
+# доли кадра -> ширины кадра от центра (пиксели квадратные, главная точка в центре)
+_CENTER = np.array([[1.0, 0.0, -0.5], [0.0, WORK_H / WORK_W, -0.5 * WORK_H / WORK_W], [0.0, 0.0, 1.0]])
+FOCAL_RANGE = (0.25, 2.0)  # фокус в ширинах кадра: от сверхширокого (~110°) до зума (~28°)
+
+
+def _focal2(Hc: np.ndarray) -> np.ndarray:
+    """Квадрат фокуса по ортогональности осей корта: Hc (..., 3, 3) в центрированных ширинах кадра."""
+    h1, h2 = Hc[..., :, 0], Hc[..., :, 1]
+    den = h1[..., 2] * h2[..., 2]
+    num = -(h1[..., 0] * h2[..., 0] + h1[..., 1] * h2[..., 1])
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(np.abs(den) > 1e-15, num / den, np.nan)
+
+
+def focal_length(H: np.ndarray) -> float | None:
+    """Фокус камеры (в ширинах кадра) из гомографии пола; None, если такой камеры не бывает.
+
+    Оси корта на полу перпендикулярны, а у настоящей камеры пиксели квадратные и главная точка около центра,
+    поэтому r1 · r2 = 0 дает f² = -(h11 h12 + h21 h22) / (h31 h32). Отрицательный f² значит, что «корт»
+    вытянут так, как не сняла бы ни одна камера.
+    """
+    f2 = float(_focal2(_CENTER @ np.asarray(H, float)))
+    return float(np.sqrt(f2)) if np.isfinite(f2) and f2 > 0 else None
+
+
+def plausible_camera(H: np.ndarray) -> bool:
+    f = focal_length(H)
+    return f is not None and FOCAL_RANGE[0] <= f <= FOCAL_RANGE[1]
 
 
 # ---------------------------------------------------------------- маска линий
@@ -201,8 +324,10 @@ class LineMap:
 def _lookup(D: np.ndarray, uv: np.ndarray) -> np.ndarray:
     """Билинейная выборка карты расстояний; за краем добавляем расстояние до края."""
     h, w = D.shape
-    u = uv[:, 0]
-    v = uv[:, 1]
+    # точки у горизонта уходят в бесконечность (inf, NaN): считаем их очень далекими от линий
+    uv = np.where(np.isfinite(uv), uv, -1e6)
+    u = np.clip(uv[:, 0], -1e6, 1e6)
+    v = np.clip(uv[:, 1], -1e6, 1e6)
     uc = np.clip(u, 0, w - 1.001)
     vc = np.clip(v, 0, h - 1.001)
     out = np.hypot(u - uc, v - vc)
@@ -335,7 +460,8 @@ def _fit(D: np.ndarray, H0: np.ndarray, pts: np.ndarray, f_scale: float, prior_p
         except cv2.error:
             return np.full(n + 8, 1e3)
         q = P1 @ Hc.T
-        uv = q[:, :2] / q[:, 2:3] * [WORK_W, WORK_H]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            uv = q[:, :2] / q[:, 2:3] * [WORK_W, WORK_H]
         r = _lookup(D, uv)
         return np.concatenate([r, (x - x0) * wp])
 
@@ -555,6 +681,10 @@ def guess_court(frame_rgb: np.ndarray, *, time_budget: float = 4.0) -> list[Pt] 
                 out = (vis & (d >= 3)).sum(1)
                 score = inl - 0.5 * out
                 score[~_spread_ok(Hs)] = -1e9
+                # гипотеза, которую не сняла бы ни одна камера (вытянутая полоса вместо корта), не годится
+                f2 = _focal2(_CENTER @ S @ Hs)
+                lo, hi = FOCAL_RANGE
+                score[~((f2 >= lo * lo) & (f2 <= hi * hi))] = -1e9
                 for m in np.argsort(-score)[:3]:
                     if score[m] > 0:
                         cand.append((float(score[m]), S @ Hs[m]))
@@ -576,6 +706,8 @@ def guess_court(frame_rgb: np.ndarray, *, time_budget: float = 4.0) -> list[Pt] 
         if time.time() > t_end + 4.0:
             break
         Hr, q = refine_with_lines(lm, _norm(Hc))
+        if not plausible_camera(Hr):
+            continue
         n_vis = len(visible_points(Hr, spacing=4.0))
         refined.append((q * min(1.0, n_vis / 150), Hr))
     if not refined:
@@ -595,5 +727,7 @@ def guess_court(frame_rgb: np.ndarray, *, time_budget: float = 4.0) -> list[Pt] 
         if _frame_area(h, 0.5) >= 0.5 * _frame_area(best, 0.5):
             return None
         break
+    if not plausible_camera(best):
+        return None
     best = proper(best)
     return [tuple(map(float, p)) for p in to_image(best, SETUP_CORNERS)]

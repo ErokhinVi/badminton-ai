@@ -70,7 +70,7 @@ python -m bai.cli reset-dev          # стереть пользователей
 python -m bai.pipeline.run видео.mov setup.json --t 110.5 --work work/ --out отчет.json --models ~/.cache/badminton-ai
 ```
 
-`setup.json` — `SetupIn` (клики и углы корта), `--t` — момент кадра настройки. Промежуточные результаты лежат
+`setup.json` — `SetupIn` (клики и точки корта `court_points` или 4 угла `court`), `--t` — момент кадра настройки. Промежуточные результаты лежат
 в `work/` (`players.npz`, `shuttle.npz`, `features.npz`, `camera.json`, `tracks.npz`): повторный запуск
 их не пересчитывает, а при других углах или кликах пересчитывает только камеру и треки.
 
