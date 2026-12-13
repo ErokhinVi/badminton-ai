@@ -5,7 +5,6 @@
 /* Hallmark · waive 80 · the court is a diagram of a real system drawn to its 13.4 by 6.1 m lines · the product reads matches off that court */
 @import url("./tokens.css");
 @import url("./base.css");
-@import url("./themes/index.css");
 
 /* ---------- общие элементы ---------- */
 
@@ -194,10 +193,3 @@ body { font-size: var(--text-md); }
 .lost__shuttle { fill: var(--color-accent); }
 
 
-/* Переключатель вариантов дизайна (только для сравнения вариантов) */
-.themeswitch { position: fixed; left: 12px; bottom: 12px; z-index: 90; display: flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid var(--color-rule); border-radius: 999px; background: var(--color-paper-2); font: 500 13px/1 var(--font-body); color: var(--color-ink-2); }
-.themeswitch__label { padding: 0 8px 0 6px; color: var(--color-muted); }
-.themeswitch__btn { min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.themeswitch__btn[aria-pressed="true"] { background: var(--color-accent); color: var(--color-accent-ink); }
-.themeswitch__btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-@media (max-width: 640px) { .themeswitch { bottom: 76px; } .themeswitch__label { display: none; } }

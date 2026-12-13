@@ -1,7 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { StoreProvider } from "@/lib/store";
-import { ThemeSwitch } from "@/components/site/ThemeSwitch";
-import { THEME_BOOT } from "@/lib/theme";
 // Шрифты свои (Sofia Sans Extra Condensed и Golos Text из @fontsource-variable), подключены в tokens.css.
 import "@/styles/site.css";
 
@@ -15,14 +13,10 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru" suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
-      </head>
+    <html lang="ru">
       <body>
         <a className="skip" href="#main">Перейти к содержанию</a>
         <StoreProvider>{children}</StoreProvider>
-        <ThemeSwitch />
       </body>
     </html>
   );

@@ -6,7 +6,6 @@ import { createRoot } from "react-dom/client";
 import { setSource } from "@/lib/backend";
 import { createDemoSource } from "@/lib/demo";
 import { StoreProvider } from "@/lib/store";
-import { ThemeSwitch } from "@/components/site/ThemeSwitch";
 import type { MatchReport, MatchSummary } from "@/lib/types";
 import { Shell } from "@/components/app/Shell";
 import Home from "@/app/page";
@@ -54,6 +53,5 @@ createRoot(document.getElementById("root")!).render(
     <StoreProvider>
       <Screen />
     </StoreProvider>
-    <ThemeSwitch />
   </>,
 );
