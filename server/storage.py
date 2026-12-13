@@ -45,8 +45,9 @@ META = """
 def has_edits(report):
     """Old reports had no explicit flag. A recorded loss or no-serve is still a label."""
     return bool(report.get("edited")) or any(
-        any(row.get(field) is not None for field in ("win", "serve", "mine"))
-        or row.get("game", 1) != 1
+        row.get("review") is not None
+        or (not row.get("estimate") and any(row.get(field) is not None for field in ("win", "serve", "mine")))
+        or (not row.get("estimate") and row.get("game", 1) != 1)
         or row.get("autoHits") is False
         or (not row.get("autoHits") and row.get("hits") is not None)
         for row in report.get("rallies", [])

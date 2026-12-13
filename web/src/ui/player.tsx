@@ -1,20 +1,38 @@
 "use client"
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode, type MouseEvent } from "react"
 import {
-  DownloadSimple,
+  Download,
   Scissors,
-  ShareNetwork,
+  Share2,
   Check,
   Eye,
-  Stack,
-  CaretLeft,
-  CaretRight,
-} from "@phosphor-icons/react/ssr"
+  Layers,
+  ChevronLeft,
+  ChevronRight,
+  Lightbulb,
+  Play,
+  Dumbbell,
+  RotateCcw,
+  Route,
+} from "lucide-react"
 import { zonePolygon } from "@/data/geometry"
-import { Game, ReportData, Rally, stamp, timeRange, slice, trail, lower } from "@/data/game"
+import { Game, ReportData, Rally, stamp, timeRange, slice, lower } from "@/data/game"
 import { Modal } from "./common"
 import { clipFailure, clipUrl, makeClip, MAX_BUFFER_SECONDS, saveClip, Share } from "./clip"
-import { MiniCourt, playerColors } from "./court"
+import { playerColors } from "./court"
+import { CourtPanel, Observations, PortraitDistance } from "./traces"
+import {
+  distanceAt,
+  flightAt,
+  groupTracks,
+  playbackPath,
+  pairSamples,
+  presentationClock,
+  teams,
+  visibleFeet,
+} from "@/data/tracking"
+import { wristAt, type VideoTip } from "@/data/practice"
+import { WristLevels, WristCheckpoints, WristTrace } from "./wrists"
 import { api } from "@/data/api"
 import { Playback } from "./playback"
 export function who(g: Game, id: number | null) {
@@ -39,22 +57,28 @@ export function Player({
   count,
   go,
   moment,
-  continuous,
-  chain,
   example,
   edit,
+  tip,
+  tips,
+  compact = false,
+  scoreEditor,
+  onFrame,
 }: {
+  tip?: VideoTip
+  tips?: VideoTip[]
+  compact?: boolean
+  scoreEditor?: ReactNode
+  onFrame?: (t: number) => void
   m: Game
   r: Rally
   index: number
   pos: number
   count: number
   go: (step: number) => void
-  moment?: { t: number; zone?: number }
-  continuous: boolean
-  chain: (value: boolean) => void
+  moment?: { t: number; zone?: number; play?: boolean }
   example: boolean
-  edit: () => void
+  edit?: () => void
 }) {
   const data = m.report!,
     ref = useRef<HTMLVideoElement>(null)
@@ -98,8 +122,11 @@ export function Player({
       exportClip(false)
     }
   }
+  // A paused decoder can settle more than half a frame past the requested time.
+  // Show the play affordance until a real play or seek gesture, never on a selected moment.
+  const [untouched, setUntouched] = useState(true)
   const [position, moveClock] = useState<number>()
-  const [ratio, measure] = useState(16 / 9),
+  const [ratio, measure] = useState(data.practice ? 9 / 16 : 16 / 9),
     [full, watch] = useState(false)
   const [visible, load] = useState(!example)
   useEffect(() => {
@@ -116,12 +143,42 @@ export function Player({
     observer.observe(ref.current!)
     return () => observer.disconnect()
   }, [visible])
-  const colors = playerColors(data.me, data.mate, m.config!.players.length)
+  const size = m.config!.players.length
+  const practice = data.rallies.length === 0 ? data.practice : undefined
+  const coaching = !!tip && !full && !compact
+  const path = useMemo(() => playbackPath(data), [data.shuttle, data.flight])
+  const stopAt = coaching ? tip.time + 0.005 : undefined
+  const [stopped, stop] = useState(false)
+  const colors = useMemo(() => playerColors(data.me, data.mate, size), [data.me, data.mate, size])
+  const names = useMemo(() => colors.map((_, i) => who(m, i)), [m, colors])
+  const tracks = useMemo(() => groupTracks(data.players, size), [data.players, size])
+  const pairs = useMemo(() => teams(data, size), [data, size])
+  const [pickedTeam, setTeam] = useState(0)
+  const [highlight, focus] = useState<number>()
+  const [showLine, drawLine] = useState(true)
+  const [suggest, guide] = useState(true)
+  const repeatTo = useRef<number | null>(null)
+  const seekFrame = useRef<(target: number, playUntil?: number) => void>(() => {})
+  useEffect(() => {
+    setTeam(0)
+    focus(undefined)
+  }, [data.me, data.mate, coaching])
+  useEffect(() => {
+    repeatTo.current = null
+    stop(false)
+    guide(true)
+    if (coaching) overlay(true)
+  }, [tip?.time, coaching, moment])
+  const team = pairs[pickedTeam] ? pickedTeam : 0
+  const pair = pairs[team]
   const resume = useRef(false)
-  const next = useRef<null | (() => void)>(null)
-  next.current = !full && continuous && pos >= 0 && pos < count - 1 ? () => go(1) : null
   const only = Number.isInteger(index)
-  const from = full || !only ? 0 : r.start,
+  const from =
+      full || !only
+        ? 0
+        : coaching && !practice
+          ? Math.max(0, data.rallies[index - 1]?.end ?? 0, Math.min(r.start, tip.time - 1.85))
+          : r.start,
     to = full || !only ? m.duration : r.end
   const base = "/matches/" + m.id
   const [backup, access] = useState<Ticket | undefined>(() => {
@@ -173,8 +230,20 @@ export function Player({
   useEffect(() => {
     const v = ref.current!
     tick(-1)
+    setUntouched(!moment?.play)
+    if (moment?.play && !full) resume.current = true
+    let slowed = false
+    const natural = () => {
+      if (slowed) {
+        slowed = false
+        v.playbackRate = v.defaultPlaybackRate || 1
+      }
+    }
     let initialCue: number | null = null
+    let seekOrigin = -1
     let retrySeek: number | undefined
+    let playAfterSeek: number | undefined,
+      retries = 0
     function reset(event?: Event) {
       measure(v.videoWidth / v.videoHeight)
       // A phone can defer metadata until the user's first tap. Keep that
@@ -184,6 +253,7 @@ export function Player({
         restore.current ??
         (moment && moment.t >= from && moment.t < to ? Math.min(moment.t + 0.004, to - 0.0001) : from)
       if ((!full || restore.current !== null) && Math.abs(v.currentTime - cue) > 0.0001) {
+        seekOrigin = v.currentTime
         initialCue = cue
         v.currentTime = cue
       }
@@ -200,47 +270,118 @@ export function Player({
     v.addEventListener("loadedmetadata", reset)
     const play = () => {
       if (v.currentTime >= to - 0.02 || v.currentTime < from - 0.001) v.currentTime = from
+      stop(false)
+      if (stopAt !== undefined && v.currentTime < stopAt - 0.026) {
+        repeatTo.current = stopAt
+        guide(true)
+      }
     }
+    const display = presentationClock()
     const seeking = () => {
+      display.reset()
+      const near = Math.abs(lastPosition.current - v.currentTime) < 0.2
       if (!v.error) lastPosition.current = v.currentTime
       moveClock(v.currentTime)
-      tick(-1)
+      // Keep the previous markings on the still-visible paused frame during
+      // fine scrubbing. A long seek must not carry them into a different rally.
+      if (!near || !v.paused || v.currentTime < from || v.currentTime >= to) tick(-1)
     }
     let frame = 0,
       stale = false
     function update(t: number) {
       if (stale) return
-      if (t >= to && !v.paused && !document.hidden) {
+      if (
+        repeatTo.current !== null &&
+        !v.paused &&
+        v.currentTime >= repeatTo.current - 0.58 &&
+        !slowed &&
+        v.playbackRate > 0.5
+      ) {
+        slowed = true
+        v.playbackRate = practice ? 0.25 : 0.5
+      }
+      if (repeatTo.current !== null && v.currentTime >= repeatTo.current && !v.paused) {
+        const stop = repeatTo.current
+        repeatTo.current = null
+        natural()
+        seekFrame.current(stop)
+        return
+      }
+      if (v.currentTime >= to && !v.paused && !document.hidden) {
         v.pause()
-        if (next.current) {
-          resume.current = true
-          next.current()
-        }
+        natural()
       }
       lastPosition.current = t
+      if (v.paused) {
+        natural()
+        stop(stopAt !== undefined && Math.abs(v.currentTime - stopAt) < 0.023)
+      }
       tick(t)
     }
+    // Sample the media clock on display frames. Bound it to the most recently
+    // decoded frame so buffered/stalled playback cannot run away from the film.
+    let decoded = -1,
+      videoFrame = 0
     function draw(_: number, meta: VideoFrameCallbackMetadata) {
       if (stale) return
-      if (!v.paused && !v.seeking && !v.ended && Math.abs(v.currentTime - meta.mediaTime) < 0.15)
-        update(meta.mediaTime)
-      frame = v.requestVideoFrameCallback(draw)
+      if (!v.seeking && Math.abs(v.currentTime - meta.mediaTime) < 0.15) decoded = meta.mediaTime
+      videoFrame = v.requestVideoFrameCallback(draw)
     }
     const fallback = () => {
       if (!v.seeking) update(v.currentTime)
     }
     const seeked = () => {
-      // The Windows WebKit media backend can acknowledge a metadata-time
-      // seek at t=0. Retry once after the first decoded frame, never loop.
+      if (v.seeking || stale) return
       const cue = initialCue
-      initialCue = null
-      if (cue !== null && cue > 0.08 && v.paused && v.currentTime < 0.05) {
+      // WebKit can acknowledge a seek at the old timestamp. Confirm the
+      // destination before starting a repeat. Only retry a stale acknowledgement
+      // at the original position. A different timestamp is a newer seek.
+      const missed = cue !== null && Math.abs(v.currentTime - cue) > 0.045
+      if (missed && Math.abs(v.currentTime - seekOrigin) > 0.045) playAfterSeek = undefined
+      if (
+        missed &&
+        cue !== null &&
+        v.paused &&
+        Math.abs(v.currentTime - seekOrigin) <= 0.045 &&
+        retries < 1
+      ) {
+        retries++
+        clearTimeout(retrySeek)
         retrySeek = window.setTimeout(() => {
-          if (!stale && v.paused && !v.seeking && v.currentTime < 0.05) v.currentTime = cue
+          if (
+            !stale &&
+            v.paused &&
+            !v.seeking &&
+            initialCue === cue &&
+            Math.abs(v.currentTime - seekOrigin) <= 0.045
+          )
+            v.currentTime = cue
         }, 40)
         return
       }
+      initialCue = null
+      decoded = -1
       fallback()
+      if (playAfterSeek !== undefined) {
+        const stop = playAfterSeek
+        playAfterSeek = undefined
+        repeatTo.current = stop
+        v.play().catch(() => {
+          if (!stale && repeatTo.current === stop) seekFrame.current(stop)
+        })
+      }
+    }
+    seekFrame.current = (target, until) => {
+      clearTimeout(retrySeek)
+      v.pause()
+      natural()
+      repeatTo.current = null
+      retries = 0
+      playAfterSeek = until
+      seekOrigin = v.currentTime
+      initialCue = Math.max(from, Math.min(to - 0.001, target))
+      if (!v.seeking && Math.abs(v.currentTime - initialCue) < 0.001) seeked()
+      else v.currentTime = initialCue
     }
     const hide = () => {
       moveClock(v.currentTime)
@@ -251,22 +392,24 @@ export function Player({
     }
     document.addEventListener("visibilitychange", leaving)
     const can = typeof v.requestVideoFrameCallback === "function"
-    const animate = () => {
-      if (!stale && !v.paused) {
-        fallback()
-        frame = requestAnimationFrame(animate)
-      }
+    const animate = (now: number) => {
+      if (stale || v.paused) return
+      if (!v.seeking && v.readyState >= 3) {
+        const observed = v.currentTime
+        const smooth = display.sample(observed, now, v.playbackRate, decoded)
+        update(observed < to ? Math.min(to - 0.0001, smooth) : observed)
+      } else display.reset()
+      if (!v.paused) frame = requestAnimationFrame(animate)
     }
     const start = () => {
+      display.reset()
+      decoded = -1
       cancelAnimationFrame(frame)
-      animate()
+      frame = requestAnimationFrame(animate)
     }
-    if (can) frame = v.requestVideoFrameCallback(draw)
-    else {
-      v.addEventListener("play", start)
-      v.addEventListener("timeupdate", fallback)
-      start()
-    }
+    if (can) videoFrame = v.requestVideoFrameCallback(draw)
+    v.addEventListener("play", start)
+    start()
     v.addEventListener("seeked", seeked)
     v.addEventListener("loadeddata", fallback)
     v.addEventListener("pause", fallback)
@@ -275,13 +418,13 @@ export function Player({
     v.addEventListener("ended", hide)
     return () => {
       stale = true
-      if (can) v.cancelVideoFrameCallback(frame)
-      else {
-        v.removeEventListener("play", start)
-        cancelAnimationFrame(frame)
-      }
+      natural()
+      v.pause()
+      seekFrame.current = () => {}
+      if (can) v.cancelVideoFrameCallback(videoFrame)
+      v.removeEventListener("play", start)
+      cancelAnimationFrame(frame)
       v.removeEventListener("loadedmetadata", reset)
-      v.removeEventListener("timeupdate", fallback)
       v.removeEventListener("seeked", seeked)
       clearTimeout(retrySeek)
       v.removeEventListener("loadeddata", fallback)
@@ -291,239 +434,361 @@ export function Player({
       v.removeEventListener("ended", hide)
       document.removeEventListener("visibilitychange", leaving)
     }
-  }, [from, to, src, full, moment])
+  }, [from, to, src, full, moment, stopAt, practice])
   useEffect(() => watch(false), [index])
-  const interval = full || !only ? data.rallies.find((row) => time >= row.start && time < row.end) : r
-  const pts = show && interval ? trail(data.shuttle, time, interval.start, interval.end) : []
-  const feet =
-    !show || !interval || time < interval.start || time >= interval.end
-      ? []
-      : slice(data.players, Math.max(interval.start, time - 0.15), Math.min(interval.end, time + 0.001))
-  const current = [...new Map(feet.map((p) => [p[1], p])).values()]
+  const clock = time < 0 ? (position ?? from) : time
+  useEffect(() => onFrame?.(time), [time, onFrame])
+  const interval = full || !only ? data.rallies.find((row) => clock >= row.start && clock < row.end) : r
+  const flight = show && interval ? flightAt(path, time, interval) : undefined
+  // A coached replay can start before the serve. Keep the live players in
+  // view without letting waiting time contribute to rally extrema or zones.
+  const live = useMemo(() => {
+    if (!interval || full || !only || practice) return interval
+    const start = Math.max(0, data.rallies[index - 1]?.end ?? 0, from - 0.16)
+    return start < interval.start ? { start, end: interval.end } : interval
+  }, [interval, full, only, practice, data.rallies, index, from])
+  const current = live ? visibleFeet(tracks, time, live) : []
+  const a = pair && current.find(({ foot }) => foot[1] === pair[0])
+  const b = pair && current.find(({ foot }) => foot[1] === pair[1])
+  const liveSamples = useMemo(
+    () => (live && pair ? pairSamples(data.players, pair, live) : []),
+    [data.players, pair, live],
+  )
+  const samples = useMemo(
+    () => (interval && interval !== live ? liveSamples.filter(([t]) => t >= interval.start) : liveSamples),
+    [liveSamples, interval, live],
+  )
+  const gap =
+    live && a && b && a.opacity > 0.85 && b.opacity > 0.85 ? distanceAt(liveSamples, time, live) : null
+  const link = a && b && gap !== null ? { a, b, meters: gap } : undefined
   const frames = data.projections
-  const present = current.reduce((latest, p) => Math.max(latest, p[0]), -1)
-  const floor = frames && present >= 0 ? frames[lower(frames, present)] : undefined
+  const present = frames && time >= 0 ? frames[lower(frames, time + 0.00005) - 1] : undefined
   const patch =
-    !full && show && moment?.zone !== undefined && floor?.[0] === present
-      ? zonePolygon(floor, moment.zone)
+    !full &&
+    show &&
+    moment?.zone !== undefined &&
+    present &&
+    present[0] >= from &&
+    time - present[0] < 0.16 &&
+    time < to
+      ? zonePolygon(present, moment.zone)
       : []
+  const tipTimes = useMemo(
+    () => (full ? tips?.map((t) => t.time) : tip ? [tip.time] : undefined),
+    [tip, tips, full],
+  )
+  const shownTip =
+    show && coaching && suggest && stopped && Math.abs(time - tip.time) < 0.035 ? tip : undefined
+  function seekTo(t: number) {
+    setUntouched(false)
+    seekFrame.current(t)
+  }
+  const jump = (t: number) => seekTo(t + 0.004)
+  const repeat = () => {
+    if (!tip) return
+    guide(true)
+    overlay(true)
+    setUntouched(false)
+    seekFrame.current(Math.max(from, tip.time - 2.2), tip.time + 0.005)
+  }
   const hits = useMemo(
     () => (only ? slice(data.events, r.start, r.end) : []),
     [only, data.events, r.start, r.end],
   )
-  const active = useMemo(() => slice(data.shuttle, r.start, r.end).length, [data.shuttle, r.start, r.end])
   const mapped = useMemo(
     () => full || slice(data.players, r.start, r.end).some((p) => p[4] != null && p[5] != null),
     [full, data.players, r.start, r.end],
   )
-  const clock = time < 0 ? (position ?? from) : time
   const viewport = data.viewports?.find(([start, end]) => clock >= start && clock < end)
-  const narrow = viewport && viewport[2] < 0.7
+  const wrists = practice && show && time >= 0 ? wristAt(practice, time) : undefined
+  const activeRatio = ratio * (viewport?.[2] ?? 1)
+  const portrait = activeRatio < 0.92
   const move = (step: number) => {
-    resume.current = !!ref.current && !ref.current.paused
+    resume.current = false
     go(step)
   }
-  return (
-    <section className="player stack">
-      <Playback
-        video={ref}
-        silent={!!data.silent}
-        index={index}
-        time={clock}
-        markers={show}
-        toggleMarkers={() => overlay(!show)}
-        from={from}
-        to={to}
-        hits={hits}
-        rallies={full || !only ? data.rallies : undefined}
-        move={move}
-        pos={pos}
-        count={count}
-        continuous={continuous}
-        chain={chain}
-      >
-        <div
-          className={narrow ? "movie letterbox" : "movie"}
-          style={
-            {
-              width: "min(100%,calc(" + ratio + " * var(--max-film,76dvh)))",
-              aspectRatio: ratio,
-              "--source-ratio": ratio,
-              "--active-ratio": ratio * (viewport?.[2] ?? 1),
-            } as React.CSSProperties
-          }
-        >
-          <video
-            ref={ref}
-            aria-label="Запись матча"
-            tabIndex={0}
-            playsInline
-            src={src}
-            preload={visible ? "metadata" : "none"}
-            onPlay={() => {
-              running.current = true
-            }}
-            onPause={(e) => {
-              if (!e.currentTarget.error) running.current = false
-            }}
-            onError={() => recover()}
-            onCanPlay={() => fail("")}
-          />
-          <div className="observations" style={{ aspectRatio: ratio }}>
-            {show && (
-              <svg
-                aria-label="Наблюдения на текущем кадре"
-                className="overlay"
-                viewBox="0 0 1000 1000"
-                preserveAspectRatio="none"
-              >
-                {!!patch.length && (
-                  <polygon
-                    className="floorZone"
-                    vectorEffect="non-scaling-stroke"
-                    fill="var(--pin)"
-                    fillOpacity=".18"
-                    stroke="var(--pin)"
-                    strokeWidth="1.8"
-                    points={patch.map(([x, y]) => x * 1000 + "," + y * 1000).join(" ")}
-                  />
-                )}
-                {pts.length > 1 && (
-                  <polyline
-                    vectorEffect="non-scaling-stroke"
-                    stroke="var(--pin)"
-                    fill="none"
-                    strokeWidth="2.5"
-                    points={pts.map((p) => p[1] * 1000 + "," + p[2] * 1000).join(" ")}
-                  />
-                )}
-              </svg>
-            )}
-            {pts.slice(-1).map((p) => (
-              <span
-                key="shuttle"
-                className="ball"
-                style={{ left: p[1] * 100 + "%", top: p[2] * 100 + "%" }}
-              />
-            ))}
-            {show &&
-              current.map((p) => (
-                <span
-                  key={p[1]}
-                  className="foot"
-                  style={{ left: p[2] * 100 + "%", top: p[3] * 100 + "%", background: colors[p[1]] }}
-                />
-              ))}
-          </div>
-        </div>
-      </Playback>
-      {reconnecting && <p role="status">Открываем запись…</p>}
-      {error && (
-        <p role="alert">
-          {error}{" "}
-          <button className="inline txt" onClick={() => recover(true)}>
-            Повторить
+  const coachCard = coaching && tip && (
+    <section className="coachAction" aria-label={practice ? "Совет к повтору" : "Совет к розыгрышу"}>
+      <div className="coachHead">
+        <small>
+          <Lightbulb size={17} />
+          {tip.positive ? "Что сработало" : "Что изменить"}
+          <time>
+            {stamp(tip.time)},{Math.floor(tip.time * 10) % 10}
+          </time>
+        </small>
+        <h3>{tip.title}</h3>
+      </div>
+      <div className="coachBtns">
+        {stopped && (
+          <button className="inline" onClick={repeat} aria-label="Повторить с подводкой">
+            <RotateCcw size={17} />
+            Повтор
           </button>
-        </p>
-      )}
-      <div className="row spread tools">
-        <label className="inline switch">
-          <input type="checkbox" checked={show} onChange={(e) => overlay(e.target.checked)} />
-          <Eye size={18} />
-          Метки{show && <Check size={14} weight="bold" />}
-        </label>
-        {only && (
-          <label className="inline switch">
-            <input type="checkbox" checked={full} onChange={(e) => watch(e.target.checked)} />
-            <Stack size={18} />
-            Весь матч
-          </label>
         )}
-        {!example && only && (
-          <>
-            <button className="icon" aria-label="Изменить" title="Изменить розыгрыш" onClick={edit}>
-              <Scissors />
-            </button>
-            <a
-              className="icon"
-              title="Скачать клип"
-              aria-label="Скачать клип"
-              aria-busy={exporting}
-              aria-disabled={exporting}
-              onClick={download}
-              href={clipUrl(base, r)}
-              download
-            >
-              <DownloadSimple />
-            </a>
-            <button
-              className="icon"
-              title="Поделиться"
-              aria-label="Поделиться"
-              onClick={() => {
-                ref.current?.pause()
-                share({ ...r })
-              }}
-            >
-              <ShareNetwork />
-            </button>
-          </>
+        {stopped ? (
+          <button className="btn gold" onClick={() => ref.current?.play().catch(() => {})}>
+            <Play size={16} fill="currentColor" />
+            Досмотреть
+          </button>
+        ) : (
+          <button className="btn gold" onClick={repeat}>
+            <Play size={16} fill="currentColor" />
+            Смотреть совет
+          </button>
         )}
       </div>
-      {(exporting || message) && (
-        <small role="status" className="exportStatus">
-          {exporting ? "Готовим клип…" : message}
-        </small>
-      )}
-      {full && only && (
-        <small>
-          Выбран отрезок № {index + 1} · {timeRange(r.start, r.end)}. Клип и счет относятся к этому отрезку.
-        </small>
-      )}
-      {show && m.config!.players.length > 0 && !mapped && only && (
-        <small>На этом отрезке не удалось надежно определить позиции игроков.</small>
-      )}
-      {show && m.config!.players.length > 0 && mapped && (
-        <div className="coordinates">
-          <MiniCourt current={current} colors={colors} selected={full ? undefined : moment?.zone} />
-          <div className="stack">
-            <div className="row legend">
-              {[
-                data.me,
-                data.mate,
-                ...m.config!.players.map((_, i) => i).filter((i) => i !== data.me && i !== data.mate),
-              ].map(
-                (i) =>
-                  i !== null && (
-                    <span key={i}>
-                      <i style={{ background: colors[i] }} />
-                      {who(m, i)}
-                    </span>
-                  ),
+      <p>
+        <span>{tip.fact}</span> {tip.action}
+      </p>
+      <div className="row spread">
+        <details>
+          <summary>
+            <Dumbbell size={16} /> На тренировке
+          </summary>
+          <p>{tip.drill}</p>
+        </details>
+        {stopped && (
+          <button
+            className="inline guideToggle"
+            aria-pressed={!!shownTip}
+            onClick={() => {
+              overlay(true)
+              guide(!shownTip)
+            }}
+          >
+            {shownTip ? "Скрыть подсказку" : "Показать подсказку"}
+          </button>
+        )}
+      </div>
+    </section>
+  )
+  return (
+    <section
+      className={
+        "player" +
+        (mapped && size > 0 && !compact ? " withCourt" : "") +
+        (coaching ? " coaching" : "") +
+        (compact ? " compactPlayer" : "")
+      }
+    >
+      <div className="videoMain">
+        <Playback
+          practice={!!practice}
+          video={ref}
+          silent={!!data.silent}
+          index={index}
+          time={clock}
+          markers={show}
+          toggleMarkers={() => overlay(!show)}
+          from={from}
+          to={to}
+          hits={hits}
+          rallies={full || !only ? data.rallies : undefined}
+          move={move}
+          pos={pos}
+          count={count}
+          tipTimes={tipTimes}
+          showCue={untouched && !full && !moment}
+          onSeek={seekTo}
+        >
+          {(toggle, paused) => (
+            <div
+              className={"movie" + (viewport ? " letterbox" : "") + (portrait ? " portrait" : "")}
+              style={
+                {
+                  width: "min(100%,calc(" + activeRatio + " * var(--max-film,76dvh)))",
+                  aspectRatio: activeRatio,
+                  "--active-ratio": activeRatio,
+                } as React.CSSProperties
+              }
+            >
+              <button
+                type="button"
+                className="screenAction"
+                aria-label={paused ? "Воспроизвести запись" : "Приостановить запись"}
+                onClick={toggle}
+              >
+                <video
+                  ref={ref}
+                  aria-label={practice ? "Запись тренировки" : "Запись матча"}
+                  playsInline
+                  src={src}
+                  preload={visible ? "metadata" : "none"}
+                  onPlay={() => {
+                    setUntouched(false)
+                    running.current = true
+                  }}
+                  onPause={(e) => {
+                    if (!e.currentTarget.error) running.current = false
+                  }}
+                  onError={() => recover()}
+                  onCanPlay={() => fail("")}
+                />
+              </button>
+              <div className="observations" style={{ aspectRatio: ratio }}>
+                {show && (
+                  <Observations
+                    current={current}
+                    colors={colors}
+                    highlight={shownTip?.mode === "wrist" ? undefined : (shownTip?.player ?? highlight)}
+                    link={showLine && !shownTip ? link : undefined}
+                    tip={shownTip}
+                    flight={flight}
+                    patch={patch}
+                    ratio={ratio}
+                    activeWidth={viewport?.[2] ?? 1}
+                  />
+                )}
+                {wrists && practice && !shownTip && <WristTrace frame={wrists} practice={practice} />}
+              </div>
+              {wrists && practice && <WristLevels frame={wrists} arm={practice.arm} />}
+              {show && showLine && portrait && pair && !practice && interval && (
+                <PortraitDistance
+                  key={index + "-" + team + "-" + interval.start}
+                  label={
+                    team === 0 && data.me !== null
+                      ? "Между вами"
+                      : team === 1 && data.me !== null
+                        ? "Соперники"
+                        : "В паре"
+                  }
+                  link={link}
+                  samples={samples}
+                  paused={paused}
+                  pause={() => ref.current?.pause()}
+                  seek={jump}
+                />
+              )}
+              {shownTip && (
+                <div className="guideTag">
+                  <Route size="1em" />
+                  <span>{shownTip.title}</span>
+                  {portrait && <small>{shownTip.action}</small>}
+                </div>
               )}
             </div>
-            <small>Слева дальняя сторона.{!active && only ? " В этом отрезке волан не виден." : ""}</small>
-          </div>
-        </div>
-      )}
-      {hits.length > 0 && !full && (
-        <details>
-          <summary>Предполагаемые удары · {hits.length}</summary>
-          <div className="row wrap">
-            {hits.map(([s, id]) => (
-              <button
-                className="pill"
-                key={s}
-                onClick={() => {
-                  ref.current!.pause()
-                  ref.current!.currentTime = s
-                }}
-              >
-                {stamp(s)},{Math.floor(s * 10) % 10} · {who(m, id)}
+          )}
+        </Playback>
+        {!portrait && coachCard}
+        <div className="movieOptions">
+          {reconnecting && <p role="status">Открываем запись…</p>}
+          {error && (
+            <p role="alert">
+              {error}{" "}
+              <button className="inline txt" onClick={() => recover(true)}>
+                Повторить
               </button>
-            ))}
-          </div>
-        </details>
+            </p>
+          )}
+          {!compact && (
+            <div className="row tools">
+              {scoreEditor}
+              <label className="inline switch">
+                <input type="checkbox" checked={show} onChange={(e) => overlay(e.target.checked)} />
+                <Eye size={18} />
+                Метки{show && <Check size={14} strokeWidth={2.5} />}
+              </label>
+              {only && (
+                <label className="inline switch">
+                  <input type="checkbox" checked={full} onChange={(e) => watch(e.target.checked)} />
+                  <Layers size={18} />
+                  {practice ? "Вся запись" : "Весь матч"}
+                </label>
+              )}
+              {!example && only && (
+                <>
+                  {edit && (
+                    <button className="icon" aria-label="Изменить" title="Изменить розыгрыш" onClick={edit}>
+                      <Scissors size="1em" />
+                    </button>
+                  )}
+                  <a
+                    className="icon"
+                    title="Скачать клип"
+                    aria-label="Скачать клип"
+                    aria-busy={exporting}
+                    aria-disabled={exporting}
+                    onClick={download}
+                    href={clipUrl(base, r)}
+                    download
+                  >
+                    <Download size="1em" />
+                  </a>
+                  <button
+                    className="icon"
+                    title="Поделиться"
+                    aria-label="Поделиться"
+                    onClick={() => {
+                      ref.current?.pause()
+                      share({ ...r })
+                    }}
+                  >
+                    <Share2 size="1em" />
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+          {(exporting || message) && (
+            <small role="status" className="exportStatus">
+              {exporting ? "Готовим клип…" : message}
+            </small>
+          )}
+          {full && only && (
+            <small>
+              {practice ? "Клип для повтора" : "Клип и счет для отрезка"} № {index + 1} (
+              {timeRange(r.start, r.end)}).
+            </small>
+          )}
+          {!compact && show && size > 0 && !mapped && only && <small>Позиции игроков не видны</small>}
+          {!compact && hits.length > 0 && !full && !coaching && (
+            <details>
+              <summary>
+                Предполагаемые удары <span className="metaCount">{hits.length}</span>
+              </summary>
+              <div className="row wrap">
+                {hits.map(([s, id]) => (
+                  <button className="pill" key={s} onClick={() => seekTo(s)}>
+                    <time>
+                      {stamp(s)},{Math.floor(s * 10) % 10}
+                    </time>{" "}
+                    {who(m, id)}
+                  </button>
+                ))}
+              </div>
+            </details>
+          )}
+        </div>
+      </div>
+      {!compact && (
+        <div className="studyPanel">
+          {portrait && coachCard}
+          {practice && (
+            <WristCheckpoints practice={practice} index={index} time={clock} seek={jump} full={full} />
+          )}
+          {!compact && size > 0 && mapped && (
+            <CourtPanel
+              current={current}
+              colors={colors}
+              highlight={highlight}
+              link={link}
+              selected={full ? undefined : moment?.zone}
+              names={names}
+              pairs={pairs}
+              team={team}
+              samples={samples}
+              seek={jump}
+              switchTeam={() => {
+                setTeam((team + 1) % pairs.length)
+                focus(undefined)
+              }}
+              focus={focus}
+              showLine={showLine}
+              toggleLine={() => drawLine(!showLine)}
+            />
+          )}
+        </div>
       )}
       {sharing && (
         <Share base={base} r={sharing} index={index} shared={!!m.shared} close={() => share(null)} />
@@ -600,7 +865,7 @@ function TrimPreview({
           disabled={!available || time <= 0}
           onClick={() => cue(time - 0.1)}
         >
-          <CaretLeft size={18} />
+          <ChevronLeft size={18} />
         </button>
         <output aria-live="off">
           {stamp(time)},{Math.floor(time * 10) % 10}
@@ -611,7 +876,7 @@ function TrimPreview({
           disabled={!available || time >= duration}
           onClick={() => cue(time + 0.1)}
         >
-          <CaretRight size={18} />
+          <ChevronRight size={18} />
         </button>
         <button type="button" className="pill" disabled={!available} onClick={() => place("end")}>
           Досюда
@@ -622,6 +887,8 @@ function TrimPreview({
 }
 export function Edit({
   events,
+  identified,
+  doubles,
   src,
   r,
   save,
@@ -631,6 +898,8 @@ export function Edit({
   add,
 }: {
   events: ReportData["events"]
+  identified: boolean
+  doubles: boolean
   src: string
   r: Rally
   save: (r: Rally) => Promise<void>
@@ -725,16 +994,28 @@ export function Edit({
           <label>
             Подача
             <select
-              value={row.mine ? "me" : String(row.serve)}
+              value={
+                row.serve && identified && row.mine
+                  ? "me"
+                  : row.serve && identified && doubles && row.mine === false
+                    ? "mate"
+                    : String(row.serve)
+              }
               onChange={(e) =>
                 patch({
-                  mine: e.target.value === "me",
+                  mine:
+                    e.target.value === "me"
+                      ? true
+                      : e.target.value === "mate" || e.target.value === "false"
+                        ? false
+                        : null,
                   serve: e.target.value === "null" ? null : e.target.value !== "false",
                 })
               }
             >
               <option value="null">Не отмечена</option>
-              <option value="me">Я</option>
+              {identified && <option value="me">Я</option>}
+              {identified && doubles && <option value="mate">Напарник</option>}
               <option value="true">Наша сторона</option>
               <option value="false">Соперник</option>
             </select>
@@ -747,7 +1028,7 @@ export function Edit({
         {!add &&
           (confirmRemoval ? (
             <div className="stack enter">
-              <p role="status">Удалить розыгрыш из разбора ? Запись останется.</p>
+              <p role="status">Удалить розыгрыш из разбора? Запись останется.</p>
               <div className="row spread">
                 <button type="button" className="btn" onClick={() => ask(false)}>
                   Оставить

@@ -13,6 +13,7 @@ import cv2
 import numpy as np
 import torch
 
+from .flight import alternatives, candidate
 from .shuttle_model import load_model
 from .shuttle_model.weights import install
 
@@ -231,7 +232,7 @@ def _net_pattern(path, stamps, fragments):
     fragments.append((rank, lift, [_observation(p, stamps) for p in path]))
 
 
-def _flights(frames, stamps, court, players, cancelled=None, margins=(0.0, 0.0), fragments=None):
+def _flights(frames, stamps, court, players, cancelled=None, margins=(0.0, 0.0), fragments=None, evidence=None):
     """Select coherent flights within reach of the chosen court and its players."""
     times = [p[0] for p in players]
     mx, my = margins
@@ -245,6 +246,7 @@ def _flights(frames, stamps, court, players, cancelled=None, margins=(0.0, 0.0),
     side_view = abs(lateral_shift) > 0.55
 
     flights = []
+    paths = []
     for i, peaks in enumerate(frames[:-1]):
         if cancelled is not None and cancelled.is_set():
             return []
@@ -258,6 +260,8 @@ def _flights(frames, stamps, court, players, cancelled=None, margins=(0.0, 0.0),
                 path = _follow(a, b, frames)
                 if len(path) < 5:
                     continue
+                if evidence is not None:
+                    candidate(path, paths)
                 c = path[-1]
                 span = hypot(c.x - a.x, c.y - a.y)
                 if (
@@ -290,6 +294,8 @@ def _flights(frames, stamps, court, players, cancelled=None, margins=(0.0, 0.0),
                         continue
                 flights.append((len(path) * moving * score, path))
 
+    if evidence is not None:
+        evidence.extend(alternatives(paths, stamps, margins))
     selected = {}
     for _, path in sorted(flights, reverse=True):
         if any(p.frame in selected and selected[p.frame] != p for p in path):
@@ -411,7 +417,7 @@ def _segment(model, samples, margins, total, update, cancelled):
     return frames, stamps, normalized
 
 
-def _analyze(path, court, players, update, cancelled, viewports=None, fragments=None):
+def _analyze(path, court, players, update, cancelled, viewports=None, fragments=None, evidence=None):
     model = load_model(install(cancelled))
     video = cv2.VideoCapture(str(path))
     result = []
@@ -434,7 +440,7 @@ def _analyze(path, court, players, update, cancelled, viewports=None, fragments=
                         round(1 - 2 * normalized[0], 6),
                     ]
                 )
-            points = _flights(frames, stamps, court, players, cancelled, normalized, fragments)
+            points = _flights(frames, stamps, court, players, cancelled, normalized, fragments, evidence)
             if seen:
                 # Leave an explicit gap so the downstream velocity estimator
                 # cannot connect points from opposite sides of a rotation.
@@ -449,7 +455,7 @@ def _analyze(path, court, players, update, cancelled, viewports=None, fragments=
 
 
 def track(
-    path: str, progress: Callable[[float], None], court=None, players=None, viewports=None, fragments=None
+    path: str, progress: Callable[[float], None], court=None, players=None, viewports=None, fragments=None, evidence=None
 ) -> list[list[float]]:
     """Return [seconds, normalized x, normalized y, heatmap score] in time order.
 
@@ -469,6 +475,8 @@ def track(
         options = {} if viewports is None else {"viewports": viewports}
         if fragments is not None:
             options["fragments"] = fragments
+        if evidence is not None:
+            options["evidence"] = evidence
         job = pool.submit(_analyze, path, court, players or [], update, cancelled, **options)
         try:
             while not wait([job], timeout=0.6).done:

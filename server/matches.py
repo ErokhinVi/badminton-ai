@@ -15,6 +15,7 @@ from . import media
 from .auth import digest, session_key, store, user
 from .jobs import update_auto_hits
 from .resumable import create_match
+from .scoring import carry_annotations, select_player
 from .storage import META, encode, has_edits, match_data, owned_match, restore_previous
 
 router = APIRouter()
@@ -274,7 +275,7 @@ def retry(request: Request, mid: str, owner: Owner):
 def view(match, compact):
     # The browser already has the immutable frame-by-frame observations.
     if compact and match.get("report"):
-        for key in ("players", "shuttle", "events", "projections"):
+        for key in ("players", "shuttle", "flight", "events", "projections"):
             match["report"].pop(key, None)
     return JSONResponse(match)
 
@@ -293,8 +294,8 @@ def settings(request: Request, mid: str, owner: Owner, body: Settings, compact: 
         body.apply(config)
         match.update(title=config["title"], date=config["date"])
         if report is not None:
-            report.update(me=config["me"], mate=config.get("mate"), revision=uuid4().hex)
-            match["revision"] = report["revision"]
+            select_player(report, config["me"], config.get("mate"))
+            report["revision"] = match["revision"] = uuid4().hex
             match["summary"] = report["summary"] = summarize(report)
             db.execute(
                 "UPDATE matches SET report=?,summary=?,revision=? WHERE id=?",
@@ -324,7 +325,9 @@ def correct(request: Request, mid: str, owner: Owner, body: Edits, compact: bool
         for rally in body.rallies:
             rally.check(match["duration"], previous)
             previous = rally.end
-        report["rallies"] = [r.model_dump() for r in body.rallies]
+        revised = [r.model_dump() for r in body.rallies]
+        carry_annotations(report["rallies"], revised)
+        report["rallies"] = revised
         update_auto_hits(report)
         match["summary"] = report["summary"] = summarize(report)
         db.execute(

@@ -1,11 +1,12 @@
 "use client"
 import { useEffect, useRef, useState } from "react"
 import Script from "next/script"
+import { TextEffect } from "@/components/ui/text-effect"
 import { Brand } from "@/ui/common"
 import { Info } from "@/ui/info"
 import { api } from "@/data/api"
 import { changed } from "@/data/tabs"
-import { ArrowRight } from "@phosphor-icons/react/ssr"
+import { LogIn } from "lucide-react"
 
 type Options = { emailCode: boolean; googleClientId: string | null }
 type Identity = {
@@ -54,6 +55,11 @@ export default function Login() {
   const [options, enable] = useState<Options>(),
     [code, mode] = useState(false),
     [sent, to] = useState("")
+  const codeField = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    // Move focus only after the user requested a one-time code.
+    if (sent) codeField.current?.focus()
+  }, [sent])
   useEffect(() => {
     register(location.hash === "#new")
     api<boolean>("/session")
@@ -99,7 +105,9 @@ export default function Login() {
             }
           }}
         >
-          <h1>{code ? "Вход по коду" : reg ? "Регистрация" : "Вход"}</h1>
+          <TextEffect as="h1" preset="slide">
+            {code ? "Вход по коду" : reg ? "Регистрация" : "Вход"}
+          </TextEffect>
           {reg && (
             <label>
               Имя
@@ -115,7 +123,7 @@ export default function Login() {
               <label>
                 Код из письма
                 <input
-                  autoFocus
+                  ref={codeField}
                   type="text"
                   name="code"
                   autoComplete="one-time-code"
@@ -144,7 +152,7 @@ export default function Login() {
           {error && <p role="alert">{error}</p>}
           <button disabled={busy} className="btn gold">
             {busy ? "Проверяем…" : code && !sent ? "Получить код" : reg ? "Создать аккаунт" : "Войти"}
-            <ArrowRight />
+            <LogIn size="1em" />
           </button>
           {sent && (
             <button
@@ -172,7 +180,6 @@ export default function Login() {
         </form>
         <Info />
       </section>
-      <div className="authPhoto" />
     </main>
   )
 }

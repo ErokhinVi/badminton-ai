@@ -1,6 +1,6 @@
 "use client"
 import { useEffect, useRef, useState } from "react"
-import { ArrowLeft, Minus, Plus } from "@phosphor-icons/react/ssr"
+import { ChevronLeft, Minus, Plus } from "lucide-react"
 import { Game, XY, today } from "@/data/game"
 import { api } from "@/data/api"
 import { t } from "@/data/ru"
@@ -175,7 +175,7 @@ export function Calibration({ game, done }: { game: Game; done: (id: string) => 
       <h2 id="modal-heading">
         {step > 0 && (
           <button aria-label="Назад" className="icon" onClick={() => advance(step - 1)}>
-            <ArrowLeft />
+            <ChevronLeft size="1em" />
           </button>
         )}
         {["Границы корта", "Игроки", "Начать разбор"][step]}
@@ -216,7 +216,7 @@ export function Calibration({ game, done }: { game: Game; done: (id: string) => 
                     title="Уменьшить кадр"
                     onClick={() => zoom((x) => Math.max(1 / 20, x * 0.75))}
                   >
-                    <Minus />
+                    <Minus size="1em" />
                   </button>
                   <button
                     className="icon"
@@ -224,7 +224,7 @@ export function Calibration({ game, done }: { game: Game; done: (id: string) => 
                     title="Увеличить кадр"
                     onClick={() => zoom((x) => Math.min(1, x / 0.75))}
                   >
-                    <Plus />
+                    <Plus size="1em" />
                   </button>
                 </div>
               </>
@@ -386,7 +386,7 @@ export function Calibration({ game, done }: { game: Game; done: (id: string) => 
                     onClick={() => role(i)}
                   >
                     № {i + 1}
-                    {i === me ? " · Я" : i === mate ? " · Партнер" : ""}
+                    {i === me ? " (я)" : i === mate ? " (партнер)" : ""}
                   </button>
                 ))}
               </div>

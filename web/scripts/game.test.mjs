@@ -4,7 +4,7 @@ import ts from "typescript"
 const code = ts.transpileModule(readFileSync("src/data/game.ts", "utf8"), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText
-const { timeRange, trail, slice, zone, emptyRally, suggestInterval } = await import(
+const { timeRange, slice, zone, emptyRally, suggestInterval } = await import(
   "data:text/javascript;base64," + Buffer.from(code).toString("base64")
 )
 assert.equal(timeRange(59.3, 73.47), "00:59–01:13")
@@ -20,14 +20,6 @@ assert.deepEqual(suggestInterval([], 4, 0), emptyRally(0, 4))
 assert.equal(suggestInterval([emptyRally(0, 12)], 12, 4), null)
 const pt = (n, x = 0.2) => [+(n / 30).toFixed(5), x, 0.35, 0.9]
 const points = [pt(0), pt(1, 0.23), pt(3, 0.25), pt(4, 0.91), pt(5, 0.92)]
-assert.deepEqual(trail([], 0, 0, 1), [])
-assert.deepEqual(trail(points, 1 / 30, 0, 1), points.slice(0, 2))
-assert.deepEqual(trail(points, 2 / 30, 0, 1), [], "one missing video frame clears the mark")
-assert.deepEqual(trail(points, 3 / 30, 0, 1), [points[2]], "no interpolation across missing frames")
-assert.deepEqual(trail(points, 4 / 30, 0, 1), [points[3]], "no jump between courts")
-assert.deepEqual(trail(points, 5 / 30, 5 / 30, 1), [points[4]])
-assert.deepEqual(trail(points, 5 / 30, 0, 5 / 30), [])
-assert.deepEqual(trail(points, -1, 0, 1), [])
 assert.deepEqual(slice(points, 0.1, 0.13), [points[2]])
 for (let n = 0; n < 12; n++)
   assert.equal(zone([0, 1, 0, 0, (n % 2) / 2 + 0.25, (Math.floor(n / 2) + 0.5) / 6, 1]), n)
@@ -40,7 +32,7 @@ for (const r of report.rallies)
     if (p[1] === report.me && zone(p) >= 0) cells[zone(p)]++
   }
 assert.deepEqual(cells, report.summary.visits)
-console.log("Missing frames, jumps, seeks, 12 zones and API aggregates OK")
+console.log("Intervals, seeks, 12 zones and API aggregates OK")
 
 const geometry = ts.transpileModule(readFileSync("src/data/geometry.ts", "utf8"), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },

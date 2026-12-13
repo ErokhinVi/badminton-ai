@@ -1,6 +1,6 @@
 "use client"
 import { useEffect, useRef, useState } from "react"
-import { DownloadSimple, LinkSimple, ShareNetwork } from "@phosphor-icons/react/ssr"
+import { Download, Link2, Share2 } from "lucide-react"
 import { api } from "@/data/api"
 import { Rally, stamp, timeRange } from "@/data/game"
 import { Modal } from "./common"
@@ -158,17 +158,17 @@ export function Share({ base, r, index, shared, close }: Props) {
       {!link &&
         (native ? (
           <button type="button" className="btn gold" onClick={sendFile} disabled={!file || busy}>
-            <ShareNetwork />
+            <Share2 size="1em" />
             {file ? "Поделиться MP4" : "Готовим MP4…"}
           </button>
         ) : r.end - r.start <= MAX_BUFFER_SECONDS ? (
           <button className={local ? "btn gold" : "btn"} disabled={downloading || busy} onClick={download}>
-            <DownloadSimple />
+            <Download size="1em" />
             {downloading ? "Готовим MP4…" : "Скачать MP4"}
           </button>
         ) : (
           <a className={local ? "btn gold" : "btn"} href={url} download>
-            <DownloadSimple />
+            <Download size="1em" />
             Скачать MP4
           </a>
         ))}
@@ -195,7 +195,7 @@ export function Share({ base, r, index, shared, close }: Props) {
           disabled={busy || downloading}
           onClick={() => submit(true)}
         >
-          <LinkSimple />
+          <Link2 size="1em" />
           Создать ссылку
         </button>
       )}

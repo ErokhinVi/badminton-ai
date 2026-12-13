@@ -1,4 +1,4 @@
-import type { XY, Foot } from "@/data/game"
+import type { XY } from "@/data/game"
 const palette = ["var(--pin)", "var(--mint)", "var(--coral)", "var(--sky)"]
 export function playerColors(me: number | null, mate: number | null, count: number) {
   let opponent = 2
@@ -62,60 +62,6 @@ export function CourtLines({ corners, grid }: { corners: XY[]; grid: boolean }) 
             opacity=".8"
           />
         </>
-      )}
-    </svg>
-  )
-}
-export function MiniCourt({
-  current,
-  colors,
-  selected,
-}: {
-  current: Foot[]
-  colors: string[]
-  selected?: number
-}) {
-  return (
-    <svg
-      viewBox="-8 -8 552 260"
-      className="mini"
-      aria-label="Игроки на корте. Дальняя сторона слева."
-      role="img"
-    >
-      <rect x="-8" y="-8" width="552" height="260" rx="8" fill="var(--wood)" />
-      <path
-        d="M0 0H536V244H0Z M0 18H536M0 226H536 M30 0V244 M506 0V244 M189 0V244 M347 0V244 M0 122H189 M347 122H536"
-        strokeWidth="2"
-        stroke="var(--chalk)"
-        fill="none"
-      />
-      <path d="M268 0V244" stroke="var(--bright)" strokeWidth="4" strokeDasharray="8 6" />
-      {selected !== undefined && (
-        <rect
-          x={(Math.floor(selected / 2) * 536) / 6}
-          y={selected % 2 === 0 ? 122 : 0}
-          width={536 / 6}
-          height={122}
-          fill="var(--pin)"
-          fillOpacity=".22"
-          stroke="var(--pin)"
-          strokeWidth="4"
-        />
-      )}
-      {current.map(
-        ([, id, , , x, y]) =>
-          x !== null &&
-          y !== null && (
-            <circle
-              key={id}
-              cx={y * 536}
-              cy={(1 - x) * 244}
-              r="14"
-              fill={colors[id]}
-              stroke="var(--dark)"
-              strokeWidth="3"
-            />
-          ),
       )}
     </svg>
   )

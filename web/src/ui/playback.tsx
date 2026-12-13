@@ -1,4 +1,7 @@
 "use client"
+// Transport adapted from Preet Suthar’s Video Player.
+// https://21st.dev/@preetsuthar17/components/video-player
+import { SwappingIcon } from "@/components/ui/icon-swap"
 import {
   useEffect,
   useLayoutEffect,
@@ -10,23 +13,23 @@ import {
 } from "react"
 import {
   Eye,
-  EyeSlash,
-  ArrowsIn,
-  ArrowsOut,
+  EyeOff,
+  Minimize,
+  Maximize,
   Pause,
   Play,
   SkipBack,
   SkipForward,
-  SpeakerHigh,
-  SpeakerSlash,
-  FastForward,
-} from "@phosphor-icons/react/ssr"
+  Volume2,
+  VolumeX,
+} from "lucide-react"
 import { Rally, ReportData } from "@/data/game"
 import { Timeline } from "./timeline"
 
 type Props = {
+  practice?: boolean
   video: RefObject<HTMLVideoElement | null>
-  children: ReactNode
+  children: (toggle: () => void, paused: boolean) => ReactNode
   index: number
   time: number
   from: number
@@ -36,11 +39,12 @@ type Props = {
   move: (step: number) => void
   pos: number
   count: number
-  continuous: boolean
   silent: boolean
+  tipTimes?: number[]
+  showCue: boolean
+  onSeek: (time: number) => void
   markers: boolean
   toggleMarkers: () => void
-  chain: (enabled: boolean) => void
 }
 
 const speeds = [0.25, 0.5, 0.75, 1, 1.5, 2]
@@ -103,6 +107,7 @@ function useTheater() {
 }
 
 export function Playback({
+  practice,
   video,
   children,
   index,
@@ -110,19 +115,19 @@ export function Playback({
   from,
   to,
   hits,
+  tipTimes,
+  showCue,
+  onSeek,
   rallies,
   move,
   pos,
   count,
-  continuous,
   silent,
   markers,
   toggleMarkers,
-  chain,
 }: Props) {
   const { box, expand, big, resize } = useTheater()
   const [paused, pause] = useState(true)
-  const [unplayed, setUnplayed] = useState(true)
   const [muted, mute] = useState(false)
   const [speed, rate] = useState(1)
   const [buffering, wait] = useState(false)
@@ -133,7 +138,6 @@ export function Playback({
     const v = video.current!
     const sync = () => {
       pause(v.paused)
-      if (!v.paused) setUnplayed(false)
       mute(v.muted)
       rate(v.playbackRate)
     }
@@ -180,9 +184,7 @@ export function Playback({
     v.muted = !v.muted
   }
   function seek(t: number) {
-    const v = video.current!
-    v.pause()
-    v.currentTime = Math.max(from, Math.min(t, to - 1 / 60))
+    onSeek(Math.max(from, Math.min(t, to - 1 / 60)))
   }
   function key(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key === "Escape" && big) {
@@ -192,7 +194,6 @@ export function Playback({
     }
     if (e.altKey || e.ctrlKey || e.metaKey || !(e.target instanceof HTMLElement)) return
     if (e.target.closest("input,select")) return
-    const surface = e.target === video.current
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
       const step = e.key === "ArrowRight" ? 1 : -1
       if (e.shiftKey) {
@@ -201,7 +202,7 @@ export function Playback({
     } else if (e.code === "KeyF") resize()
     else if (!silent && e.code === "KeyM") sound()
     else if (e.code === "KeyO") toggleMarkers()
-    else if (e.code === "KeyK" || (surface && (e.key === " " || e.key === "Enter"))) toggle()
+    else if (e.code === "KeyK") toggle()
     else return
     e.preventDefault()
   }
@@ -215,16 +216,16 @@ export function Playback({
       onKeyDown={key}
       role={big ? "dialog" : "group"}
       aria-modal={big || undefined}
-      aria-label="Просмотр матча"
+      aria-label={practice ? "Просмотр тренировки" : "Просмотр матча"}
     >
-      <div className="screen" onClick={toggle}>
-        {children}
-        {unplayed && !buffering && !big && Math.abs(time - from) < 1 / 60 && (
+      <div className="screen">
+        {children(toggle, paused)}
+        {showCue && !big && (
           <span className="playCue" aria-hidden="true">
-            <Play size={25} weight="fill" />
+            <Play size={25} fill="currentColor" />
           </span>
         )}
-        {buffering && (
+        {buffering && !showCue && (
           <span className="buffering" role="status">
             Загружаем видео…
           </span>
@@ -234,13 +235,13 @@ export function Playback({
         <div className="row steps">
           {count > 1 && (
             <button
-              aria-label="Предыдущий розыгрыш"
-              title="Предыдущий розыгрыш"
+              aria-label={practice ? "Предыдущий повтор" : "Предыдущий розыгрыш"}
+              title={practice ? "Предыдущий повтор" : "Предыдущий розыгрыш"}
               className="icon"
               disabled={!prev}
               onClick={() => move(-1)}
             >
-              <SkipBack weight="fill" size={18} />
+              <SkipBack fill="currentColor" size={18} />
             </button>
           )}
           <button
@@ -250,22 +251,34 @@ export function Playback({
             title={action + " (K)"}
             onClick={toggle}
           >
-            {paused ? <Play weight="fill" /> : <Pause weight="fill" />}
+            <SwappingIcon id={String(paused)}>
+              {paused ? <Play size="1em" fill="currentColor" /> : <Pause size="1em" fill="currentColor" />}
+            </SwappingIcon>
           </button>
           {count > 1 && (
             <button
-              aria-label="Следующий розыгрыш"
-              title="Следующий розыгрыш"
+              aria-label={practice ? "Следующий повтор" : "Следующий розыгрыш"}
+              title={practice ? "Следующий повтор" : "Следующий розыгрыш"}
               className="icon"
               disabled={!next}
               onClick={() => move(1)}
             >
-              <SkipForward weight="fill" size={18} />
+              <SkipForward fill="currentColor" size={18} />
             </button>
           )}
         </div>
         <div className="row scale">
-          <Timeline index={index} time={time} from={from} to={to} hits={hits} rallies={rallies} seek={seek} />
+          <Timeline
+            practice={practice}
+            tipTimes={tipTimes}
+            index={index}
+            time={time}
+            from={from}
+            to={to}
+            hits={hits}
+            rallies={rallies}
+            seek={seek}
+          />
           {big && (
             <button
               className="icon markerToggle"
@@ -274,14 +287,10 @@ export function Playback({
               aria-pressed={markers}
               onClick={toggleMarkers}
             >
-              {markers ? <Eye /> : <EyeSlash />}
+              <SwappingIcon id={String(markers)}>
+                {markers ? <Eye size="1em" /> : <EyeOff size="1em" />}
+              </SwappingIcon>
             </button>
-          )}
-          {count > 1 && !rallies && (
-            <label className="inline switch" title="Переходить к следующему розыгрышу автоматически">
-              <input type="checkbox" checked={continuous} onChange={(e) => chain(e.target.checked)} />
-              <FastForward size={18} weight={continuous ? "fill" : "regular"} /> Без пауз
-            </label>
           )}
         </div>
         <div className="row settings">
@@ -304,11 +313,15 @@ export function Playback({
           </label>
           {!silent && (
             <button className="icon" aria-label={audio} title={audio + " (M)"} onClick={sound}>
-              {muted ? <SpeakerSlash /> : <SpeakerHigh />}
+              <SwappingIcon id={String(muted)}>
+                {muted ? <VolumeX size="1em" /> : <Volume2 size="1em" />}
+              </SwappingIcon>
             </button>
           )}
           <button className="icon" aria-label={view} title={view + " (F)"} onClick={resize} ref={expand}>
-            {big ? <ArrowsIn /> : <ArrowsOut />}
+            <SwappingIcon id={String(big)}>
+              {big ? <Minimize size="1em" /> : <Maximize size="1em" />}
+            </SwappingIcon>
           </button>
         </div>
       </div>

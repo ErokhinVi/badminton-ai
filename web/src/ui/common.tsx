@@ -1,28 +1,24 @@
 "use client"
+import { AnimatedBackground } from "@/components/ui/animated-background"
 import Link from "next/link"
 import { useLayoutEffect, useRef, ReactNode } from "react"
-import { X } from "@phosphor-icons/react/ssr"
+import { Shuttlecock, X } from "lucide-react"
 import { t } from "@/data/ru"
 
+export function BrandMark({ name = "Badminton" }: { name?: ReactNode }) {
+  return (
+    <>
+      <Shuttlecock size="1.55em" strokeWidth={2.25} aria-hidden="true" />
+      <span>
+        {name} <span className="ai">AI</span>
+      </span>
+    </>
+  )
+}
 export function Brand({ app = false }: { app?: boolean }) {
   return (
-    <Link className="brand" href={app ? "/app/" : "/"}>
-      <svg width="32" height="36" viewBox="0 0 32 36" aria-hidden="true">
-        <g transform="rotate(32 16 18)" fill="currentColor">
-          <circle cx="16" cy="29" r="4" />
-          {Array.from({ length: 5 }, (_, i) =>
-            Array.from({ length: 6 }, (_, j) => (
-              <circle
-                key={j}
-                cx={16 + (i - 2) * (5.6 - j * 0.72)}
-                cy={4 + j * 3.65 + Math.abs(i - 2) * 0.75}
-                r={1.6 - j * 0.12}
-              />
-            )),
-          )}
-        </g>
-      </svg>
-      {t.brand}
+    <Link prefetch={false} className="brand" href={app ? "/app/" : "/"}>
+      <BrandMark />
     </Link>
   )
 }
@@ -36,12 +32,25 @@ export function Select({
   onChange: (i: number) => void
 }) {
   return (
-    <div className="options">
-      {labels.map((v, i) => (
-        <button type="button" className="pill" aria-pressed={i === value} key={v} onClick={() => onChange(i)}>
-          {v}
-        </button>
-      ))}
+    <div className="options segmented">
+      <AnimatedBackground
+        value={String(value)}
+        className="selectionThumb"
+        transition={{ duration: 0.2, ease: "easeInOut" }}
+      >
+        {labels.map((v, i) => (
+          <button
+            data-id={String(i)}
+            type="button"
+            className="pill"
+            aria-pressed={i === value}
+            key={v}
+            onClick={() => onChange(i)}
+          >
+            {v}
+          </button>
+        ))}
+      </AnimatedBackground>
     </div>
   )
 }
