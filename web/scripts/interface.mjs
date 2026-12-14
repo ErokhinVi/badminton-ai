@@ -34,6 +34,9 @@ try {
   const mark = page.locator(".mainMark")
   const entry = page.locator(".logoBackdrop")
   await entry.waitFor()
+  assert.equal(await page.title(), "Поток")
+  assert.equal(await mark.innerText(), "Поток")
+  assert.equal(await page.locator("header").getByRole("link", { name: "Поток", exact: true }).count(), 1)
   assert.ok(
     await mark.evaluate((el) => {
       const rect = el.getBoundingClientRect()
@@ -54,12 +57,13 @@ try {
   await page.locator(".report").waitFor()
   assert.equal(await entry.isVisible(), false)
   // No interaction. The single mark docks in the header without a second logo or a hero video.
-  await page.evaluate(() => sessionStorage.removeItem("badminton-welcome"))
+  await page.evaluate(() => sessionStorage.removeItem("potok-welcome"))
   await page.reload({ waitUntil: "domcontentloaded" })
   await entry.waitFor()
   assert.equal(await mark.count(), 1)
   await entry.waitFor({ state: "detached", timeout: 5000 })
   await page.waitForFunction(() => !document.documentElement.hasAttribute("data-entry"))
+  assert.equal(await mark.innerText(), "Поток")
   assert.ok((await mark.boundingBox()).y < 75)
   assert.deepEqual(mediaRequests, [])
   for (const design of ["paper", "line", "club"]) {
@@ -152,7 +156,7 @@ try {
   await page.mouse.move(box.x + 80, box.y + 130, { steps: 10 })
   await page.mouse.up()
   await modal.waitFor({ state: "detached" })
-  await page.evaluate(() => sessionStorage.removeItem("badminton-welcome"))
+  await page.evaluate(() => sessionStorage.removeItem("potok-welcome"))
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.setViewportSize({ width: 1280, height: 840 })
   await page.goto("/")
@@ -259,8 +263,26 @@ try {
   await page.locator(".pickedList").waitFor()
   assert.equal(await page.locator(".rallies button").count(), 1)
   await page.unroute("**/analysis.json")
+  // Only a recognised practice session should get the warm-up message.
+  for (const warmupOnly of [true, false]) {
+    await page.route("**/analysis.json", async (route) => {
+      const sample = await (await route.fetch()).json()
+      Object.assign(sample.report, {
+        rallies: [],
+        warmupOnly,
+        summary: { ...sample.report.summary, count: 0, labelled: 0, won: 0, scores: [] },
+      })
+      await route.fulfill({ json: sample })
+    })
+    await page.reload()
+    await page.getByText(warmupOnly ? "Похоже на разминку" : "не удалось выделить розыгрыши").waitFor()
+    assert.equal(await page.locator(".rallies button, .gameScore").count(), 0)
+    assert.doesNotMatch(await page.locator(".overview").innerText(), /Игровое время/)
+    await page.unroute("**/analysis.json")
+  }
   await page.goto("/login/#new")
   await page.getByRole("heading", { name: "Регистрация" }).waitFor()
+  assert.equal(await page.locator(".brand").innerText(), "Поток")
   await page.locator("input[name=name]").fill("Игрок")
   await button("Приватность").click()
   await modal.waitFor()

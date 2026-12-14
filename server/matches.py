@@ -321,6 +321,8 @@ def correct(request: Request, mid: str, owner: Owner, body: Edits, compact: bool
             raise HTTPException(409, "Матч уже изменен. Обновите страницу перед новой правкой.")
         match["revision"] = report["revision"] = uuid4().hex
         report["edited"] = True
+        report.pop("serviceSequence", None)
+        report.pop("warmupOnly", None)
         previous = 0
         for rally in body.rallies:
             rally.check(match["duration"], previous)
@@ -397,7 +399,7 @@ def clip(request: Request, source: Source, start: FiniteFloat, end: FiniteFloat)
     bounds.check(duration)
     request.state.private_clip = dest = path.with_name(f"clip-{uuid4().hex}.mp4")
     media.clip(path, dest, bounds.start, bounds.end)
-    return FileResponse(dest, filename="badminton.mp4", media_type="video/mp4")
+    return FileResponse(dest, filename="potok.mp4", media_type="video/mp4")
 
 
 def _share_state(db, request: Request, mid: str, owner: str):
@@ -485,4 +487,4 @@ def shared_source(request: Request, token: str):
 
 @router.api_route("/share/{token}", methods=["GET", "HEAD"])
 def shared(path: Annotated[Path, Depends(shared_source)]):
-    return FileResponse(path, filename="badminton.mp4", media_type="video/mp4")
+    return FileResponse(path, filename="potok.mp4", media_type="video/mp4")

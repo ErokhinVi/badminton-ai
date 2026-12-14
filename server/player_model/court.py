@@ -12,7 +12,7 @@ LONG = 0.76 / LENGTH
 CORNER_POINTS = np.float64([[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]]).T
 
 
-def _lines(frame):
+def _lines(frame, *, full_frame=False):
     h, w = frame.shape[:2]
     ratio = 960 / max(h, w)
     img = cv2.resize(frame, (round(w * ratio), round(h * ratio)))
@@ -21,7 +21,8 @@ def _lines(frame):
     # would miss dim or worn lines on a gym floor.
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))
     mask = (cv2.morphologyEx(gray, cv2.MORPH_TOPHAT, kernel) >= 10).astype(np.uint8)
-    mask[: int(len(img) * 0.28)] = 0
+    if not full_frame:
+        mask[: int(len(img) * 0.28)] = 0
     lines = cv2.HoughLinesP(mask, 1, np.pi / 720, 44, minLineLength=65, maxLineGap=23)
     if lines is None:
         return [], mask
@@ -79,7 +80,7 @@ def _corners(matrices, size):
     return p[:, :, :2] / p[:, :, 2:] / size, p[:, :, 2].min(1)
 
 
-def _candidates(lines, size, *, partial=False):
+def _candidates(lines, size, *, partial=False, full_frame=False):
     """Score orthogonality and metric aspect over plausible camera focal lengths."""
     w, h = size
     dx, dy, origin = _bases(lines, w, h)
@@ -111,19 +112,34 @@ def _candidates(lines, size, *, partial=False):
             q, depth = _corners(mat, size)
             center = mat @ [0.5, 0.5, 1]
             midpoint = center[:, :2] / center[:, 2:] / size
-            ok = (
-                (depth > (0.005 if partial else 0.05))
-                & (q[:, :, 1].min(1) > 0.1)
-                & (q[:, :, 1].max(1) < (30 if partial else 4))
-                & (q[:, :, 0].min(1) > (-29 if partial else -2))
-                & (q[:, :, 0].max(1) < (30 if partial else 3))
-                & (q[:, :, 1].min(1) < 0.70)
-                & (q[:, :, 1].max(1) > 0.63)
-                & (q[:, :, 0].min(1) < 0.42)
-                & (q[:, :, 0].max(1) > 0.60)
-                & (np.abs(midpoint - [0.5, 0.57]) < [0.33, 0.23]).all(1)
-                & (np.linalg.det(mat) > 0.001 * w * h)
-            )
+            if full_frame:
+                # With a high tripod the entire far half can lie above
+                # mid-frame. Require a substantial visible grid instead of
+                # prescribing the location of its baselines in the image.
+                extent = np.minimum(q.max(1), 1) - np.maximum(q.min(1), 0)
+                ok = (
+                    (depth > 0.05)
+                    & (extent.min(1) > 0.14)
+                    & (np.prod(extent, axis=1) > 0.075)
+                    & ((midpoint > 0.07) & (midpoint < 0.93)).all(1)
+                    & (q.min((1, 2)) > -0.75)
+                    & (q.max((1, 2)) < 1.75)
+                    & (np.linalg.det(mat) > 0.001 * w * h)
+                )
+            else:
+                ok = (
+                    (depth > (0.005 if partial else 0.05))
+                    & (q[:, :, 1].min(1) > 0.1)
+                    & (q[:, :, 1].max(1) < (30 if partial else 4))
+                    & (q[:, :, 0].min(1) > (-29 if partial else -2))
+                    & (q[:, :, 0].max(1) < (30 if partial else 3))
+                    & (q[:, :, 1].min(1) < 0.70)
+                    & (q[:, :, 1].max(1) > 0.63)
+                    & (q[:, :, 0].min(1) < 0.42)
+                    & (q[:, :, 0].max(1) > 0.60)
+                    & (np.abs(midpoint - [0.5, 0.57]) < [0.33, 0.23]).all(1)
+                    & (np.linalg.det(mat) > 0.001 * w * h)
+                )
             options.append((mat[ok], error[valid][ok], scale[valid][ok]))
     return [np.concatenate(a) for a in zip(*options)]
 

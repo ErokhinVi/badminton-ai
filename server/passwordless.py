@@ -125,7 +125,7 @@ def _deliver(settings, email, code):
     message = EmailMessage()
     message["From"] = settings.sender
     message["To"] = email
-    message["Subject"] = "Код для входа в Badminton AI"
+    message["Subject"] = "Код для входа в «Поток»"
     message.set_content(
         f"{code}\n\nКод действует 10 минут. Никому его не сообщайте.\n"
         "Если вы не запрашивали код, просто удалите письмо."

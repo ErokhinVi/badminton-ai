@@ -13,6 +13,7 @@ from math import hypot, isfinite
 import cv2
 
 from .motion import MotionGap
+from .video import open_video
 
 
 def highlights(gray, x, y):
@@ -228,7 +229,7 @@ def recover_contrast(path, points, spans, views, progress, *, side_view=False):
     chunks = list(_runs(points, spans, views, side_view))
     if not chunks:
         return []
-    reader = cv2.VideoCapture(str(path))
+    reader = open_video(path)
     out = []
     try:
         w = round(reader.get(cv2.CAP_PROP_FRAME_WIDTH))

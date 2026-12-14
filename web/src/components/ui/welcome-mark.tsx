@@ -5,6 +5,7 @@
 import Link from "next/link"
 import { AnimatePresence, motion } from "motion/react"
 import { useLayoutEffect, useState } from "react"
+import { t } from "@/data/ru"
 import { BrandMark } from "@/ui/common"
 import { TextShimmer } from "./text-shimmer"
 
@@ -24,7 +25,7 @@ export function WelcomeMark() {
       return
     }
     try {
-      sessionStorage.setItem("badminton-welcome", "seen")
+      sessionStorage.setItem("potok-welcome", "seen")
     } catch {}
     // A cold layout of the report can drop the first frames of the shimmer.
     // Start on a steady run of frames, without waiting for the video or the network.
@@ -80,7 +81,7 @@ export function WelcomeMark() {
         <Link
           prefetch={false}
           href="/"
-          aria-label="Badminton AI"
+          aria-label={t.brand}
           className={intro ? "logoPosition entering" : "logoPosition"}
         >
           <motion.span
@@ -94,7 +95,7 @@ export function WelcomeMark() {
               name={
                 phase === "shine" ? (
                   <TextShimmer duration={0.96} spread={15}>
-                    Badminton
+                    {t.brand}
                   </TextShimmer>
                 ) : undefined
               }

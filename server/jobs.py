@@ -3,7 +3,6 @@ import json
 import logging
 import re
 import time
-from bisect import bisect_left
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 from uuid import uuid4
@@ -11,8 +10,9 @@ from uuid import uuid4
 from fastapi import HTTPException
 
 from . import media
-from .scoring import apply_estimates, select_player
+from .scoring import apply_estimates, count_hits, select_player
 from .storage import Store, encode, has_edits, restore_previous
+from .video import configure_analysis
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +64,8 @@ def restore_edits(report, prior, selected, score_team):
     """Keep edits on the team they describe, even if the user switches players."""
     ids = lineup_map(prior, selected, report.get("players", ()))
     report.pop("scoreTeam", None)
+    report.pop("serviceSequence", None)
+    report.pop("warmupOnly", None)
     if ids is None:
         if any(r.get("review") for r in report["rallies"]):
             # Leave the last complete review intact if we cannot establish
@@ -102,7 +104,8 @@ def update_auto_hits(report):
     times = [event[0] for event in report.get("events", [])]
     for row in report["rallies"]:
         if row.get("autoHits"):
-            row["hits"] = bisect_left(times, row["end"]) - bisect_left(times, row["start"]) or None
+            play = (row.get("estimate") or {}).get("play")
+            row["hits"] = count_hits(times, row["start"], row["end"], play)
 
 
 def fingerprint(path, progress):
@@ -112,7 +115,7 @@ def fingerprint(path, progress):
         while block := f.read(4 << 20):
             digest.update(block)
             progress(0.18, "Проверяем запись")
-    return digest.hexdigest(), hashlib.sha256(b"court-v12" + digest.digest()).hexdigest()
+    return digest.hexdigest(), hashlib.sha256(b"court-v19" + digest.digest()).hexdigest()
 
 
 def _cover(path, at):
@@ -143,7 +146,7 @@ class Jobs:
         self.stopping = Event()
         # A long analysis should not prevent a new upload from getting a preview.
         self.conversions = ThreadPoolExecutor(1, thread_name_prefix="video")
-        self.analyses = ThreadPoolExecutor(1, thread_name_prefix="analysis")
+        self.analyses = ThreadPoolExecutor(1, thread_name_prefix="analysis", initializer=configure_analysis)
 
     def recover(self):
         with self.store.connect(write=True) as db:
@@ -227,7 +230,21 @@ class Jobs:
                 "opponents": previous_config.get("opponents", []),
                 **(location or {"at": 0, "corners": [], "players": []}),
             }
-            if ids := lineup_map(previous_config, config):
+            ids = lineup_map(previous_config, config)
+            if not ids and row["reprocessing"] and previous_config.get("me") is not None:
+                # The new calibration may use a different instant. Compare
+                # every marker against the original tracks at that instant,
+                # before the player can change the selection in the UI.
+                with self.store.connect() as db:
+                    track = db.execute(
+                        "SELECT json_extract(report, '$.players') FROM reanalysis WHERE match_id=?",
+                        (mid,),
+                    ).fetchone()
+                old_positions = json.loads(track[0]) if track and track[0] else []
+                reverse = lineup_map(config, previous_config, old_positions)
+                if reverse:
+                    ids = {old: new for new, old in reverse.items()}
+            if ids:
                 config.update(map_selection(previous_config, ids))
             with self.store.connect(write=True) as db:
                 if not db.execute(

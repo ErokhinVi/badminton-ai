@@ -6,10 +6,11 @@
 
 В analysis.json сохранен результат локального разбора doubles.mp4. Корт и четверых игроков находит тот же код, что и при загрузке матча. Для примера личной статистики в server/demo.py выбраны два игрока на ближней половине. Два совета привязаны к конкретным кадрам. Указан только видимый исход одного розыгрыша. Полный счёт по нарезке не восстанавливаем. Для воспроизведения запусти `python -m server.demo` из корня проекта в окружении приложения.
 
-## Интерфейс
+## Дизайн-система «Поток»
 
 - [Analytics Bento](https://21st.dev/@romanvasnev/components/analytics-bento) Романа Васнева. Показываем, на каких ударах потеряны очки, и как сыграли на подаче и приёме. На карте можно выбрать игрока, посмотреть зоны и направления, отобрать ошибки по ударам и открыть нужный момент на видео.
 - [Video Player](https://21st.dev/@preetsuthar17/components/video-player) из [HextaUI](https://github.com/preetsuthar17/hextaui). Управление адаптировано под собственную шкалу времени и разметку видео.
 - [Motion Primitives](https://github.com/ibelick/motion-primitives) от ibelick. У [вкладок](https://21st.dev/@ibelick/components/animated-tabs) общий [фон](https://21st.dev/@ibelick/components/animated-background) и [переход между разделами](https://21st.dev/@ibelick/components/transition-panel). Для чисел, списка матчей, входа и логотипа использованы [Animated Number](https://21st.dev/@ibelick/components/animated-number), [Animated Group](https://21st.dev/@ibelick/components/animated-group), [Text Effect](https://21st.dev/@ibelick/components/text-effect) и [Text Shimmer](https://21st.dev/@ibelick/components/text-shimmer).
 - Перемещение логотипа использует [Layout animation](https://21st.dev/@motiondotdev/components/motion-layout-animation) от Motion. [Icon Swap](https://21st.dev/@ncdai/components/icon-swap) от [Chánh Đại](https://github.com/ncdai/chanhdai.com/tree/main/src/registry/components/icon-swap) переключает значки. Иконки взяты из [Lucide](https://lucide.dev/icons/) через lucide-react, как в Animated Tabs. В логотипе и значке сайта используется [Shuttlecock](https://lucide.dev/icons/shuttlecock).
-- [Лицензии](public/third-party.txt). Компоненты лежат в [src/components/ui](src/components/ui), подключение Tailwind и тема — в [globals.css](src/app/globals.css) и [tokens.css](src/app/tokens.css). Используется одна тема «Клуб».
+- [Underline Link](https://21st.dev/@balick/components/underline-link) от Balick. В совете по приёму ссылка открывает два розыгрыша для сравнения.
+- [Компоненты](src/components/ui), [токены «Потока»](src/app/potok.tokens.css), [стили и Tailwind](src/app/globals.css), [лицензии](public/third-party.txt).

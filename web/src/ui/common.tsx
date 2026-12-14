@@ -5,13 +5,11 @@ import { useLayoutEffect, useRef, ReactNode } from "react"
 import { Shuttlecock, X } from "lucide-react"
 import { t } from "@/data/ru"
 
-export function BrandMark({ name = "Badminton" }: { name?: ReactNode }) {
+export function BrandMark({ name = t.brand }: { name?: ReactNode }) {
   return (
     <>
       <Shuttlecock size="1.55em" strokeWidth={2.25} aria-hidden="true" />
-      <span>
-        {name} <span className="ai">AI</span>
-      </span>
+      <span>{name}</span>
     </>
   )
 }

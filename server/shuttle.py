@@ -3,7 +3,7 @@
 from bisect import bisect_left, bisect_right
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, wait
-from itertools import groupby, islice, pairwise
+from itertools import batched, chain, groupby, islice, pairwise
 from math import hypot, isfinite
 from operator import itemgetter
 from threading import Event
@@ -14,8 +14,10 @@ import numpy as np
 import torch
 
 from .flight import alternatives, candidate
+from .letterbox import padding, transform
 from .shuttle_model import load_model
 from .shuttle_model.weights import install
+from .video import open_video, prefetch
 
 WIDTH, HEIGHT = 512, 288
 WINDOW, STRIDE = 8, 4
@@ -232,11 +234,12 @@ def _net_pattern(path, stamps, fragments):
     fragments.append((rank, lift, [_observation(p, stamps) for p in path]))
 
 
-def _flights(frames, stamps, court, players, cancelled=None, margins=(0.0, 0.0), fragments=None, evidence=None):
+def _flights(
+    frames, stamps, court, players, cancelled=None, margins=(0.0, 0.0), fragments=None, evidence=None
+):
     """Select coherent flights within reach of the chosen court and its players."""
     times = [p[0] for p in players]
-    mx, my = margins
-    sx, sy = 1 - 2 * mx, 1 - 2 * my
+    mx, my, sx, sy = transform(margins)
     lateral_shift = 0.0
     left, right = 0, WIDTH
     if court:
@@ -320,39 +323,11 @@ def _flights(frames, stamps, court, players, cancelled=None, margins=(0.0, 0.0),
     return result
 
 
-def _margin(rows):
-    """Find a uniform black band at both ends of several scanlines."""
-    width = rows.shape[1]
-    if width < 32 or rows[:, 0].max() > 7 or rows[:, -1].max() > 7:
-        return 0
-    active = np.flatnonzero(rows.max(axis=0).max(axis=1) > 11)
-    if not len(active):
-        return 0
-    left, right = active[0], width - 1 - active[-1]
-    if abs(left - right) > 2 or not 0.05 * width <= left <= 0.43 * width:
-        return 0
-    margin = int((left + right + 1) // 2)
-    if margin <= 2 or rows[:, : margin - 2].max() > 8 or rows[:, width - margin + 2 :].max() > 8:
-        return 0
-    # Reject gradual shadows: the pixels immediately inside both boundaries
-    # must show a sharp step out of black over most of the scanlines.
-    left = rows[:, margin : margin + 5].max(axis=(1, 2))
-    right = rows[:, width - margin - 5 : width - margin].max(axis=(1, 2))
-    return margin if min(np.median(left), np.median(right)) >= 25 else 0
-
-
-def _margins(image):
-    h, w = image.shape[:2]
-    dx = _margin(image[h // 32 :: max(1, h // 16)])
-    dy = _margin(image[:, w // 32 :: max(1, w // 16)].transpose(1, 0, 2))
-    return dx, dy
-
-
 def _samples(video, fps, cancelled):
     """Confirm a format change on three samples before switching coordinates."""
     step = max(1, round(fps / 30))
     index = 0
-    active = proposed = (0, 0)
+    active = proposed = (0, 0, 0, 0)
     previous = None
     pending = []
     while not cancelled.is_set() and video.grab():
@@ -366,7 +341,14 @@ def _samples(video, fps, cancelled):
         if not isfinite(stamp) or stamp < 0 or (previous is not None and stamp <= previous):
             stamp = previous + step / fps if previous is not None else 0
         previous = stamp
-        margins = _margins(image)
+        margins = padding(image)
+        # A compressed black border can move by a pixel or two. Keep
+        # the same crop and velocity history until the view really changes.
+        # Compare to a fixed border, so a slow real resize cannot drift.
+        for anchor in (active, proposed):
+            if all(abs(x - y) <= 2 for x, y in zip(margins, anchor, strict=True)):
+                margins = anchor
+                break
         if margins != proposed:
             for sample in pending:
                 yield active, *sample
@@ -382,20 +364,33 @@ def _samples(video, fps, cancelled):
         yield active, *sample
 
 
-def _segment(model, samples, margins, total, update, cancelled):
+def _prepared(video, fps, cancelled):
+    # Keep only model-sized RGB frames in the read-ahead buffer. Confirm
+    # margins at source resolution before resizing, including at a rotation.
+    for margins, index, stamp, image in _samples(video, fps, cancelled):
+        left, top, right, bottom = margins
+        h, w = image.shape[:2]
+        crop = image[top : h - bottom, left : w - right]
+        resized = cv2.resize(crop, (WIDTH, HEIGHT), interpolation=cv2.INTER_LINEAR)
+        normalized = left / w, top / h, right / w, bottom / h
+        yield margins, index, stamp, cv2.cvtColor(resized, cv2.COLOR_BGR2RGB), normalized
+
+
+def _blocks(samples):
+    # The first inference needs an extra window. Subsequent blocks reuse
+    # that overlap, so the next decoder read can run entirely during inference.
+    yield tuple(islice(samples, BLOCK + WINDOW))
+    yield from batched(samples, BLOCK)
+
+
+def _segment(model, samples, total, update, cancelled):
     """Keep the background image, optical flow and windows in one camera view."""
     stamps, frames, images = [], [], []
-    dx, dy = margins
-    normalized = (0.0, 0.0)
+    normalized = (0.0, 0.0, 0.0, 0.0)
     while not cancelled.is_set():
-        for _, index, stamp, image in islice(samples, BLOCK + WINDOW - len(images)):
+        for _, index, stamp, image, normalized in islice(samples, BLOCK + WINDOW - len(images)):
             stamps.append(stamp)
-            h, w = image.shape[:2]
-            normalized = dx / w, dy / h
-            image = cv2.resize(
-                image[dy : h - dy, dx : w - dx], (WIDTH, HEIGHT), interpolation=cv2.INTER_LINEAR
-            )
-            images.append(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+            images.append(image)
         size = len(images)
         if size < WINDOW or cancelled.is_set():
             break
@@ -419,7 +414,7 @@ def _segment(model, samples, margins, total, update, cancelled):
 
 def _analyze(path, court, players, update, cancelled, viewports=None, fragments=None, evidence=None):
     model = load_model(install(cancelled))
-    video = cv2.VideoCapture(str(path))
+    video = open_video(path)
     result = []
     seen = False
     try:
@@ -428,25 +423,28 @@ def _analyze(path, court, players, update, cancelled, viewports=None, fragments=
             raise ValueError("Не удалось прочитать видео")
         total = max(1, video.get(cv2.CAP_PROP_FRAME_COUNT))
         sample_duration = max(1, round(fps / 30)) / fps
-        for margins, samples in groupby(_samples(video, fps, cancelled), key=itemgetter(0)):
-            frames, stamps, normalized = _segment(model, samples, margins, total, update, cancelled)
-            if cancelled.is_set():
-                return []
-            if viewports is not None and margins[0]:
-                viewports.append(
-                    [
-                        round(stamps[0], 5),
-                        round(stamps[-1] + sample_duration, 5),
-                        round(1 - 2 * normalized[0], 6),
-                    ]
-                )
-            points = _flights(frames, stamps, court, players, cancelled, normalized, fragments, evidence)
-            if seen:
-                # Leave an explicit gap so the downstream velocity estimator
-                # cannot connect points from opposite sides of a rotation.
-                points = [p for p in points if p[0] >= stamps[0] + 0.1]
-            result.extend(points)
-            seen = True
+        with prefetch(_blocks(_prepared(video, fps, cancelled))) as groups:
+            for margins, samples in groupby(chain.from_iterable(groups), key=itemgetter(0)):
+                frames, stamps, normalized = _segment(model, samples, total, update, cancelled)
+                if cancelled.is_set():
+                    return []
+                # The playback zoom is centred. Off-centre insets are for
+                # inference only. Every point still uses the source video.
+                if viewports is not None and margins[0] and margins[0] == margins[2]:
+                    viewports.append(
+                        [
+                            round(stamps[0], 5),
+                            round(stamps[-1] + sample_duration, 5),
+                            round(1 - 2 * normalized[0], 6),
+                        ]
+                    )
+                points = _flights(frames, stamps, court, players, cancelled, normalized, fragments, evidence)
+                if seen:
+                    # Leave an explicit gap so the downstream velocity estimator
+                    # cannot connect points from opposite sides of a rotation.
+                    points = [p for p in points if p[0] >= stamps[0] + 0.1]
+                result.extend(points)
+                seen = True
     finally:
         video.release()
     if not seen:
@@ -455,12 +453,18 @@ def _analyze(path, court, players, update, cancelled, viewports=None, fragments=
 
 
 def track(
-    path: str, progress: Callable[[float], None], court=None, players=None, viewports=None, fragments=None, evidence=None
+    path: str,
+    progress: Callable[[float], None],
+    court=None,
+    players=None,
+    viewports=None,
+    fragments=None,
+    evidence=None,
 ) -> list[list[float]]:
     """Return [seconds, normalized x, normalized y, heatmap score] in time order.
 
     An optional list receives [start, exclusive end, active width fraction]
-    for each interval with vertical black bars. Points always use the full frame.
+    for each interval with centred vertical black bars. Points always use the full frame.
     """
     progress(0.0)
     cancelled = Event()

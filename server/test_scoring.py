@@ -10,6 +10,7 @@ from server.jobs import lineup_map, map_selection, restore_edits
 from server.scoring import (
     apply_estimates,
     carry_annotations,
+    match_opening,
     select_player,
     service_windows,
 )
@@ -50,6 +51,37 @@ def setup(t, who, reverse=False):
                 ]
             )
     return people
+
+
+def test_unscored_warmup_and_hand_back_do_not_form_a_game():
+    rallies = [rally(t, estimate={"server": None}) for t in (0, 9)]
+    for t, server in [(60, 0), (70, 2), (80, 2), (195, 1)]:
+        rallies.append(rally(t, game=2, estimate={"server": server}))
+    players = setup(60, 0) + setup(70, 2) + setup(80, 2) + setup(195, 1)
+    sample = {
+        "me": 0,
+        "mate": 1,
+        "players": players,
+        "rallies": rallies,
+        "events": [[60.65, 1]],
+        "shuttle": [[59 + k / 30, 0.3, 0.45 + k * 0.04, 0.9] for k in range(10)],
+        "projections": [[59.3, 1, 0, 0, 0, 1, 0, 0, 0]],
+    }
+    for change in (
+        {"edited": True},
+        {"rallies": [dict(rallies[0], win=True), *rallies[1:]]},
+        {"rallies": [dict(row, game=1) for row in rallies]},
+    ):
+        guarded = deepcopy({**sample, **change})
+        before = deepcopy(guarded)
+        match_opening(guarded)
+        assert guarded == before
+    match_opening(sample)
+    assert len(sample["rallies"]) == 4
+    first = sample["rallies"][0]
+    assert first["game"] == 1
+    assert first["start"] <= 59 < first["end"] < 60
+    assert first["hits"] is None
 
 
 def test_follow_the_next_server_through_a_change_of_ends():

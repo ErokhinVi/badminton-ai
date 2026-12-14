@@ -4,13 +4,25 @@ import ts from "typescript"
 const code = ts.transpileModule(readFileSync("src/data/game.ts", "utf8"), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText
-const { timeRange, slice, zone, emptyRally, suggestInterval } = await import(
+const { timeRange, slice, zone, emptyRally, inPlay, hitCount, suggestInterval } = await import(
   "data:text/javascript;base64," + Buffer.from(code).toString("base64")
 )
 assert.equal(timeRange(59.3, 73.47), "00:59–01:13")
 assert.equal(timeRange(0.125, 0.875), "00:00,1–00:00,8")
 assert.equal(timeRange(6.033, 6.067), "00:06,03–00:06,06")
 assert.equal(timeRange(59.96, 60.04), "00:59,9–01:00,0")
+const replay = { ...emptyRally(1, 5), estimate: { play: [2, 4.25] } }
+assert.deepEqual(inPlay(replay), { ...replay, start: 2, end: 4.25 })
+assert.equal(replay.start, 1)
+const contacts = [1.12, 1.97, 3.18, 4.28, 4.85].map((t) => [t, null])
+assert.equal(hitCount(contacts, replay, replay), 3)
+assert.equal(hitCount(contacts, { ...replay, win: true }, replay), 3)
+assert.equal(hitCount(contacts, { ...replay, start: 0.9 }, replay), 5)
+assert.equal(hitCount([], replay, replay), null)
+for (const play of [undefined, [0.9, 3], [4, 3], [2, 5.1]]) {
+  const invalid = { ...replay, estimate: { play } }
+  assert.equal(inPlay(invalid), invalid)
+}
 const gaps = [emptyRally(4, 8), emptyRally(19, 22, 2)]
 assert.deepEqual(suggestInterval(gaps, 40, 9.3327), emptyRally(9.333, 17.333))
 assert.deepEqual(suggestInterval(gaps, 40, 7), emptyRally(8, 16))

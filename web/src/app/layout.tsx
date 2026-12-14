@@ -8,6 +8,7 @@ import "./playback.css"
 import "./traces.css"
 import "./analytics.css"
 export const metadata = {
+  applicationName: t.brand,
   title: t.brand,
   description: "Разбор матча по бадминтону. Видео, розыгрыши и позиции на корте.",
 }
@@ -16,7 +17,7 @@ export const viewport = { width: "device-width", initialScale: 1, viewportFit: "
 const welcomeScript = `(()=>{
   if(location.pathname==="/" && !location.hash && !matchMedia("(prefers-reduced-motion: reduce)").matches){
     let seen = false;
-    try{seen=sessionStorage.getItem("badminton-welcome")==="seen"}catch{}
+    try{seen=sessionStorage.getItem("potok-welcome")==="seen"}catch{}
     if(!seen)document.documentElement.setAttribute("data-entry","");
   }
 })()`

@@ -2,11 +2,11 @@
 // file names or playable URLs. No input or report is written to the source tree.
 import { randomUUID } from "node:crypto"
 import { resolve } from "node:path"
-import { statSync } from "node:fs"
+import { readFileSync, statSync } from "node:fs"
 import assert from "node:assert/strict"
 import { chromium } from "playwright"
 import ts from "typescript"
-import { readFileSync } from "node:fs"
+import { auditScore } from "./score-audit.mjs"
 const geometry = ts.transpileModule(readFileSync("src/data/geometry.ts", "utf8"), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText
@@ -41,6 +41,10 @@ assert.ok(files.length, "Pass local paths to one or more matches")
 for (const file of files) assert.ok(statSync(file).isFile())
 const expected = Number(process.env.EXPECT_PLAYERS || 4)
 assert.ok([2, 4].includes(expected))
+const reference = process.env.SCORE_REFERENCE
+  ? JSON.parse(readFileSync(process.env.SCORE_REFERENCE, "utf8").replace(/^\uFEFF/, ""))
+  : null
+if (reference) assert.equal(reference.length, files.length, "Provide one reference per recording")
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "chrome" })
 const page = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true })
 const errors = []
@@ -101,11 +105,12 @@ try {
       if (r.win !== null) {
         assert.equal(typeof r.win, "boolean")
         assert.equal(r.estimate.win, r.win)
-        assert.ok(["service", "landing"].includes(r.estimate.source))
+        assert.ok(["service", "landing", "board", "finish", "handoff", "formation", "out"].includes(r.estimate.source))
       }
       if (r.estimate) assert.equal(r.game, r.estimate.game)
       end = r.end
     }
+    if (reference) console.log("Score audit", index + 1, auditScore(reference[index], m.report))
     assert.equal(m.summary.labelled, rallies.filter((r) => r.win !== null).length)
     assert.equal(m.summary.won, rallies.filter((r) => r.win === true).length)
     const flight = m.report.flight ?? []

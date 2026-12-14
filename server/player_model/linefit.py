@@ -31,7 +31,7 @@ IMPORTANCE = np.array([1.27, 1.08, 1.08, 1.27, 0.68, 0.68, 1.85, 1.85, 0.68, 0.6
 LOW, HIGH = -7.0, 8.0
 
 
-def _stripes(gray, segments):
+def _stripes(gray, segments, full_frame=False):
     """Locate stripe centres along subpixel line segments with a top-hat filter."""
     response = cv2.morphologyEx(
         gray, cv2.MORPH_TOPHAT, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (17, 17))
@@ -40,9 +40,13 @@ def _stripes(gray, segments):
     vec = ends[:, 1] - ends[:, 0]
     length = np.linalg.norm(vec, axis=1)
     mask = (
-        (length > 30)
-        & (ends[:, :, 1].min(1) > 0.285 * len(gray))
-        & (ends[:, :, 1].mean(1) > 0.37 * len(gray))
+        length > 22
+        if full_frame
+        else (
+            (length > 30)
+            & (ends[:, :, 1].min(1) > 0.285 * len(gray))
+            & (ends[:, :, 1].mean(1) > 0.37 * len(gray))
+        )
     )
     if mask.sum() < 6:
         return None
@@ -173,6 +177,42 @@ def _distinctive_grid(ids, weight):
     )
 
 
+def _stripe_distance(gray):
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))
+    mask = cv2.morphologyEx(gray, cv2.MORPH_TOPHAT, kernel) >= 10
+    return cv2.distanceTransform((~mask).astype(np.uint8), cv2.DIST_L2, 3)
+
+
+def _paint(distance, mats):
+    """Measure each finite stripe, including fragments broken up by feet.
+
+    Long edges alone can match a grid spanning two neighbouring courts.
+    Sample uniformly in image space so near and distant stripes have the
+    same vote. Offscreen samples provide no evidence for a complete court.
+    """
+    ends = GRID[None] @ mats[:, None].transpose(0, 1, 3, 2)
+    a, b = (ends[..., :2] / ends[..., 2:]).transpose(2, 0, 1, 3)
+    steps = np.linspace(0.04, 0.96, 48)[:, None, None, None]
+    points = a + steps * (b - a)
+    x, y = np.rint(points).astype(int).transpose(3, 0, 1, 2)
+    h, w = distance.shape
+    inside = (x >= 0) & (x < w) & (y >= 0) & (y < h)
+    dist = distance[y.clip(0, h - 1), x.clip(0, w - 1)]
+    return (np.maximum(0, 1 - dist / 5) * inside).mean(0)
+
+
+def _complete_grid(paint):
+    # Confirm both service lines and a centre line independently of the
+    # segment fitter. Repeated stripes on other sports' floors don't suffice.
+    return (
+        (paint[:, :4].min(1) > 0.42)
+        & (paint[:, 6:8].min(1) > 0.42)
+        & (paint[:, 10:].max(1) > 0.52)
+        & (paint[:, [4, 5, 8, 9]].mean(1) > 0.42)
+        & (paint.mean(1) > 0.62)
+    )
+
+
 def refine_net(gray, segments, corners):
     """Resolve competing line grids in multi-sport halls using a visible post.
 
@@ -222,18 +262,18 @@ def refine_net(gray, segments, corners):
 
 
 @np.errstate(divide="ignore", invalid="ignore")
-def fit_courts(img, gray, segments, found):
+def fit_courts(img, gray, segments, found, *, full_frame=False):
     """Return supported court hypotheses and evidence from one video frame."""
     size = np.array(gray.shape[::-1])
-    features = _stripes(gray, segments)
+    features = _stripes(gray, segments, full_frame)
     if features is None:
         return []
     hom, length, bright, lines = features
     if len(lines) < 14:
-        hough, _ = _lines(img)
+        hough, _ = _lines(img, full_frame=full_frame)
         if len(hough):
             lines = np.concatenate([lines, hough])
-    mats, error, scale = _candidates(lines[:14], size, partial=True)
+    mats, error, scale = _candidates(lines[:14], size, partial=not full_frame, full_frame=full_frame)
     if not len(mats):
         return []
     rough = np.concatenate(
@@ -241,14 +281,27 @@ def fit_courts(img, gray, segments, found):
     )
     occupancy = _player_fit(mats, scale, size, found)
     rank = rough + occupancy * 0.8 - error
-    best = np.argsort(-rank)[:85]
+    shortlist = np.argsort(-rank)[:512]
+    best = shortlist[:85]
+    if full_frame:
+        # An empty neighbouring court has longer uninterrupted segments.
+        # Reserve candidates supported by the actual paint before refinement.
+        distance = _stripe_distance(gray)
+        coverage = _paint(distance, mats[shortlist]).mean(1)
+        best = np.union1d(best, shortlist[np.argsort(-coverage)[:24]])
     mats = _refine(mats[best], hom, length, bright, size)
     values, ids, weight = _match(mats, hom, length, bright, 2.7)
     corners, depth = _corners(mats, size)
     valid = (depth > 0.005) & (corners.min((1, 2)) >= LOW) & (corners.max((1, 2)) <= HIGH) & (values >= 4.2)
+    if full_frame:
+        paint = _paint(distance, mats)
+        valid &= _complete_grid(paint)
+        # Prefer the court in the middle when several complete grids compete.
+        offset = np.linalg.norm(corners.mean(1) - 0.5, axis=1)
+        values = values * 0.2 + 10 * paint.mean(1) - 3 * offset
     options = []
     for i in np.flatnonzero(valid):
-        if not _distinctive_grid(ids[i], weight[i]):
+        if not full_frame and not _distinctive_grid(ids[i], weight[i]):
             continue
         score = values[i] + occupancy[best[i]] * 0.8 - error[best[i]]
         options.append((corners[i], score))

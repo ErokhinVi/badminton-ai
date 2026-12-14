@@ -15,8 +15,9 @@ import {
   RotateCcw,
   Route,
 } from "lucide-react"
+import { UnderlineLink } from "@/components/ui/underline-link"
 import { zonePolygon } from "@/data/geometry"
-import { Game, ReportData, Rally, stamp, timeRange, slice, lower } from "@/data/game"
+import { Game, ReportData, Rally, stamp, timeRange, slice, lower, hitCount } from "@/data/game"
 import { Modal } from "./common"
 import { clipFailure, clipUrl, makeClip, MAX_BUFFER_SECONDS, saveClip, Share } from "./clip"
 import { playerColors } from "./court"
@@ -56,6 +57,7 @@ export function Player({
   pos,
   count,
   go,
+  compareReceive,
   moment,
   example,
   edit,
@@ -76,6 +78,7 @@ export function Player({
   pos: number
   count: number
   go: (step: number) => void
+  compareReceive?: (index: number) => void
   moment?: { t: number; zone?: number; play?: boolean }
   example: boolean
   edit?: () => void
@@ -507,6 +510,7 @@ export function Player({
     resume.current = false
     go(step)
   }
+  const earlier = tip && "earlierReceive" in tip ? tip.earlierReceive : undefined
   const coachCard = coaching && tip && (
     <section className="coachAction" aria-label={practice ? "Совет к повтору" : "Совет к розыгрышу"}>
       <div className="coachHead">
@@ -539,7 +543,28 @@ export function Player({
         )}
       </div>
       <p>
-        <span>{tip.fact}</span> {tip.action}
+        <span>
+          {tip.fact}
+          {earlier !== undefined && compareReceive && (
+            <>
+              {" В "}
+              <UnderlineLink
+                className="accent"
+                href={`#rally-${earlier + 1}`}
+                aria-label={`Сравнить с розыгрышем №${earlier + 1}`}
+                onClick={(event) => {
+                  if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+                  event.preventDefault()
+                  compareReceive(earlier)
+                }}
+              >
+                розыгрыше №{earlier + 1}
+              </UnderlineLink>{" "}
+              вы начали отход раньше и выиграли очко.
+            </>
+          )}
+        </span>{" "}
+        {tip.action}
       </p>
       <div className="row spread">
         <details>
@@ -913,7 +938,7 @@ export function Edit({
     [error, fail] = useState(""),
     [busy, wait] = useState(false)
   const patch = (p: Partial<Rally>) => change({ ...row, ...p, ...("hits" in p ? { autoHits: false } : {}) })
-  const found = slice(events, row.start, row.end).length || null
+  const found = hitCount(events, row, r)
   async function run(del = false) {
     if (
       !del &&

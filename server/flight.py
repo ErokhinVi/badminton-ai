@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from itertools import pairwise
 from math import hypot
 
+from .letterbox import transform
 from .scoring import MIN_SERVICE_BREAK
 
 
@@ -40,7 +41,7 @@ def candidate(path, output):
 
 def alternatives(paths, stamps, margins):
     """Collapse overlapping starts of a leg before converting to video space."""
-    mx, my = margins
+    mx, my, sx, sy = transform(margins)
     used = set()
     for rank, moving, speed, leg in sorted(paths, reverse=True):
         if sum(p in used for p in leg) > len(leg) * 0.3:
@@ -49,8 +50,8 @@ def alternatives(paths, stamps, margins):
         points = [
             [
                 round(stamps[p.frame], 5),
-                round(mx + (1 - 2 * mx) * (p.x + 0.5) / 512, 6),
-                round(my + (1 - 2 * my) * (p.y + 0.5) / 288, 6),
+                round(mx + sx * (p.x + 0.5) / 512, 6),
+                round(my + sy * (p.y + 0.5) / 288, 6),
                 round(p.score, 4),
             ]
             for p in leg

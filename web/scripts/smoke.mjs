@@ -219,7 +219,7 @@ try {
   await btn("Розыгрыши").click()
   const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 30000 }), ui("a[download]").click()])
   assert.equal(await dl.failure(), null)
-  assert.match(dl.suggestedFilename(), /^badminton-\d+-\d+-\d+\.mp4$/)
+  assert.match(dl.suggestedFilename(), /^potok-\d+-\d+-\d+\.mp4$/)
   // Capture the system share request without invoking any external application.
   await p.evaluate(() => {
     Object.defineProperties(navigator, {

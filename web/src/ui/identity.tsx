@@ -316,7 +316,7 @@ export function Identity({ game, saved, inline = false }: Props & { inline?: boo
           ? "Сохраняем…"
           : inline
             ? config.me === null
-              ? "Выберите себя для личной статистики."
+              ? "Выберите себя для советов и личной статистики."
               : "Нажмите на другого игрока, чтобы сменить."
             : format(game) + ", " + stamp(config.at)}
       </small>

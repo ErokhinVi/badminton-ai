@@ -58,6 +58,7 @@ def issue(local, email=EMAIL):
     response = local.client.post(CODE, json={"email": email})
     assert response.json() == {"ok": True}
     message = local.ssl.send_message.call_args.args[0]
+    assert message["Subject"] == "Код для входа в «Поток»"
     code = message.get_content().splitlines()[0]
     assert re.fullmatch(r"[0-9]{6}", code)
     assert code not in response.text

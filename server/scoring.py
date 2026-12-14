@@ -63,7 +63,7 @@ def _distance(p, q):
     return hypot((p[4] - q[4]) * 6.1, (p[5] - q[5]) * 13.4)
 
 
-def stances(players):
+def stances(players, *, anonymous=False):
     """Sustained service positions; a player running through the T is not a serve."""
     result = []
     group = []
@@ -80,7 +80,7 @@ def stances(players):
         result.append(Stance(a[0], b[0], a[1], score, y > 0.5, (x - 0.5) * (y - 0.5) > 0))
 
     for t, frame in groupby(players, key=lambda p: p[0]):
-        people = [p for p in frame if valid(p)]
+        people = [p for p in frame if valid(p) or (anonymous and p[1] < 0 and p[6] >= 0.40)]
         if len(people) < 2:
             continue
         server = min(people, key=_position)
@@ -111,6 +111,15 @@ def stances(players):
         else:
             merged.append(stance)
     return merged
+
+
+def count_hits(times, start, end, play=None):
+    """Exclude the replay lead-in and reaction, including after a score edit."""
+    if play and start <= play[0] < play[1] <= end:
+        # A pose is sampled every four video frames. Keep impacts up to half
+        # a pose interval either side of the observed serve and last contact.
+        start, end = max(start, play[0] - 2 / 30), min(end, play[1] + 2 / 30)
+    return bisect_left(times, end) - bisect_left(times, start) or None
 
 
 def _part(data, start, end):
@@ -263,7 +272,7 @@ def _launch(shot, people, hits, own):
     return serving, min(candidates)[1] if len(candidates) == 1 or min(candidates)[0] < 0.95 else None
 
 
-def _serve(poses, row, shot, people, hits, own):
+def _setup(poses, row, shot):
     start, end = row["start"], row["end"]
     # A short serve can disappear behind the tape. A long, unique
     # service stance may still identify the server at the known start.
@@ -276,10 +285,7 @@ def _serve(poses, row, shot, people, hits, own):
             and p.end - p.start >= 0.95
             and p.quality >= 0.65
         ]
-        if len(candidates) == 1:
-            pose = candidates[0]
-            return pose.player in own, pose.player, True
-        return None, None, False
+        return (1.0, candidates[0]) if len(candidates) == 1 else (0, None)
     first = shot[0][0]
     rank = []
     for pose in poses:
@@ -292,7 +298,54 @@ def _serve(poses, row, shot, people, hits, own):
         dt = max(0, first - pose.end)
         lead = min(1.0, first - pose.start)
         rank.append((pose.quality + lead * 0.52 - dt * 0.24, pose))
-    best, pose = max(rank, default=(0, None), key=lambda s: s[0])
+    return max(rank, default=(0, None), key=lambda s: s[0])
+
+
+def _receiver_step(poses, row, people):
+    """A low serve may be completely hidden. A server can stay by the T
+    after the exchange, so look for a short diagonal step from the receiver.
+    """
+    a, b = row["start"], row["end"]
+    if not 0.6 <= b - a <= 2.5:
+        return None
+    ready = [p for p in poses if p.start < a - 1 and p.end >= b and p.quality >= 0.8]
+    if len(ready) != 1:
+        return None
+    pose = ready[0]
+    groups = defaultdict(list)
+    for p in _part(people, a - 0.9, a):
+        if valid(p):
+            groups[p[1]].append(p)
+    server = groups.get(pose.player, [])
+    if len(server) < 4:
+        return None
+    x = median(p[4] for p in server)
+    for player, waiting in groups.items():
+        if len(waiting) < 4 or any((p[5] > 0.5) == pose.near for p in waiting):
+            continue
+        if any((p[4] - 0.5) * (x - 0.5) >= 0 for p in waiting):
+            continue
+        depth = median(map(_depth, waiting))
+        if max(map(_depth, waiting)) - min(map(_depth, waiting)) > 0.55:
+            continue
+        moving = [
+            p
+            for p in _part(people, a + 0.2, b + 0.2)
+            if p[1] == player and valid(p) and (p[5] > 0.5) != pose.near
+        ]
+        if any(
+            0 < q[0] - p[0] <= 0.22 and max(_depth(p), _depth(q)) < depth - 0.45 for p, q in pairwise(moving)
+        ):
+            return pose
+    return None
+
+
+def _serve(poses, row, shot, people, hits, own):
+    best, pose = _setup(poses, row, shot)
+    if not shot:
+        pose = pose or _receiver_step(poses, row, people)
+        return (pose.player in own, pose.player, True) if pose else (None, None, False)
+    first, start = shot[0][0], row["start"]
     direct, person = _launch(shot, people, hits, own)
     if pose is not None and best > 0.51:
         team = pose.player in own
@@ -304,6 +357,45 @@ def _serve(poses, row, shot, people, hits, own):
     return None, None, False
 
 
+def _recovered_serve(row, shot, players, feet, lower, own, side):
+    """Compare service positions across the net without guessing identities.
+
+    Supplemental feet have no track ID. Group by end *only* for the short,
+    stationary stance test. Never let them vote on team membership, contact
+    attribution or the side of play.
+    """
+    if side is None or not feet:
+        return None, None, False, None
+    a = row["start"]
+    upper = min(a + 0.65, row["end"])
+    extra = _part(feet, lower, upper)
+    if len(extra) < 4:
+        return None, None, False, None
+    named = [p for p in _part(players, lower, upper) if valid(p)]
+    if _side(named, own) != side:
+        return None, None, False, None
+    occupied = {(p[0], p[5] > 0.5) for p in named}
+    combined = list(named)
+    for t, u, v, score in extra:
+        near = v > 0.5
+        if score >= 0.40 and (t, near) not in occupied and (t, not near) in occupied:
+            combined.append([t, -1 if near else -2, None, None, u, v, score])
+    if len(combined) == len(named):
+        return None, None, False, None
+    poses = stances(sorted(combined, key=lambda p: p[0]), anonymous=True)
+    best, pose = _setup(poses, row, shot)
+    if pose is None or best <= 0.51:
+        return None, None, False, None
+    serving = pose.near == side
+    server = pose.player if pose.player >= 0 else None
+    if server is not None and (server in own) != serving:
+        return None, None, False, None
+    box = _box(
+        [p for p in combined if p[1] == pose.player and a - 0.8 <= p[0] <= a + 0.33 and _position(p) < 0.88]
+    )
+    return serving, server, best >= 1 and pose.end - pose.start > 0.8, box
+
+
 def _court_at_start(people, start, player):
     """Stable service box of a known server, only when clear of the centre line."""
     if player is None:
@@ -313,7 +405,11 @@ def _court_at_start(people, start, player):
         for p in _part(people, start - 0.8, start + 0.33)
         if valid(p) and p[1] == player and _position(p) < 0.88
     ]
-    if len(marks) < 4:
+    return _box(marks)
+
+
+def _box(marks):
+    if len({p[0] for p in marks}) < 4:
         return None
     right = [(p[4] - 0.5) * (1 if p[5] > 0.5 else -1) for p in marks]
     if abs(median(right)) < 0.018 or max(right) - min(right) > 0.10:
@@ -444,6 +540,208 @@ def _landing(shot, timestamps, people, side, hits):
     return (v > 0.5) != side
 
 
+def _hidden_launch(shot, players):
+    """A forward player moves behind the rear partner just before a high
+    serve. Verify the last sighting, three stationary players and the
+    diagonal receiver moving back. Screen coordinates alone are ambiguous.
+    """
+    if len(shot) < 10:
+        return None
+    t, x, y, _q = shot[0]
+    leg = shot[:10]
+    if (
+        leg[-1][0] - t > 0.42
+        or y - leg[-1][2] < 0.14
+        or abs(x - leg[-1][1]) < 0.04
+        or median(p[3] for p in leg) < 0.65
+        or any(b[0] - a[0] > 0.065 or b[2] >= a[2] for a, b in pairwise(leg))
+    ):
+        return None
+    groups = {}
+    for p in _part(players, t - 1.25, t):
+        if valid(p):
+            groups.setdefault(p[1], []).append(p)
+    if len(groups) != 3 or any(
+        len(ps) < 6 or max(_distance(p, ps[-1]) for p in ps) > 0.4 for ps in groups.values()
+    ):
+        return None
+    rear = [ps[-1] for ps in groups.values() if ps[-1][5] > 0.5]
+    if len(rear) != 1 or _depth(rear[0]) < 4 or abs(rear[0][2] - x) > 0.065:
+        return None
+    last = [p for p in _part(players, t - 4, t - 1.25) if valid(p) and p[1] not in groups]
+    if len(last) < 3 or last[-1][5] < 0.5 or _position(last[-1]) > 0.55 or abs(last[-1][2] - x) > 0.07:
+        return None
+    if abs(last[-1][4] - 0.5) < 0.025 or (leg[-1][1] - x) * (last[-1][4] - 0.5) >= 0:
+        return None
+    for ps in groups.values():
+        receiver = ps[-1]
+        if receiver[5] > 0.5 or (receiver[4] - 0.5) * (last[-1][4] - 0.5) >= 0 or _depth(receiver) < 2.5:
+            continue
+        moved = [
+            p
+            for p in _part(players, t + 0.4, t + 1.35)
+            if valid(p) and p[1] == receiver[1] and _depth(p) > _depth(receiver) + 0.3
+        ]
+        if len(moved) >= 2 and abs(receiver[2] - leg[-1][1]) < 0.08:
+            return last[-1]
+    return None
+
+
+def _screened_server(row, shot, people, feet, side):
+    """In doubles a back player can completely screen the server. Require a
+    high launch, a stationary rear partner and two split, deep receivers.
+    This identifies the serving end only, never the individual.
+    """
+    if side is None or len(shot) < 6 or shot[0][0] - row["start"] > 0.45:
+        return None
+    leg = shot[:6]
+    t, x, y, _ = leg[0]
+    if (
+        leg[-1][0] - t > 0.23
+        or y - leg[-1][2] < 0.12
+        or abs(x - leg[-1][1]) < 0.035
+        or min(p[3] for p in leg) < 0.5
+        or any(b[0] - a[0] > 0.055 or b[2] >= a[2] for a, b in pairwise(leg))
+    ):
+        return None
+    visible = [p for p in _part(people, t - 1.15, t) if valid(p)]
+    if len({p[1] for p in visible}) != 1 or len(visible) < 5 or visible[-1][0] - visible[0][0] < 0.5:
+        return None
+    rear = visible[-1]
+    near = rear[5] > 0.5
+    if not all(
+        abs(p[4] - 0.5) < 0.065 and 4 < _depth(p) < 5.9 and abs(p[2] - x) < 0.08 and _distance(p, rear) < 0.35
+        for p in visible
+    ):
+        return None
+    if not any(
+        valid(p) and p[1] != rear[1] and (p[5] > 0.5) == near and _depth(p) < _depth(rear) - 1
+        for p in _part(people, t, t + 1.25)
+    ):
+        return None
+    split = 0
+    for _, group in groupby(_part(feet, t - 1.15, t + 0.1), key=lambda p: p[0]):
+        rivals = [u for _, u, v, q in group if q >= 0.45 and (v > 0.5) != near and abs(v - 0.5) * 13.4 > 2.7]
+        split += len(rivals) == 2 and min(rivals) < 0.4 and max(rivals) > 0.6
+    return near == side if split >= 5 else None
+
+
+def _wide_finish(shot, frames, people, side, hits):
+    """An uninterrupted last deflection that descends well beyond a sideline.
+    Only try this after the last exchange, with no later service to consult.
+    """
+    if not shot or not hits or not frames or side is None:
+        return None
+    t, j = hits[-1]
+    end = shot[-1]
+    if j is None or not 0.42 < end[0] - t < 1.4 or not 0.04 < end[1] < 0.96:
+        return None
+    leg = _part(shot, t - 0.12, end[0])
+    if len(leg) < 15 or median(p[3] for p in leg) < 0.65 or any(b[0] - a[0] > 0.07 for a, b in pairwise(leg)):
+        return None
+    contact = min(leg, key=lambda p: abs(p[0] - t))
+    dx = end[1] - contact[1]
+    if (
+        abs(contact[0] - t) > 0.025
+        or abs(dx) < 0.1
+        or (leg[0][1] - contact[1]) * (1 if dx > 0 else -1) < 0.02
+        or contact[2] - leg[0][2] < 0.04
+        or contact[2] - min(p[2] for p in leg) < 0.08
+        or end[2] - leg[-7][2] < 0.035
+        or any(b[2] < a[2] or (b[1] - a[1]) * dx < 0 for a, b in pairwise(leg[-7:]))
+    ):
+        return None
+    hitter = [
+        p
+        for p in _part(people, t - 0.14, t + 0.14)
+        if valid(p) and p[1] == j and abs(contact[1] - p[2]) < 0.13 and 0.035 < p[3] - contact[2] < 0.36
+    ]
+    if not hitter or any(
+        valid(p) and abs(p[2] - end[1]) < 0.09 and -0.02 < p[3] - end[2] < 0.4
+        for p in _part(people, end[0] - 0.2, end[0] + 0.2)
+    ):
+        return None
+    outside = set()
+    for u, x, y, q in leg[-6:]:
+        close = _part(frames, u - 0.09, u + 0.09)
+        if not close or q < 0.5:
+            return None
+        pos = _floor(min(close, key=lambda p: abs(p[0] - u)), x, y)
+        if not pos or not 0.15 < pos[1] < 0.85 or -0.08 < pos[0] < 1.08:
+            return None
+        outside.add(pos[0] < 0)
+    if len(outside) == 1:
+        return (median(p[5] for p in hitter) > 0.5) != side
+    return None
+
+
+def _opening_box(poses, state, start):
+    if state["box"] is True:
+        return True
+    # Segmentation can start on the return after the server has already
+    # crossed the centre. Require the same player set up before a gap.
+    return state["server"] is not None and any(
+        p.player == state["server"]
+        and p.right
+        and p.quality > 0.7
+        and p.end - p.start >= 0.9
+        and start - 3.8 <= p.start
+        and start - 3 <= p.end < start - 0.8
+        for p in poses
+    )
+
+
+def _check_repeated_switches(estimates):
+    """Repeated changes of server without a change of serving team are
+    evidence of missed exchanges. A single ID swap can be an occlusion.
+    Retain independent landings, but withhold these service-only points.
+    """
+    for _, game in groupby(estimates, key=lambda e: e["game"]):
+        conflicts = []
+        for a, b in pairwise(game):
+            if (
+                a["source"] == "service"
+                and a["serve"] is not None
+                and a["serve"] == b["serve"]
+                and a["server"] is not None
+                and b["server"] is not None
+                and a["server"] != b["server"]
+                and a["strong"]
+                and b["strong"]
+            ):
+                conflicts.append(a)
+        if len(conflicts) > 1:
+            for a in conflicts:
+                a.update(win=None, source=None)
+
+
+def _sequence_estimates(report, own):
+    """Reuse the video evidence, never a user's edited score, across perspectives."""
+    evidence = report.get("serviceSequence")
+    if not evidence or len(own) != 2 or report.get("edited"):
+        return
+    original = set(evidence["team"])
+    reverse = not original.intersection(own)
+    rows, points = report["rallies"], evidence["points"]
+    if (not reverse and original != set(own)) or len(rows) != len(points):
+        return
+    estimates = []
+    for row, point in zip(rows, points, strict=True):
+        if row.get("review") or row["start"] != point["start"] or row["end"] != point["end"]:
+            return
+        estimate = {key: point[key] for key in ("serve", "server", "game", "win", "source")}
+        if "play" in point:
+            estimate["play"] = point["play"]
+        if point["win"] is None and "withheld" in point:
+            estimate["withheld"] = point["withheld"]
+        if reverse:
+            for field in ("serve", "win"):
+                if estimate[field] is not None:
+                    estimate[field] = not estimate[field]
+        estimates.append(estimate)
+    return estimates
+
+
 def infer(report):
     """Return one estimate per rally. Never use corrected outcomes as model features."""
     rows = report["rallies"]
@@ -452,10 +750,13 @@ def infer(report):
     own = roster(players, 0 if me is None else me)
     if not own or (report.get("mate") is not None and report["mate"] not in own):
         return [], ()
+    if (evidence := _sequence_estimates(report, own)) is not None:
+        return evidence, own
     track = sorted([*report.get("shuttle", []), *report.get("flight", [])])
     poses = stances(players)
     estimates, sides, landings = [], [], []
-    for row in rows:
+    feet = report.get("serviceFeet", [])
+    for i, row in enumerate(rows):
         a, b = row["start"], row["end"]
         shot = _part(track, a, b)
         people = _part(players, a - 1.6, b + 0.25)
@@ -464,9 +765,21 @@ def infer(report):
         serve, server, strong = _serve(poses, row, shot, people, hits, own)
         if serve is None:
             serve, server = _partial_launch(shot, people, own)
-        service_box = _court_at_start(people, a, server)
+        if serve is None and feet:
+            lower = max(a - 3.8, rows[i - 1]["end"] + 0.1 if i else 0)
+            serve, server, strong, service_box = _recovered_serve(row, shot, players, feet, lower, own, side)
+        else:
+            service_box = _court_at_start(people, a, server)
+        if serve is None and len(own) == 2 and feet:
+            serve = _screened_server(row, shot, people, feet, side)
+        if not strong and len(own) == 2 and side is not None and shot and shot[0][0] - a < 0.45:
+            hidden = _hidden_launch(shot, players)
+            if hidden is not None and (hidden[1] in own) == side:
+                serve, server, strong, service_box = side, None, True, hidden[4] > 0.5
         sides.append(side)
         last = _landing(shot, report.get("projections", []), people, side, hits)
+        if last is None and i == len(rows) - 1:
+            last = _wide_finish(shot, report.get("projections", []), people, side, hits)
         landings.append(last if shot and b - shot[-1][0] < 0.95 else None)
         estimates.append(
             {
@@ -495,9 +808,9 @@ def infer(report):
         if i:
             prev = estimates[i - 1]
             dt = rows[i]["start"] - rows[i - 1]["end"]
-            # BWF 7.6, 11.1 and 11.3. Identical serves by the same
-            # player from the same box may be a let or a missing point.
-            same = prev["server"] is not None and prev["server"] == state["server"]
+            # A serving team winning the rally must switch boxes. This
+            # holds even if the close-up cannot identify the player.
+            same = prev["serve"] is not None and prev["serve"] == state["serve"]
             both = same and prev["box"] is not None and state["box"] is not None
             if both and prev["box"] == state["box"] and prev["game"] == game:
                 landings[i - 1] = None
@@ -512,7 +825,7 @@ def infer(report):
             elif (
                 prev["game"] != game
                 and state["serve"] is not None
-                and state["box"] is True
+                and _opening_box(poses, state, rows[i]["start"])
                 and 8 <= dt <= 150
                 and sides[i] is not None
                 and sides[i - 1] is not None
@@ -527,12 +840,89 @@ def infer(report):
                     and sum(v["win"] is None for v in previous) <= 3
                 ):
                     prev.update(win=state["serve"], source="service")
+    if len(own) == 2:
+        _check_repeated_switches(estimates)
     for e, last in zip(estimates, landings):
         if e["win"] is None and last is not None:
             e.update(win=last, source="landing")
         e.pop("strong")
         e.pop("box")
     return estimates, own
+
+
+def _opening_exchange(report, first, pose):
+    """Distinguish a missed first exchange from the subsequent hand-back."""
+    if first["end"] - first["start"] > 2.5:
+        return
+    hits = _part(report["events"], first["start"], first["end"])
+    if len(hits) != 1 or hits[0][1] in (None, pose.player):
+        return
+    # A player away from the service position sends the shuttle back while
+    # the original server is still in place. Look for an earlier landing.
+    t, player = hits[0]
+    feet = [p for p in _part(report["players"], t - 0.1, t + 0.1) if p[1] == player and valid(p)]
+    if not feet or any((p[5] > 0.5) != pose.near or _position(p) < 1.2 for p in feet):
+        return
+    previous = _part(report["shuttle"], pose.start, first["start"] - 0.01)
+    if len(previous) < 8:
+        return
+    end = previous[-1][0]
+    if not MIN_SERVICE_BREAK <= t - end <= 4 or previous[0][0] <= pose.start + 0.4:
+        return
+    tail = previous[-8:]
+    if any(b[0] - a[0] > 0.08 or b[2] <= a[2] for a, b in pairwise(tail)):
+        return
+    frames = _part(report.get("projections", []), end - 0.09, end + 0.09)
+    if not frames:
+        return
+    landing = _floor(min(frames, key=lambda p: abs(p[0] - end)), *tail[-1][1:3])
+    if not landing or not (0 < landing[0] < 1 and 0 < landing[1] < 1 and (landing[1] > 0.5) == pose.near):
+        return
+    start = max(pose.start, previous[0][0] - 1.9)
+    first.update(
+        start=round(start, 3), end=round(end + 0.4, 3), hits=len(_part(report["events"], start, end)) or None
+    )
+    return True
+
+
+def match_opening(report):
+    """Exclude an unscored warm-up only after a break and confirmed change of ends.
+
+    Never cut the uploaded media. The remaining windows use the original clock.
+    """
+    rows = report["rallies"]
+    if report.get("edited") or not rows or any(r.get("review") or not r.get("estimate") for r in rows):
+        return
+    i = next((k for k, r in enumerate(rows) if r["estimate"].get("server") is not None), None)
+    if i is None or sum(r["estimate"].get("server") is not None for r in rows[i : i + 4]) < 3:
+        return
+    first = rows[i]
+    if first["start"] > 300 or first["start"] > rows[-1]["end"] / 3:
+        return
+    if i and (
+        first["game"] == rows[0]["game"]
+        or any(r["win"] is not None or r["serve"] is not None for r in rows[:i])
+        or max(b["start"] - a["end"] for a, b in pairwise(rows[: i + 1])) < 20
+    ):
+        return
+    poses = stances(report["players"])
+    pose = next(
+        (
+            p
+            for p in poses
+            if p.player == first["estimate"]["server"]
+            and p.quality >= 0.6
+            and p.end - p.start >= 1
+            and p.start <= first["start"] <= p.end + 0.25
+        ),
+        None,
+    )
+    if not pose or (i and pose.start <= rows[i - 1]["end"]):
+        return
+    recovered = _opening_exchange(report, first, pose)
+    if i or recovered:
+        del rows[:i]
+        apply_estimates(report)
 
 
 def apply_estimates(report):

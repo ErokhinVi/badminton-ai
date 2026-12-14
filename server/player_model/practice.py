@@ -12,6 +12,7 @@ from math import isfinite
 import cv2
 import numpy as np
 
+from ..video import open_video
 from .pose import infer_pose, model
 
 
@@ -51,7 +52,7 @@ def foreground(session, image):
 
 
 def measure(path, progress):
-    reader = cv2.VideoCapture(str(path))
+    reader = open_video(path)
     try:
         fps = reader.get(cv2.CAP_PROP_FPS)
         total = reader.get(cv2.CAP_PROP_FRAME_COUNT)

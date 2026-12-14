@@ -213,7 +213,7 @@ async def services(app: FastAPI, storage: Store):
         app.state.jobs.stop()
 
 
-app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="Поток", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(APIHeaders)
 app.add_middleware(SiteHeaders)
 app.add_exception_handler(RequestValidationError, invalid)

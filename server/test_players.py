@@ -152,6 +152,37 @@ def test_end_change_requires_multiple_observations_and_preserves_numbers():
     assert [row[0] for row in rows] == [0, 0, 12, 12]
 
 
+@pytest.mark.parametrize("scenario", ["change", "pause", "partial", "brief", "one_side", "glimpse", "gap"])
+def test_returning_partners_disambiguate_similar_opponents(scenario):
+    matrix = np.eye(3)
+    marks = [(0.3, 0.3), (0.7, 0.3), (0.3, 0.7), (0.7, 0.7)]
+    tracks = [players._Track(mark, 0, matrix) for mark in marks]
+    rows, ends = [], players._Ends()
+    colors = [(0, 0, 0), (1, 0, 0), (0.28, 0, 0), (0, 1, 0)]
+    initial = [person(*xy, shirt) for xy, shirt in zip(marks, colors)]
+    players._associate(tracks, 0, initial, matrix, matrix, 1.5, rows, None, ends)
+    # Opponents on the left look identical at the same end. Both other
+    # players get a blue cast after crossing. Either alone is insufficient.
+    returning = [initial[0], person(*marks[1], (0, 1, 0.3)), initial[2], person(*marks[3], (1, 0, 0.3))]
+    if scenario == "pause":
+        returning = initial
+    if scenario == "partial":
+        returning = returning[:-1]
+    if scenario == "one_side":
+        tracks[3].last = 9.5
+    start = 1 if scenario == "brief" else 10
+    for i in range(10 if scenario == "glimpse" else 26):
+        t = start + 0.13 * i
+        if scenario == "gap" and i >= 13:
+            t += 10
+        players._associate(tracks, t, returning, matrix, matrix, 1.5, rows, None, ends)
+        if i < 20:
+            assert not ends.changes
+    assert len(ends.changes) == int(scenario == "change")
+    for p, (_, y) in zip(tracks, marks):
+        assert (p.side > 0) == ((y > 0.5) != (scenario == "change"))
+
+
 def test_missing_manual_marker_does_not_prevent_other_players_changing_ends():
     matrix = np.eye(3)
     # A legacy manual setup can interleave the two teams. The fourth marker

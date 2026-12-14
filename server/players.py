@@ -5,20 +5,24 @@ from collections import Counter, deque
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
+from itertools import batched
 
 import cv2
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
+from .player_model import calibration
 from .player_model.camera import Camera, homography, project
 from .player_model.court import find_corners
-from .player_model.pose import Person, model, people
+from .player_model.distant import far_end
+from .player_model.pose import Person, model, people, people_batch
 from .player_model.uniform import KitChange
+from .video import open_video, prefetch
 
 
 @contextmanager
 def _video(path):
-    reader = cv2.VideoCapture(str(path))
+    reader = open_video(path)
     try:
         if not reader.isOpened() or reader.get(cv2.CAP_PROP_FPS) <= 0:
             raise ValueError("Не удалось открыть видео")
@@ -61,6 +65,13 @@ def detect(path: str, at: float) -> dict:
     with _video(path) as reader:
         frame = _frame(reader, at)
     found = people(model(), frame)
+    # The editor suggests a single frame. Automatic analysis still requires consensus.
+    view = calibration._view(at, frame, found)
+    if view is not None:
+        return {
+            "corners": view.corners.round(6).tolist(),
+            "players": [p.foot.round(6).tolist() for p in view.markers],
+        }
     corners = find_corners(frame, found)
     selected = _select(found, homography(corners))
     return {"corners": corners, "players": [p.foot.round(5).tolist() for p in selected]}
@@ -177,6 +188,7 @@ class _Ends:
 
     def __init__(self):
         self.pending = []
+        self.returning = deque()
         self.changes = []
         self.kit = KitChange()
 
@@ -196,24 +208,51 @@ class _Ends:
                     opposite[i, j] = track.side * (obs.court[1] - 0.5) < 0
         normal = np.where(opposite, 0.75, costs)
         swapped = np.where(opposite, costs, 0.75)
-        current_cost = normal[linear_sum_assignment(normal)].sum()
+        current = normal[linear_sum_assignment(normal)]
         switched = swapped[linear_sum_assignment(swapped)]
         evidence = {track.side for track, cost in zip(tracks, switched) if cost < 0.40}
-        if len(evidence) < 2 or current_cost - switched.sum() < 0.17 * n:
+        gain = current.sum() - switched.sum()
+        reliable = len(evidence) == 2 and gain >= 0.17 * n
+        if not reliable:
             self.pending.clear()
-            return False
-        if self.pending and abs(t - self.pending[-1]) > 0.5:
-            self.pending.clear()
-        self.pending.append(t)
-        if len(self.pending) < 6 or abs(t - self.pending[0]) < 0.6:
-            return True
+            if not self._partners_returned(tracks, current, switched, t, gain, evidence):
+                return False
+        else:
+            if self.pending and abs(t - self.pending[-1]) > 0.5:
+                self.pending.clear()
+            self.pending.append(t)
+            if len(self.pending) < 6 or abs(t - self.pending[0]) < 0.6:
+                return True
         self.pending.clear()
+        self.returning.clear()
         self.changes.append(t)
         for track in tracks:
             track.side *= -1
             track.last = -np.inf
             track.velocity[:] = 0
         return False
+
+    def _partners_returned(self, tracks, current, switched, t, gain, evidence):
+        """Resolve a change with two similar opponents after a long break.
+
+        A player on each end can still fit the old shirt colour while both
+        partners disappear. Require the complete quartet on the opposite
+        ends over several seconds. Never suspend tracking on a weak vote.
+        """
+        if len(tracks) != 4 or gain < -0.17 * len(tracks):
+            self.returning.clear()
+            return False
+        if len(evidence) != 2 or gain < 2 * 0.17 or max(switched) >= 0.50:
+            return False
+        missing = [p for p, cost in zip(tracks, current) if cost >= 0.60]
+        if len(missing) != 2 or missing[0].side == missing[1].side:
+            return False
+        if any(not np.isfinite(p.last) or abs(t - p.last) <= 4 for p in missing):
+            return False
+        while self.returning and abs(t - self.returning[0]) > 6:
+            self.returning.popleft()
+        self.returning.append(t)
+        return len(self.returning) >= 10 and abs(t - self.returning[0]) >= 3
 
     def discard_transitions(self, rows, at):
         # A switch is confirmed only after several samples. The last few
@@ -438,6 +477,71 @@ def _court_frames(matrix, frames, rows):
     return result
 
 
+def _samples(reader, fps, at):
+    step = max(1, round(fps / 8))
+    idx = -1
+    while reader.grab():
+        idx += 1
+        if idx % step:
+            continue
+        ok, frame = reader.retrieve()
+        if not ok:
+            continue
+        stamp = reader.get(cv2.CAP_PROP_POS_MSEC) / 1000
+        t = round(stamp if stamp > 0 else idx / fps, 4)
+        if abs(t - at) >= step / fps / 2:
+            yield idx, t, frame
+
+
+def _matched(found, marks, aspect):
+    feet = [p.foot for p in found if p.score >= 0.32]
+    if not feet or not len(marks):
+        return 0
+    diff = np.asarray(feet)[:, None] - np.asarray(marks)
+    close = np.linalg.norm(diff * [aspect, 1], axis=2) < 0.045
+    # A nearby foot in an occluded pair can support at most one mark.
+    return int(close[linear_sum_assignment(~close)].sum())
+
+
+def _pose_margin(frame, origins, marks, session):
+    """Keep calibration scale when the full frame loses distant players."""
+    h, w = frame.shape[:2]
+    dx = round(w / 6)
+    if w <= h or dx < 1 or any(not 0.21 < x < 0.79 for x, _ in marks):
+        return 0
+
+    count = _matched(origins, marks, w / h)
+    if count == len(marks):
+        return 0
+    focused = people(session, frame[:, dx : w - dx])
+    _restore_width(focused, dx, w)
+    if _matched(focused, marks, w / h) <= count:
+        return 0
+    origins[:] = focused
+    return dx
+
+
+def _pose_detail(frame, origins, corners, marks, session):
+    """Keep a second crop only when it recovers the marked pair."""
+    aspect = frame.shape[1] / frame.shape[0]
+    if len(marks) != 4 or _matched(origins, marks, aspect) == len(marks):
+        return
+    region = far_end(frame.shape, corners, origins)
+    if region:
+        merged = region.merge(frame.shape, origins, people(session, region.crop(frame)))
+        if _matched(merged, marks, aspect) == len(marks):
+            origins[:] = merged
+            return region
+
+
+def _restore_width(found, dx, w):
+    scale, offset = np.array([1 - 2 * dx / w, 1]), np.array([dx / w, 0])
+    for p in found:
+        p.foot = p.foot * scale + offset
+        p.box = (p.box.reshape(2, 2) * scale + offset).ravel()
+        p.wrists = [(xy * scale + offset).round(5).tolist() for xy in p.wrists]
+
+
 def track(
     path: str,
     at: float,
@@ -448,6 +552,7 @@ def track(
     support: list | None = None,
     projections: list | None = None,
     motion: list | None = None,
+    service_observations=None,
 ) -> list:
     """Return named positions. Motion and support contain disjoint, anonymous tracks."""
     if len(players) not in (2, 4):
@@ -462,6 +567,8 @@ def track(
         reference = _frame(reader, at)
         aspect = reference.shape[1] / reference.shape[0]
         origins = people(session, reference)
+        detail = _pose_detail(reference, origins, corners, players, session)
+        margin = 0 if detail else _pose_margin(reference, origins, players, session)
         camera = Camera(reference, origins)
         forward = [_Track(mark, at, matrix) for mark in players]
         sides = [track.side for track in forward]
@@ -472,34 +579,47 @@ def track(
         reader.set(cv2.CAP_PROP_POS_FRAMES, 0)
         fps = reader.get(cv2.CAP_PROP_FPS)
         total = max(1, int(reader.get(cv2.CAP_PROP_FRAME_COUNT)))
-        step = max(1, round(fps / 8))
         tick = time.monotonic()
-        index = 0
-        while reader.grab():
-            idx = index
-            index += 1
-            if time.monotonic() - tick >= 0.6:
-                progress(0.96 * min(idx / total, 1))
-                tick = time.monotonic()
-            if idx % step:
-                continue
-            ok, frame = reader.retrieve()
-            if not ok:
-                continue
-            stamp = reader.get(cv2.CAP_PROP_POS_MSEC) / 1000
-            t = round(stamp if stamp > 0 else idx / fps, 4)
-            if abs(t - at) < step / fps / 2:
-                continue
-            found = people(session, frame)
-            alignment = camera.align(frame, found)
-            if frames is not None and alignment is not None:
-                frames[t] = alignment
-            if t < at:
-                earlier.append((t, found, alignment))
-            else:
-                _associate(
-                    forward, t, found, alignment, matrix, aspect, rows, wrists, forward_ends, anonymous
-                )
+        batch = 4 if "CUDAExecutionProvider" in session.get_providers() else 1
+        with prefetch(batched(_samples(reader, fps, at), batch)) as groups:
+            for group in groups:
+                if time.monotonic() - tick >= 0.6:
+                    progress(0.96 * min(group[0][0] / total, 1))
+                    tick = time.monotonic()
+                images = [frame for _, _, frame in group]
+                if margin:
+                    images = [image[:, margin:-margin] for image in images]
+                detections = people_batch(session, images)
+                if detail:
+                    close = people_batch(session, [detail.crop(image) for image in images])
+                    detections = [
+                        detail.merge(reference.shape, found, extra)
+                        for found, extra in zip(detections, close, strict=True)
+                    ]
+                if margin:
+                    for found in detections:
+                        _restore_width(found, margin, reference.shape[1])
+                for (_, t, frame), found in zip(group, detections, strict=True):
+                    alignment = camera.align(frame, found)
+                    if frames is not None and alignment is not None:
+                        frames[t] = alignment
+                    if service_observations is not None and alignment is not None:
+                        service_observations.add(t, frame, found, matrix @ alignment)
+                    if t < at:
+                        earlier.append((t, found, alignment))
+                    else:
+                        _associate(
+                            forward,
+                            t,
+                            found,
+                            alignment,
+                            matrix,
+                            aspect,
+                            rows,
+                            wrists,
+                            forward_ends,
+                            anonymous,
+                        )
     for i, sample in enumerate(reversed(earlier)):
         if time.monotonic() - tick >= 0.6:
             progress(0.96 + 0.04 * i / len(earlier))

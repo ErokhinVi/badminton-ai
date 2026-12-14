@@ -46,7 +46,7 @@
   pointer-events: none;
 }
 [data-entry] .entering .mainMark {
-  font-size: clamp(34px, min(6vw, 14dvh), 90px);
+  font-size: clamp(36px, min(11vw, 14dvh), 100px);
   font-weight: 680;
 }
 [data-entry] .logoBackdrop {

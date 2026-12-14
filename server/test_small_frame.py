@@ -6,6 +6,36 @@ import pytest
 from server.player_model import pose
 
 
+def test_grouped_pose_keeps_frames_separate_and_in_order():
+    class Detector:
+        def run(self, outputs, inputs):
+            batch = inputs["input"]
+            n = len(batch)
+            boxes = np.zeros((n, 2, 5))
+            joints = np.zeros((n, 2, 17, 3))
+            for i, image in enumerate(batch):
+                x = 2 * image[0, 320, 320]
+                if x:
+                    boxes[i, 0] = [x - 30, 160, x + 30, 465, 0.9]
+                    joints[i, 0, :, :] = [x, 430, 0.9]
+            return boxes, joints
+
+    images = [np.full((540, 960, 3), x, np.uint8) for x in (100, 0, 200, 125)]
+    result = pose.people_batch(Detector(), images)
+    assert [len(frame) for frame in result] == [1, 0, 1, 1]
+    for frame, image in zip(result, images):
+        baseline = pose.people(Detector(), image)
+        np.testing.assert_allclose([p.foot for p in frame], [p.foot for p in baseline])
+
+
+def test_grouped_small_landscape_still_uses_overlapping_crops(monkeypatch):
+    crops = []
+    monkeypatch.setattr(pose, "_detect", lambda session, image: crops.append(image.shape[1]) or [])
+    images = [np.zeros((360, 640, 3), np.uint8)] * 3
+    assert pose.people_batch(None, images) == [[], [], []]
+    assert crops == [384] * 6
+
+
 def person(x, confidence):
     return pose.Person(
         np.array([x, 0.72]),

@@ -163,10 +163,14 @@ def attribute(report, estimates, own):
     if len(opponents) != len(own):
         return
     track = sorted([*report.get("shuttle", []), *report.get("flight", [])])
-    for r, e in zip(report["rallies"], estimates):
+    points = (report.get("serviceSequence") or {}).get("points", [])
+    for i, (r, e) in enumerate(zip(report["rallies"], estimates)):
         if e["win"] is None:
             continue
         a, b = r["start"], r["end"]
+        # A longer playback window may include a pickup or a handback.
+        if "play" in e and i < len(points) and "window" in points[i]:
+            a, b = points[i]["window"]
         path = _part(track, a, b)
         ending = _end(path, report["projections"])
         if not ending or b - path[-1][0] > 1.55:
@@ -175,7 +179,10 @@ def attribute(report, estimates, own):
         hits = _part(report.get("events", []), a, b)
         server = e.get("server")
         mark = None
-        if server in losing and path[0][0] - a < 0.65:
+        # A replay starts before the serve. A later flight may be a return,
+        # so keep the full trajectory and all contacts as vetoes.
+        launch = e["play"][0] if "play" in e else a
+        if server in losing and abs(path[0][0] - launch) < 0.65:
             mark = _serve(path, people, hits, server, ending)
         if not mark and b - path[-1][0] <= 0.82:
             offset = abs(ending[1] - 0.5) * 13.4

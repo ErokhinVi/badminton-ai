@@ -1,6 +1,9 @@
 Analytics Bento / Roman Vasnev
 https://21st.dev/@romanvasnev/components/analytics-bento
 
+Underline Link / Balick
+https://21st.dev/@balick/components/underline-link
+
 Motion Primitives / https://github.com/ibelick/motion-primitives
 
 MIT License

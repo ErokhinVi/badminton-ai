@@ -318,9 +318,41 @@ function span(points: Point[], i: number, r: Window) {
   if (Math.abs(dx) < 0.045 && Math.abs(uy - vy) < 0.12 && Math.abs(dy) < 0.15) return false
   return true
 }
+// On a short occlusion the visible velocities before and after a return
+// sometimes meet inside the gap. A straight line would miss the racket.
+// This is a playback estimate. It is never a measured hit or a score input.
+function returnArc(p: Point, a: Point, b: Point, q: Point, u: number): XY | undefined {
+  const dt = b[0] - a[0],
+    left = a[0] - p[0],
+    right = q[0] - b[0]
+  if (dt > 0.205 || Math.min(left, right) < 0.02 || Math.max(left, right) > 0.071) return
+  if (Math.min(p[3], a[3], b[3], q[3]) < 0.4) return
+  const ax = ((a[1] - p[1]) * dt) / left,
+    ay = ((a[2] - p[2]) * dt) / left
+  const bx = ((q[1] - b[1]) * dt) / right,
+    by = ((q[2] - b[2]) * dt) / right
+  const dx = ax - bx,
+    dy = ay - by
+  if (ax * bx >= -0.035 * dt * dt && dy <= 0.85 * dt) return
+  const rx = b[1] - a[1] - bx,
+    ry = b[2] - a[2] - by
+  const turn = (rx * dx + ry * dy) / (dx * dx + dy * dy)
+  if (turn <= 0 || turn >= 1 || Math.hypot(rx - turn * dx, ry - turn * dy) > 0.015) return
+  // The change of direction and both ends must all be inside the picture.
+  const inside = (axis: 1 | 2, delta: number) => {
+    const value = a[axis] + turn * (b[axis] - a[axis] + (1 - turn) * delta)
+    return value >= 0 && value <= 1
+  }
+  if (!inside(1, dx) || !inside(2, dy)) return
+  const offset = Math.min((1 - turn) * u, turn * (1 - u))
+  return [a[1] + u * (b[1] - a[1]) + offset * dx, a[2] + u * (b[2] - a[2]) + offset * dy]
+}
+
 function arc(a: Point, b: Point, prev: Point | undefined, next: Point | undefined, u: number): XY {
   const dt = b[0] - a[0]
-  if (prev && next && dt > 0.105) {
+  if (prev && next && dt > 0.05) {
+    const turn = returnArc(prev, a, b, next, u)
+    if (turn) return turn
     const slow = slowingFlight(prev, a, b, next)
     if (slow) {
       const f = Math.log1p(u * (slow.ratio - 1)) / Math.log(slow.ratio)
@@ -330,9 +362,17 @@ function arc(a: Point, b: Point, prev: Point | undefined, next: Point | undefine
     // even when one observation is separated by several video frames.
     const coord = (axis: 1 | 2) => {
       const change = b[axis] - a[axis]
-      const left = ((a[axis] - prev[axis]) * dt) / (a[0] - prev[0])
-      const right = ((next[axis] - b[axis]) * dt) / (next[0] - b[0])
-      const cap = axis === 1 ? 0.018 : Math.min(0.11, dt * dt * 0.8)
+      // Center each slope on the boundary of the gap, even if the adjacent
+      // samples are farther apart on one side of the arc than on the other.
+      const leftDt = a[0] - prev[0]
+      const rightDt = next[0] - b[0]
+      const begin = ((a[axis] - prev[axis]) * dt) / leftDt
+      const end = ((next[axis] - b[axis]) * dt) / rightDt
+      const left = change + ((begin - change) * dt) / (dt + leftDt)
+      const right = change + ((end - change) * dt) / (dt + rightDt)
+      // A lob can have its apex between the two observations. A horizontal
+      // return beyond the endpoints needs the measured turn above.
+      const cap = axis === 1 ? 0 : Math.min(0.11, dt * dt * 0.8)
       const estimate = a[axis] + u * (change + (1 - u) * ((1 - u) * (left - change) + u * (change - right)))
       return Math.max(
         0.002,
@@ -385,7 +425,10 @@ function smoothPoint(points: Point[], i: number, r: Window): Point {
 export type Flight = { path: XY[]; opacity: number; head: boolean; estimated: boolean }
 export function flightAt(points: Point[], t: number, r: Window): Flight | undefined {
   if (t < r.start || t >= r.end) return
-  const end = lower(points, t + 0.00005) - 1
+  // Video timestamps are stored to five decimals. Resolve frame boundaries
+  // with the same tolerance when looking up and retiring a measurement.
+  const tolerance = 0.00005
+  const end = lower(points, t + tolerance) - 1
   const last = points[end]
   if (!last || last[0] < r.start || last[0] >= r.end || t - last[0] > 0.55) return
   const next = points[end + 1]
@@ -432,7 +475,8 @@ export function flightAt(points: Point[], t: number, r: Window): Flight | undefi
   return {
     path,
     opacity,
-    head: age < 0.001,
+    // Keep a fading trail, but never pin the head to the previous video frame.
+    head: !!bridge || t - last[0] < frame - tolerance,
     estimated: !!bridge && next[0] - last[0] > 0.05 && t - last[0] >= frame - 0.001,
   }
 }

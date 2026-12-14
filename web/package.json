@@ -1,5 +1,5 @@
 {
-  "name": "badminton-ai",
+  "name": "potok",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -14,7 +14,7 @@
     "test:recording": "node scripts/recording.mjs",
     "test:interface": "node scripts/interface.mjs",
     "test:review": "node scripts/review.mjs",
-    "test:unit": "node scripts/game.test.mjs && node --test scripts/tracking.test.mjs"
+    "test:unit": "node scripts/game.test.mjs && node --test scripts/tracking.test.mjs scripts/score-audit.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.2",

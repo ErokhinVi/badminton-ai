@@ -653,6 +653,34 @@ def test_automatic_rescan_preserves_edits_and_reverts_unrecognized_court(client,
     assert result["title"] == edited["title"] and result["date"] == edited["date"]
 
 
+def test_rescan_reuses_selection_on_a_different_reference_frame(client, mov, monkeypatch):
+    register(client)
+
+    def tracked(path, config, progress):
+        result = fast_report(path, config, progress)
+        result["players"] = [
+            [1.2, i, *xy, 0.5, 0.25 if i < 2 else 0.75, 0.9] for i, xy in enumerate(config["players"])
+        ]
+        return result
+
+    monkeypatch.setattr(analysis, "analyze", tracked)
+    url = upload(client, mov)
+    before = client.patch(
+        url + "/settings", json={"me": 0, "mate": 1, "revision": client.get(url).json()["revision"]}
+    ).json()
+    markers = before["config"]["players"]
+    monkeypatch.setattr(
+        analysis,
+        "calibrate",
+        lambda *_: {"at": 1.2, "corners": SETUP["corners"], "players": [markers[i] for i in [1, 0, 3, 2]]},
+    )
+    params = {"automatic": True, "revision": before["revision"]}
+    assert client.post(url + "/analyze", json=params).status_code == 200
+    result = wait_for(client, url, "ready")
+    assert result["config"]["at"] == 1.2
+    assert result["report"]["me"] == 1 and result["report"]["mate"] == 0
+
+
 def test_original_capture_time_uses_device_day_without_exposing_other_metadata(client, mov, monkeypatch):
     import datetime
 

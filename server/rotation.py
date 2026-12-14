@@ -75,7 +75,7 @@ def _runs(frames, side):
 
 
 def _find(reader, start, end, ratio, side):
-    from .shuttle import _margins
+    from .letterbox import margins as _margins
 
     fps = reader.get(cv2.CAP_PROP_FPS)
     if not np.isfinite(fps) or not 19 <= fps <= 121:

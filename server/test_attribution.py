@@ -143,3 +143,16 @@ def test_rear_overhead_is_distinct_from_a_low_return():
     assert not mark(report(pts, [], 0, 0.76, 0.83))
     assert not mark(report(pts, hits, 0))
     assert not mark(report(pts, hits + [[2.24, 2]], 0, 0.76, 0.83))
+
+
+def test_replay_lead_in_is_not_a_late_serve_or_a_second_contact():
+    pts = [point(30 + i, 0.68 - 0.009 * i, 0.43 - 0.001 * i * (20 - i) + 0.105 * i / 20) for i in range(21)]
+    data = report(pts, [[1, 0]], 0)
+    row = data["rallies"][0]
+    row["start"] = 0.0
+    assert mark(data) is None
+    row["estimate"]["play"] = [1.0, 1.7]
+    data["events"].append([1.45, 2])
+    assert mark(data) is None
+    data["events"].pop()
+    assert mark(data)["reason"] == "serve"

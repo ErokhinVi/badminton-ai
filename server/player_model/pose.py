@@ -54,7 +54,8 @@ def _load():
             providers.insert(0, "CUDAExecutionProvider")
     options = ort.SessionOptions()
     options.log_severity_level = 3
-    options.intra_op_num_threads = 6
+    options.intra_op_num_threads = 1 if providers[0] == "CUDAExecutionProvider" else 2
+    options.add_session_config_entry("session.intra_op.allow_spinning", "0")
     session = ort.InferenceSession(str(weights()), sess_options=options, providers=providers)
     session.run(None, {"input": np.full((1, 3, 640, 640), 114, np.float32)})
     return session
@@ -181,23 +182,46 @@ def people(session, image) -> list[Person]:
     return [p for _, p in kept]
 
 
-def infer_pose(session, image):
-    """RTMO detections with their letterbox transform for both views."""
+def _letterbox(image):
     h, w = image.shape[:2]
     scale = 640 / max(w, h)
     size = np.maximum(1, np.rint([w * scale, h * scale]).astype(int))
     x, y = (640 - size) // 2
     canvas = np.full((640, 640, 3), 114, np.uint8)
     canvas[y : y + size[1], x : x + size[0]] = cv2.resize(image, tuple(size))
+    return canvas, x, y, size
+
+
+def infer_pose(session, image):
+    """RTMO detections with their letterbox transform for both views."""
+    canvas, x, y, size = _letterbox(image)
     boxes, poses = session.run(None, {"input": cv2.dnn.blobFromImage(canvas)})
     return boxes, poses, canvas, x, y, size
 
 
+def people_batch(session, images):
+    """Use one RTMO dispatch per group, preserving frame order and separate NMS results."""
+    h, w = images[0].shape[:2]
+    if len(images) == 1 or (w <= 768 and w >= h * 1.45):
+        return [people(session, image) for image in images]
+    prepared = [_letterbox(image) for image in images]
+    blob = cv2.dnn.blobFromImages([item[0] for item in prepared])
+    boxes, poses = session.run(None, {"input": blob})
+    return [
+        _persons(image, dets, joints, *transform)
+        for image, dets, joints, transform in zip(images, boxes, poses, prepared, strict=True)
+    ]
+
+
 def _detect(session, image) -> list[Person]:
-    h, w = image.shape[:2]
     boxes, poses, canvas, x, y, size = infer_pose(session, image)
+    return _persons(image, boxes[0], poses[0], canvas, x, y, size)
+
+
+def _persons(image, boxes, poses, canvas, x, y, size):
+    h, w = image.shape[:2]
     found = []
-    for box, joints in zip(boxes[0], poses[0]):
+    for box, joints in zip(boxes, poses):
         if box[4] < 0.16:
             continue
         rect = (box[:4] - [x, y, x, y]) / np.tile(size, 2)

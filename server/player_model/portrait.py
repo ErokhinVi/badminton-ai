@@ -112,8 +112,11 @@ def missing_intervals(rows, shuttle, viewports):
         yield a + 0.002, b - 0.002, 1.0
 
 
-def recover(path, viewports, rows, projections, wrists, size, progress, shuttle=()):
+def recover(
+    path, viewports, rows, projections, wrists, size, progress, shuttle=(), service_observations=None
+):
     """Fill an unregistered segment, preserving every existing sample."""
+    from ..letterbox import margins as _margins
     from ..players import (
         _associate,
         _court_frames,
@@ -122,7 +125,6 @@ def recover(path, viewports, rows, projections, wrists, size, progress, shuttle=
         _Track,
         _video,
     )
-    from ..shuttle import _margins
 
     if not rows or not projections or size not in (2, 4):
         return
@@ -209,6 +211,8 @@ def recover(path, viewports, rows, projections, wrists, size, progress, shuttle=
                 unpad = np.array([[1 / weight, 0, -dx / (w * weight)], [0, 1, 0], [0, 0, 1]])
                 alignment = transform @ unpad
                 found = full_frame(people(session, crop), np.array([weight, 1.0]), np.array([dx / w, 0.0]))
+                if service_observations is not None:
+                    service_observations.add(t, image, found, matrix @ alignment)
                 samples.append((t, found, alignment))
                 frames[t] = alignment
             fresh, joints = [], []

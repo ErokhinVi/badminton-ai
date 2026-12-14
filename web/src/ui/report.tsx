@@ -15,7 +15,7 @@ import {
   Lightbulb,
   MapPinned,
 } from "lucide-react"
-import { Game, emptyRally, suggestInterval, stamp, matchInfo, playingTime, Rally } from "@/data/game"
+import { Game, emptyRally, inPlay, suggestInterval, stamp, matchInfo, playingTime, Rally } from "@/data/game"
 import { points } from "@/data/ru"
 import { tactics } from "@/data/coaching"
 import { teams, conflictingPartner } from "@/data/tracking"
@@ -42,29 +42,37 @@ function ScoreEditor({
 }) {
   const point = team ? team : "Наше очко"
   const lost = team ? "Вторая сторона" : "Очко соперников"
-  const verdict = row.win === null ? "Без счёта" : row.win ? point : lost
   const estimate = row.estimate
   const corrected = estimate && estimate.win !== row.win
+  const reasons = {
+    repeat: ["Переигровка?", "Возможно, подачу повторили. Очко не засчитано."],
+    cut: ["Обрыв записи", "В конце записи не видно, кому досталось очко."],
+    last: ["Без счёта", "Исход не виден. Следующую подачу определить не удалось."],
+  }
+  const reason = !corrected && estimate?.withheld ? reasons[estimate.withheld] : undefined
+  const verdict = row.win === null ? (reason?.[0] ?? "Без счёта") : row.win ? point : lost
+  const sources = {
+    service: "По следующей подаче",
+    landing: "По приземлению волана",
+    out: "Волан отскочил за боковой линией",
+    board: "По смене счёта на табло",
+    handoff: "По возврату волана в руку перед подачей",
+    formation: "По расстановке перед следующей подачей",
+    finish: "По счёту перед последним очком и завершению матча",
+    review: "По разбору видео",
+  }
+  const detail = corrected
+    ? "Исправлено вручную"
+    : estimate?.source
+      ? sources[estimate.source]
+      : (reason?.[1] ?? "Исправить очко")
   return (
-    <label
-      className="pointEdit"
-      aria-busy={disabled}
-      title={
-        corrected
-          ? "Исправлено вручную"
-          : estimate?.source === "service"
-            ? "По следующей подаче"
-            : estimate?.source === "landing"
-              ? "По приземлению волана"
-              : estimate?.source === "review"
-                ? "По разбору видео"
-                : "Исправить очко"
-      }
-    >
+    <label className="pointEdit" aria-busy={disabled} title={detail}>
       <span>{disabled ? "Сохраняем" : verdict}</span>
       <PencilLine size={15} />
       <select
         aria-label="Исправить очко"
+        aria-description={detail}
         disabled={disabled}
         value={String(row.win)}
         onChange={(e) => {
@@ -210,7 +218,7 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
   const pos = visible.indexOf(current)
   const row = rows[current],
     playing = row || emptyRally(0, m.duration)
-  const labels = ["Все исходы", "Проиграли", "Выиграли", "Моя подача", "На приёме", "Без счета"]
+  const labels = ["Все исходы", "Проиграли", "Выиграли", "Моя подача", "На приёме", "Без счёта"]
 
   useEffect(() => {
     if (example || tab || current === undefined) return
@@ -256,6 +264,15 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
     } else choose(i, true)
     set(0)
     reveal()
+  }
+  function compareReceive(other: number) {
+    if (!row || tip?.earlierReceive !== other || !byIndex.get(other)?.positive) return
+    // Keep the original URL for Back, including a selection from the stats tab.
+    if (!example) {
+      if (!location.hash) history.replaceState(history.state, "", "#rally-" + (current + 1))
+      history.pushState(history.state, "", "#rally-" + (other + 1))
+    }
+    open([current, other], "Сравнение приёма", other)
   }
   useLayoutEffect(() => {
     const list = playlist.current
@@ -332,7 +349,7 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
     scores.push(value.join(" : "))
     games.set(r.game, value)
   }
-  const seconds = rows.reduce((total, row) => total + row.end - row.start, 0)
+  const seconds = s.seconds ?? rows.map(inPlay).reduce((total, row) => total + row.end - row.start, 0)
   const estimated =
     !!s.estimated || rows.some((r) => r.estimate && r.win !== null && r.estimate.win === r.win)
   const team =
@@ -438,6 +455,7 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
                     pos={pos}
                     moment={moment}
                     tip={tip}
+                    compareReceive={compareReceive}
                     tips={tips}
                     example={example}
                     edit={() => beginEdit(!row)}
@@ -594,7 +612,11 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
                         </button>
                       </div>
                     ) : (
-                      <p>В этом видео не удалось выделить розыгрыши.</p>
+                      <p>
+                        {data.warmupOnly
+                          ? "Похоже на разминку. Счёт не ведём."
+                          : "В этом видео не удалось выделить розыгрыши."}
+                      </p>
                     ))}
                 </aside>
               </div>

@@ -1,5 +1,5 @@
-import { slice, zone, type ReportData, type Rally, type Foot, type Skill } from "./game"
-import { distance, LENGTH, WIDTH, valid } from "./tracking"
+import { inPlay, slice, zone, type ReportData, type Rally, type Foot, type Skill } from "./game"
+import { distance, LENGTH, WIDTH, valid, meters, number } from "./tracking"
 import { relevantReview, type Tactic } from "./coaching"
 import { countLabel } from "./ru"
 
@@ -16,6 +16,11 @@ const issueNames: Record<Skill, string> = {
   attack: "Завершение атаки",
   intercept: "Перехват",
   moveBack: "Выход под высокий волан",
+  sideRecovery: "Возврат от боковой линии",
+  rearRecovery: "Возврат от задней линии",
+  netFollow: "Выход к сетке",
+  serveBase: "Шаг после подачи",
+  receiveStep: "Первый шаг на приёме",
 }
 const errorNames = {
   serve: "Ошибка на подаче",
@@ -109,20 +114,29 @@ export function analyze(data: ReportData, tips: Tactic[] = []) {
     to.set(label, rows)
   }
   rallies.forEach((r, i) => {
+    // A movement pattern is useful regardless of outcome, but is not
+    // evidence of who lost a point or what ended the exchange.
+    const tip = byTip.get(i)
+    const movement = tip?.change !== undefined
+    if (movement && !tip.positive) {
+      const rows = bySkill.get(tip.skill) ?? []
+      rows.push(i)
+      bySkill.set(tip.skill, rows)
+    }
     if (r.win === null) return
     known.push(i)
     if (r.win) return
     losses.push(i)
     const detail = relevantReview(r, me)
-    const tip = byTip.get(i)
-    const kind = incident(r, me) ?? (tip?.positive || detail?.reason === "unclear" ? undefined : tip?.skill)
+    const kind =
+      incident(r, me) ?? (movement || tip?.positive || detail?.reason === "unclear" ? undefined : tip?.skill)
     if (kind) {
       const rows = bySkill.get(kind) ?? []
       rows.push(i)
       bySkill.set(kind, rows)
     }
     const auto =
-      !detail && tip && !tip.positive
+      !detail && tip && !tip.positive && !movement
         ? tip.skill === "serve" && r.mine && r.serve
           ? "serve"
           : tip.skill === "return" && r.serve === false
@@ -166,12 +180,46 @@ export function analyze(data: ReportData, tips: Tactic[] = []) {
         tally("wide") && countLabel(tally("wide"), "аут за боковую", "аута за боковую", "аутов за боковую"),
         tally("long") && countLabel(tally("long"), "аут за заднюю", "аута за заднюю", "аутов за заднюю"),
       ].filter(Boolean)
-      const pattern = facts.length > 1 ? facts.join(", ") : ""
-      return { skill, ids, title: issueNames[skill], examples, tip: examples[0], pattern }
+      let pattern = facts.length > 1 ? facts.join(", ") : ""
+      const moves = examples.flatMap((t) => (t.change === undefined ? [] : [t.change]))
+      if (moves.length) {
+        const lo = number(Math.min(...moves)),
+          hi = number(Math.max(...moves))
+        const observed = ids.filter((i) => rallies[i].win !== null)
+        const lost = observed.filter((i) => rallies[i].win === false)
+        const travel = lo === hi ? meters(Math.min(...moves)) : lo + "–" + hi + " м"
+        const flank = examples.every((t) => t.flank === examples[0].flank) ? examples[0].flank : undefined
+        const line =
+          flank === "left" ? "к левой боковой" : flank === "right" ? "к правой боковой" : "к боковой"
+        pattern =
+          skill === "receiveStep"
+            ? `На высокой подаче вы задерживались на месте, затем отходили от сетки на ${travel}.`
+            : skill === "serveBase"
+              ? `После подачи вы смещались вдоль сетки на ${travel}.`
+              : `После удара вы смещались ещё на ${travel} ${skill === "sideRecovery" ? line : "назад"}.`
+        if (observed.length >= 2) {
+          const sample = countLabel(observed.length, "розыгрыш", "розыгрыша", "розыгрышей")
+          const known = observed.length < ids.length ? " с известным исходом" : ""
+          pattern +=
+            lost.length === observed.length
+              ? ` Проиграли все ${sample}${known}.`
+              : ` Выиграли ${observed.length - lost.length} из ${observed.length}${known}.`
+        }
+      }
+      // Partner positions can differ between examples. Keep that instruction on its own frame.
+      const action =
+        skill === "sideRecovery" && examples.length > 1
+          ? "Тормозите на внешней ноге и отталкивайтесь обратно в корт. Так останется время на перевод в другой угол."
+          : skill === "serveBase" && examples.length > 1
+            ? "К удару принимающего сделайте разножку. Оттолкнитесь в сторону волана и вынесите ракетку перед собой."
+            : examples[0]?.action
+      return { skill, ids, title: issueNames[skill], examples, tip: examples[0], pattern, action }
     })
     .filter((p) => p.tip)
     .sort((a, b) => b.ids.length - a.ids.length || b.examples.length - a.examples.length)
-  const strengths = tips.filter((t) => t.positive && rallies[t.index].win !== false)
+  const strengths = tips.filter(
+    (t) => t.positive && (t.change !== undefined || rallies[t.index].win !== false),
+  )
   const phases = [
     { label: "Моя подача", ids: known.filter((i) => rallies[i].serve && rallies[i].mine) },
     { label: "Подача напарника", ids: known.filter((i) => rallies[i].serve && rallies[i].mine === false) },
@@ -259,7 +307,8 @@ export function spatial(data: ReportData, id: number, errors?: Map<number, Error
   }
   let total = 0,
     steps = 0
-  data.rallies.forEach((r, index) => {
+  data.rallies.forEach((row, index) => {
+    const r = inPlay(row)
     const prev = new Map<number, Foot>()
     for (const p of slice(data.players, r.start, r.end)) {
       if (!valid(p) || p[1] !== id || p[6] < 0.35) continue

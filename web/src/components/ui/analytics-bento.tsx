@@ -99,7 +99,7 @@ function Lessons({
   return (
     <section className="abCard lessons">
       <h3>{problems.length ? "Что отработать" : "Что получилось"}</h3>
-      {problems.slice(0, 3).map(({ ids, title, tip, skill, examples, pattern }, i) => (
+      {problems.slice(0, 3).map(({ ids, title, tip, skill, examples, pattern, action }, i) => (
         <article key={skill} className="lesson">
           <div>
             <div className="lessonHeading">
@@ -109,7 +109,7 @@ function Lessons({
               </button>
             </div>
             {pattern && <span className="lossPattern">{pattern}</span>}
-            <p>{tip.action}</p>
+            <p>{action}</p>
           </div>
           <div className="lessonLinks">
             {examples.map((t) => (

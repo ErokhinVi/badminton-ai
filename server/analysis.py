@@ -633,10 +633,18 @@ def regions(players, rallies, me, mate):
     return {"visits": visits, "ends": ends, "front": front, "side": side}
 
 
+def _in_play(row):
+    """Use the observed play window for analytics only. Keep full replay bounds."""
+    play = (row.get("estimate") or {}).get("play")
+    if play and row["start"] <= play[0] < play[1] <= row["end"]:
+        return dict(row, start=play[0], end=play[1])
+    return row
+
+
 def summarize(report):
     from .scoring import overview
 
-    rows = report["rallies"]
+    rows = [_in_play(row) for row in report["rallies"]]
     known = [r for r in rows if r["win"] is not None]
     scores = {}
     for r in known:
@@ -729,11 +737,25 @@ def _display_shuttle(shuttle, aspect=16 / 9, court=(), spans=(), events=(), view
 
 def analyze(path, config, progress):
     from .contrast import recover_contrast
+    from .exchange_recovery import recover_video
     from .exchanges import refine_windows
     from .flight import complete_flights, restore
     from .players import track as track_people
-    from .scoring import apply_estimates, service_windows
+    from .replay_flights import recover as replay_flights
+    from .score_review import refine_score
+    from .scoring import apply_estimates, match_opening, service_windows
+    from .service_motion import ServiceObservations
+    from .service_sequence import frame_replays
+    from .service_sequence import refine as refine_sequence
     from .shuttle import track as track_shuttle
+
+    # Reserve visible progress for the selective second pass. Its cost
+    # varies from a few seconds to another full TrackNet scan on sparse clips.
+    notify = progress
+    scale = 0.8 if config["players"] else 1.0
+
+    def progress(fraction, stage):
+        notify(scale * fraction, stage)
 
     video = cv2.VideoCapture(str(path))
     try:
@@ -742,6 +764,7 @@ def analyze(path, config, progress):
     finally:
         video.release()
     wrists, players, support, projections, motion = [], [], [], [], []
+    services = ServiceObservations() if len(config["players"]) == 4 else None
     if config["players"]:
         progress(0.01, "Ищем игроков")
         players = track_people(
@@ -754,6 +777,7 @@ def analyze(path, config, progress):
             support=support,
             projections=projections,
             motion=motion,
+            service_observations=services,
         )
     wrists.sort(key=lambda p: p[0])
     players.sort(key=lambda p: p[0])
@@ -786,6 +810,7 @@ def analyze(path, config, progress):
             len(config["players"]),
             lambda t: progress(0.94 + t * 0.02, "Сверяем корт после поворота камеры"),
             shuttle,
+            service_observations=services,
         )
         physical = sorted(physical + [p for p in players if p[0] not in before])
     progress(0.965, "Сверяем движения и звук")
@@ -881,7 +906,33 @@ def analyze(path, config, progress):
         practice = segment(measure(path, update), duration)
         if practice:
             report["practice"] = practice
-    progress(0.996, "Собираем отчет")
+    progress(0.996, "Проверяем подачи")
     apply_estimates(report)
+    match_opening(report)
+    refine_score(report, physical, path, lambda p: progress(0.996 + 0.001 * p, "Проверяем подачи"))
+    measured = recover_video(
+        report, physical, path, duration, lambda p: notify(scale + (0.93 - scale) * p, "Проверяем пропуски")
+    )
+    segmented = refine_sequence(
+        report,
+        services,
+        duration,
+        path=path,
+        measured=measured,
+        wrists=wrists,
+        aspect=aspect,
+        progress=lambda p: notify(0.93 + 0.01 * p, "Сверяем последнее очко"),
+    )
+    if segmented:
+        replay_flights(
+            report,
+            path,
+            duration,
+            aspect,
+            lambda p: notify(0.94 + 0.057 * p, "Уточняем полет волана"),
+            wrists=wrists,
+        )
+        frame_replays(report, duration)
+    notify(0.997, "Собираем отчет")
     report["summary"] = summarize(report)
     return report

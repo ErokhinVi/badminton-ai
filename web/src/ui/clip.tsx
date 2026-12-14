@@ -19,7 +19,7 @@ export async function makeClip(url: string, index: number, start: number, signal
   if (!res.headers.get("content-type")?.startsWith("video/mp4")) throw new Error("Сервер не вернул видео.")
   const data = await res.blob()
   if (!data.size) throw new Error("Запись не загрузилась.")
-  const name = "badminton-" + (index + 1) + "-" + stamp(start).replace(":", "-") + ".mp4"
+  const name = "potok-" + (index + 1) + "-" + stamp(start).replace(":", "-") + ".mp4"
   return new File([data], name, { type: "video/mp4" })
 }
 
@@ -67,7 +67,7 @@ export function Share({ base, r, index, shared, close }: Props) {
   const [native, offer] = useState(
     () =>
       r.end - r.start <= MAX_BUFFER_SECONDS &&
-      supportsFiles(new File(["x"], "badminton.mp4", { type: "video/mp4" })),
+      supportsFiles(new File(["x"], "potok.mp4", { type: "video/mp4" })),
   )
   const [file, ready] = useState<File>()
   const url = clipUrl(base, r)

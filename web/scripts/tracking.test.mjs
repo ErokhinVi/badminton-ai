@@ -114,6 +114,57 @@ test("A decelerating return stays visible only between matching observed velocit
   assert.ok(!flightAt(shot, 5 / 30, { start: 1.75 / 30, end: 1 })?.head)
 })
 
+test("A short gap preserves the turn when both measured velocities meet", () => {
+  const shot = [
+    [0, 0.32, 0.3, 0.8],
+    [1 / 30, 0.36, 0.3, 0.8],
+    [5 / 30, 0.36, 0.3, 0.8],
+    [6 / 30, 0.32, 0.3, 0.8],
+  ]
+  const at = (points, k) => flightAt(points, k / 30, window)
+  const hit = at(shot, 3)
+  assert.equal(hit.estimated, true)
+  close(hit.path.at(-1)[0], 0.44)
+  close(at(shot, 2).path.at(-1)[0], 0.4)
+  close(at(shot, 4).path.at(-1)[0], 0.4)
+  close(at(shot, 5).path.at(-1)[0], 0.36)
+  const offset = shot.map(([t, x, y, w], i) => [t, x, i < 2 ? y : y + 0.08, w])
+  close(at(offset, 3).path.at(-1)[0], 0.36)
+  const weak = shot.map(([t, x, y, w], i) => [t, x, y, i === 1 ? 0.2 : w])
+  close(at(weak, 3).path.at(-1)[0], 0.36)
+  const outside = shot.map(([t, x, y, w]) => [t, x + 0.61, y, w])
+  close(at(outside, 3).path.at(-1)[0], 0.97)
+  assert.ok(!flightAt(shot, 3 / 30, { start: 0, end: 4 / 30 })?.head)
+})
+
+test("The estimated arc accounts for the time between observations on each side", () => {
+  const mark = (k) => [k / 30, 0.3 + k * 0.02, 0.18 + 0.002 * (k - 3.5) ** 2, 0.83]
+  for (const frames of [[0, 1, 6, 7], [0, 2, 6, 7], [1, 2, 6, 8]]) {
+    const points = frames.map(mark)
+    for (let k = frames[1] + 1; k < frames[2]; k++) {
+      const current = flightAt(points, k / 30, window)
+      assert.equal(current.estimated, true)
+      close(current.path.at(-1)[0], mark(k)[1])
+      close(current.path.at(-1)[1], mark(k)[2])
+    }
+  }
+})
+
+test("A dropped frame fades the trail without drawing a stale shuttle over the next image", () => {
+  for (const [time, next] of [[0, 1 / 30], [0.03333, 2 / 30], [0.06667, 3 / 30]]) {
+    const points = [
+      [time, 0.45, 0.18, 0.94],
+      [time + 0.45, 0.26, 0.42, 0.97],
+    ]
+    assert.ok(flightAt(points, time + 0.024, window).head)
+    const lost = flightAt(points, next, window)
+    assert.equal(lost.head, false)
+    assert.ok(lost.path.length && lost.opacity > 0)
+    assert.equal(flightAt(points, next + 0.2, window), undefined)
+    assert.ok(flightAt(points, time + 0.45, window).head)
+  }
+})
+
 test("Preserve contact reversals and fade after tracking is lost", () => {
   const points = [pt(0, 0.3), pt(1, 0.32), pt(2, 0.3), pt(18, 0.4)]
   const peak = flightAt(points, points[1][0], window)
@@ -329,6 +380,21 @@ test("A single measured low serve becomes a cue only for its server and known ou
   const tips = coach(d)
   assert.equal(tips.length, 1)
   assert.equal(tips[0].skill, "serve")
+  const padded = { ...d.rallies[0], start: 0 }
+  assert.deepEqual(coach({ ...d, rallies: [padded] }), [])
+  const active = { ...padded, estimate: { play: [1, 1.65] } }
+  assert.deepEqual(coach({ ...d, rallies: [active] }), tips)
+  // Replaying the aftermath must not turn a handback into another live stroke.
+  const longer = { ...active, end: 5 }
+  assert.deepEqual(
+    coach({
+      ...d,
+      rallies: [longer],
+      events: [...d.events, [3, 1]],
+      shuttle: [...shuttle, [3, 0.4, 0.45, 0.89]],
+    }),
+    tips,
+  )
   assert.equal(tips[0].reviewed, false)
   assert.equal(tips[0].time, 1)
   assert.deepEqual(tips[0].shuttle, shuttle[0].slice(1, 3))
@@ -654,4 +720,304 @@ test("A measured overhead is shown once, stays with its hitter and disappears on
   }
   assert.deepEqual(coach(override), [])
   assert.equal(matchSelection("#loss-net", override), undefined)
+})
+
+function driftReport(sideView = false, far = false) {
+  const view = (x, y) => (sideView ? [y, 1 - x] : [x, y])
+  const projection = sideView ? [0, 1, 0, -1, 0, 1, 0, 0] : [1, 0, 0, 0, 1, 0, 0, 0]
+  const players = [],
+    projections = [],
+    shuttle = []
+  for (let k = -4; k <= 6; k++) {
+    const t = 1 + k / 10
+    const u = 0.3 - k * 0.035
+    const x = far ? 1 - u : u,
+      y = far ? 0.18 : 0.82
+    players.push([t, 0, ...view(x, y), x, y, 0.9])
+    players.push([t, 1, ...view(0.5, far ? 0.32 : 0.68), 0.5, far ? 0.32 : 0.68, 0.9])
+    projections.push([t, ...projection])
+  }
+  const impact = players.find((p) => p[0] === 1 && p[1] === 0)
+  for (let k = -4; k <= 5; k++) shuttle.push([1 + k / 30, impact[2] + k * 0.02, impact[3] - 0.12, 0.9])
+  return {
+    me: 0,
+    mate: 1,
+    players,
+    projections,
+    shuttle,
+    events: [[1, 0]],
+    rallies: [{ start: 0, end: 2, win: null, mine: null, serve: null }],
+  }
+}
+
+test("A measured recovery step survives a camera turn and change of ends without inventing a loss", () => {
+  for (const lateral of [false, true])
+    for (const far of [false, true]) {
+      const d = driftReport(lateral, far)
+      const tips = tactics(d, [0, 1], 4)
+      assert.equal(tips.length, 1)
+      const tip = tips[0]
+      assert.equal(tip.skill, "sideRecovery")
+      assert.equal(tip.flank, "left")
+      assert.equal(tip.index, 0)
+      assert.equal(tip.time, 1.1)
+      assert.deepEqual(tip.shuttle, d.shuttle.find((p) => p[0] === tip.time).slice(1, 3))
+      const axis = lateral ? 1 : 0
+      assert.ok(Math.abs(tip.to[axis] - 0.5) < Math.abs(tip.from[axis] - 0.5))
+      const a = analyze(d, tips)
+      assert.deepEqual(a.problems[0].ids, [0])
+      assert.equal(a.errors.size, 0)
+      assert.deepEqual(a.known, [])
+      d.rallies[0].win = false
+      const lost = analyze(d, tactics(d, [0, 1], 4))
+      assert.deepEqual(lost.problems[0].ids, [0])
+      assert.deepEqual(lost.unclassified, [0])
+    }
+})
+
+test("No footwork cue on a missing contact, predicted flight, track gap or an ambiguous partner", () => {
+  const d = driftReport()
+  for (const change of [
+    { events: [] },
+    { events: [[1, 1]] },
+    {
+      events: [
+        [1, 0],
+        [1.32, 2],
+      ],
+    },
+    { shuttle: [], flight: d.shuttle },
+    { projections: [] },
+    { players: d.players.filter((p) => p[0] < 1.15 || p[0] > 1.45) },
+    { players: d.players.filter((p) => p[1] !== 1) },
+    { rallies: [{ ...d.rallies[0], end: 1.2 }] },
+    { rallies: [{ ...d.rallies[0], review: { side: [0, 1], outcome: null } }] },
+  ])
+    assert.deepEqual(tactics({ ...d, ...change }, [0, 1], 4), [])
+})
+
+test("The reply can cancel a premature criticism of drift", () => {
+  const d = driftReport()
+  const more = []
+  for (let k = 1; k <= 4; k++) {
+    const t = 1.6 + k / 10
+    more.push(foot(t, 0.09 + 0.05 * k, 0.82), foot(t, 0.5, 0.68, 1), foot(t, 0.45, 0.22, 2))
+  }
+  d.players.push(...more)
+  d.events.push([1.95, 2])
+  assert.equal(
+    coach(d).some((t) => !t.positive),
+    false,
+  )
+  const pinned = {
+    ...d,
+    players: d.players.map((p) => (p[0] > 1.6 && p[1] === 0 ? foot(p[0], 0.09, 0.82) : p)),
+  }
+  assert.match(coach(pinned)[0].fact, /К ответу соперника/)
+  const covered = {
+    ...pinned,
+    events: [
+      [1, 0],
+      [1.92, 1],
+    ],
+  }
+  assert.equal(
+    coach(covered).some((t) => !t.positive),
+    false,
+  )
+})
+
+test("Pair rotation needs a real flight, both movements and a covering partner after the turn", () => {
+  const d = driftReport()
+  d.players = []
+  d.projections = []
+  d.events = []
+  d.shuttle = []
+  for (let k = 0; k <= 20; k++) {
+    const t = k / 10
+    const u = Math.min(1, k / 11)
+    d.players.push(foot(t, 0.48, 0.87 - 0.13 * u), foot(t, 0.82, 0.78 + 0.16 * u, 1))
+    d.projections.push([t, 1, 0, 0, 0, 1, 0, 0, 0])
+    d.shuttle.push([t, 0.3 + 0.2 * t, 0.23, 0.95], [t + 0.05, 0.31 + 0.2 * t, 0.24, 0.89])
+  }
+  const cue = coach(d)[0]
+  assert.equal(cue.positive, true)
+  assert.equal(cue.skill, "netFollow")
+  assert.ok(cue.to[1] < cue.from[1])
+  assert.deepEqual(coach({ ...d, shuttle: [] }), [])
+  assert.deepEqual(coach({ ...d, players: d.players.filter((p) => p[1] === 0 || p[0] < 0.7) }), [])
+  assert.deepEqual(coach({ ...d, rallies: [{ ...d.rallies[0], end: 0.9 }] }), [])
+})
+test("The back player can cover a forward rotation without a false contact or a future rally", () => {
+  const d = driftReport()
+  d.rallies[0].end = 2.5
+  d.events = []
+  d.players = []
+  d.shuttle = []
+  d.projections = []
+  for (let k = 0; k <= 25; k++) {
+    const t = k / 10
+    const u = Math.min(1, Math.max(0, (k - 8) / 10))
+    d.players.push(foot(t, 0.32, 0.685 + 0.028 * t), foot(t, 0.74, 0.85 - 0.21 * u, 1))
+    d.projections.push([t, 1, 0, 0, 0, 1, 0, 0, 0])
+    if (t >= 0.7 && t < 1.6)
+      d.shuttle.push([t, 0.3 + 0.2 * t, 0.23, 0.95], [t + 0.05, 0.31 + 0.2 * t, 0.24, 0.89])
+  }
+  const [tip] = coach(d)
+  assert.ok(tip.positive && tip.skill === "moveBack")
+  assert.ok(tip.to[1] > tip.from[1])
+  assert.deepEqual(coach({ ...d, rallies: [{ ...d.rallies[0], end: 1.55 }] }), [])
+})
+
+test("Only a measured wide step after the server's own delivery is a drill, never an assigned fault", () => {
+  for (const turn of [1, -1]) {
+    const row = { start: 0, end: 5, serve: true, mine: true, win: false, estimate: { play: [1, 3] } }
+    const d = { ...driftReport(), players: [], projections: [], events: [], shuttle: [], rallies: [row] }
+    for (let k = 0; k < 50; k++) {
+      const t = k / 10
+      const x = 0.5 - turn * 0.28 * Math.min(1, Math.max(0, t - 1.3))
+      d.players.push(foot(t, x, 0.5 + turn * 0.17), foot(t, 0.5, 0.5 + turn * 0.36, 1))
+      d.projections.push([t, 1, 0, 0, 0, 1, 0, 0, 0])
+      if (t >= 1.3 && t < 2)
+        d.shuttle.push([t, 0.8 - t * 0.2, 0.35, 0.8], [t + 0.05, 0.79 - t * 0.2, 0.36, 0.9])
+    }
+    const tips = coach(d)
+    assert.equal(tips.length, 1)
+    assert.equal(tips[0].skill, "serveBase")
+    assert.equal(tips[0].flank, "left")
+    assert.equal(tips[0].time, 1.3)
+    const stats = analyze(d, tips)
+    assert.deepEqual(stats.mine, [])
+    assert.deepEqual(stats.unclassified, [0])
+    assert.match(stats.problems[0].pattern, /вдоль сетки/)
+    const map = spatial(d, 0)
+    assert.equal(map.total, 20)
+    assert.equal(map.positions.get(0)[0][0], 1)
+    for (const change of [{ mine: false }, { serve: false }, { win: null }, { estimate: { play: [0, 4] } }])
+      assert.deepEqual(coach({ ...d, rallies: [{ ...row, ...change }] }), [])
+    assert.deepEqual(coach({ ...d, shuttle: [] }), [])
+    assert.deepEqual(coach({ ...d, players: d.players.filter((p) => p[1] === 0) }), [])
+  }
+})
+
+function highReceive(turn = 1, mirror = 1) {
+  const d = {
+    ...driftReport(),
+    players: [],
+    projections: [],
+    events: [],
+    shuttle: [],
+    flight: [],
+    rallies: [],
+  }
+  for (const [j, win] of [false, true].entries()) {
+    const start = 2 + j * 8,
+      stop = start + 2.55
+    const estimate = { server: 2, serve: false, win, play: [start, stop] }
+    d.rallies.push({ start: start - 1.6, end: stop + 2.5, win, serve: false, mine: false, estimate })
+    const receiver = 0.5 + mirror * 0.175,
+      server = 0.5 - mirror * 0.072
+    const other = 0.5 - turn * 0.19
+    for (let k = -10; k <= 28; k++) {
+      const t = start + k / 10
+      const u = Math.max(0, k / 10 - (win ? 0.1 : 0.64))
+      const z = 0.5 + turn * (0.23 + Math.min(0.13, u * 0.12))
+      d.players.push(
+        foot(t, receiver, z),
+        foot(t, 0.5 - mirror * 0.18, 0.5 + turn * 0.35, 1),
+        foot(t, server, other, 2),
+      )
+      d.projections.push([t, 1, 0, 0, 0, 1, 0, 0, 0])
+    }
+    for (let k = 0; k < 12; k++)
+      d.shuttle.push([start + k / 30, server + mirror * k * 0.009, other - 0.095 - k * 0.015, 0.88])
+  }
+  return d
+}
+
+test("A high receive compares the player's first movement on both ends without inventing a fault", () => {
+  for (const turn of [-1, 1])
+    for (const mirror of [-1, 1]) {
+      const d = highReceive(turn, mirror)
+      const tips = coach(d)
+      assert.equal(tips.length, 2)
+      assert.deepEqual(
+        tips.map((t) => [t.index, t.time, t.player, t.skill, t.positive]),
+        [
+          [0, 2, 0, "receiveStep", false],
+          [1, 10, 0, "receiveStep", true],
+        ],
+      )
+      assert.ok(tips.every((t) => (t.to[1] - t.from[1]) * turn > 0))
+      assert.deepEqual(tips[0].shuttle, d.shuttle[0].slice(1, 3))
+      assert.equal(tips[0].earlierReceive, tips[1].index)
+      assert.equal(tips[1].earlierReceive, undefined)
+      const stats = analyze(d, tips)
+      assert.deepEqual(stats.mine, [])
+      assert.deepEqual(stats.unclassified, [0])
+      assert.equal(stats.problems[0].skill, "receiveStep")
+      assert.equal(stats.strengths.length, 1)
+      assert.match(stats.problems[0].pattern, /На высокой подаче/)
+      // A changed result also removes the comparison from the other point.
+      d.rallies[1].win = false
+      const plain = coach(d)
+      assert.equal(plain.length, 1)
+      assert.equal(plain[0].earlierReceive, undefined)
+      assert.doesNotMatch(plain[0].fact, /№/)
+    }
+})
+
+test("Service order, a low flight or a retreat alone cannot select a receiver", () => {
+  function noAdvice(change) {
+    const d = highReceive()
+    d.rallies = d.rallies.slice(0, 1)
+    change(d, d.rallies[0])
+    assert.ok(!coach(d).some((t) => t.skill === "receiveStep"))
+  }
+  noAdvice((d, row) => {
+    row.serve = true
+  })
+  noAdvice((d, row) => {
+    row.estimate.server = 1
+  })
+  noAdvice((d, row) => {
+    row.estimate.server = null
+  })
+  noAdvice((d, row) => {
+    row.win = null
+  })
+  noAdvice((d, row) => {
+    row.end = 8
+    row.estimate.play[1] = 7.5
+  })
+  noAdvice((d) => {
+    d.shuttle.splice(3, 5)
+  })
+  noAdvice((d) => {
+    d.shuttle.forEach((p) => {
+      p[2] = 0.2
+    })
+  })
+  noAdvice((d) => {
+    d.shuttle.forEach((p) => {
+      p[1] += 0.3
+    })
+  })
+  noAdvice((d) => {
+    d.players = d.players.filter((p) => p[1] !== 1)
+  })
+  noAdvice((d) => {
+    d.players = d.players.filter((p) => p[1] !== 0 || Math.abs(p[0] - 2.8) > 0.25)
+  })
+  noAdvice((d) => {
+    d.players.forEach((p) => {
+      if (p[1] === 2) p[2] = p[4] = 0.57
+    })
+  })
+  noAdvice((d) => {
+    d.events = [[2.45, 1]]
+  })
+  noAdvice((d) => {
+    d.projections = []
+  })
 })

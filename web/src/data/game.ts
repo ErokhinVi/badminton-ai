@@ -34,6 +34,11 @@ export type Skill =
   | "attack"
   | "intercept"
   | "moveBack"
+  | "sideRecovery"
+  | "rearRecovery"
+  | "netFollow"
+  | "serveBase"
+  | "receiveStep"
 
 export type Cue = {
   time: number
@@ -65,7 +70,9 @@ export type Estimate = {
   server: number | null
   serve: boolean | null
   game: number
-  source: "service" | "landing" | "review" | null
+  source: "service" | "landing" | "board" | "finish" | "handoff" | "formation" | "out" | "review" | null
+  withheld?: "repeat" | "cut" | "last"
+  play?: [number, number]
 }
 export type Rally = {
   estimate?: Estimate
@@ -79,6 +86,23 @@ export type Rally = {
   hits: number | null
   game: number
 }
+
+// Playback includes the setup and reaction. Keep these out of the court map and totals.
+export function inPlay(row: Rally): Rally {
+  const play = row.estimate?.play
+  return play && row.start <= play[0] && play[0] < play[1] && play[1] <= row.end
+    ? { ...row, start: play[0], end: play[1] }
+    : row
+}
+
+export function hitCount(events: ReportData["events"], row: Rally, original: Rally) {
+  // Match server.scoring.count_hits. Manual trims replace automatic bounds.
+  const playing = original.start === row.start && original.end === row.end ? inPlay(row) : row
+  const from = Math.max(row.start, playing.start - 2 / 30)
+  const to = Math.min(row.end, playing.end + 2 / 30)
+  return slice(events, from, to).length || null
+}
+
 export type WristFrame = [number, XY | null, XY | null, XY, number]
 export type Repetition = {
   start: number
@@ -125,6 +149,7 @@ export type Advice = {
 }
 export type ReportData = {
   practice?: Practice
+  warmupOnly?: boolean
   silent?: boolean
   edited?: boolean
   viewports?: [number, number, number][]
