@@ -30,6 +30,10 @@ try {
       mediaRequests.push(path)
   })
   // On first visit only the wordmark is visible. A tap skips the initial transition.
+  // Don't race the auto-dismiss timer when the browser is busy between assertions.
+  const start = Date.now()
+  await page.clock.install({ time: new Date(start) })
+  await page.clock.pauseAt(new Date(start + 60_000))
   await page.goto("/", { waitUntil: "domcontentloaded" })
   const mark = page.locator(".mainMark")
   const entry = page.locator(".logoBackdrop")
@@ -48,6 +52,9 @@ try {
   )
   assert.equal(await page.locator(".heroFilm, .lead, .intro").count(), 0)
   assert.deepEqual(mediaRequests, [])
+  await page.waitForFunction(() => sessionStorage.getItem("potok-welcome") === "seen", null, {
+    polling: 50,
+  })
   await entry.tap()
   await entry.waitFor({ state: "detached" })
   await page.locator(".report").waitFor()
@@ -61,6 +68,7 @@ try {
   await page.reload({ waitUntil: "domcontentloaded" })
   await entry.waitFor()
   assert.equal(await mark.count(), 1)
+  await page.clock.resume()
   await entry.waitFor({ state: "detached", timeout: 5000 })
   await page.waitForFunction(() => !document.documentElement.hasAttribute("data-entry"))
   assert.equal(await mark.innerText(), "Поток")
