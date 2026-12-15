@@ -219,3 +219,91 @@ def recover(report, path, duration, aspect, progress, *, wrists=()):
     extra = compatible(_additions(report, measured, aspect, wrists), track, aspect=aspect)
     if extra:
         report["flight"] = sorted([*report.get("flight", []), *extra])
+
+
+def _nearby(points, leg):
+    for t, x, y, _ in (leg[0], leg[-1]):
+        for u, a, b, q in _part(points, t - 0.14, t + 0.14):
+            if q >= 0.31 and hypot((a - x) * 512, (b - y) * 288) <= 4 + 1600 * abs(u - t):
+                return True
+    return False
+
+
+def _centered(leg, anchors, centers):
+    """Refine the position along a blur streak, after the flight is confirmed."""
+    for i, point in enumerate(leg):
+        t, x, y, q = point
+        target = centers.get((t, x, y)) if centers else None
+        if target is None:
+            yield point
+            continue
+        neighbors = leg[max(0, i - 1) : i] + leg[i + 1 : i + 2]
+        if not neighbors:
+            neighbors = _part(anchors, t - 0.055, t + 0.055)
+        dx, dy = (target[0] - x) * 512, (target[1] - y) * 288
+        shift = hypot(dx, dy)
+        # Limit the adjustment to the same peak's neighborhood and at
+        # most half a frame's travel. Don't follow a crossing player.
+        limit = 0.0
+        for u, a, b, _ in neighbors:
+            if abs(u - t) > 0.055:
+                continue
+            vx, vy = (a - x) * 512, (b - y) * 288
+            length = hypot(vx, vy)
+            if abs(dx * vx + dy * vy) > 0.8 * length * shift:
+                limit = max(limit, min(4.0, 0.5 * length))
+        if not limit:
+            yield point
+            continue
+        ratio = min(1.0, limit / shift)
+        yield [t, round(x + ratio * (target[0] - x), 6), round(y + ratio * (target[1] - y), 6), q]
+
+
+def _unclear_hand(p, wrists):
+    """A weak endpoint coinciding with the wrist can be the racket grip."""
+    t, x, y, q = p
+    return q < 0.6 and any(
+        hypot((u - x) * 512, (v - y) * 288) < 10 for _, _, u, v in _part(wrists, t - 0.055, t + 0.055)
+    )
+
+
+def supplement(report, arcs, court, hidden, aspect, wrists=(), centers=None):
+    """Recheck faint, moving peaks against the final replay windows only.
+
+    The stricter detector remains the sole input to scoring, coaching and
+    event timing. Reuse its footage and keep these points separate.
+    """
+    from .flight import restore
+
+    if not arcs or not court or not report.get("players"):
+        return
+    track = sorted([*report["shuttle"], *report.get("flight", [])])
+    spans = []
+    for r in report["rallies"]:
+        play = r.get("play") or (r.get("estimate") or {}).get("play")
+        spans.append(play or (r["start"], r["end"]))
+    fresh = restore(arcs, track, report["players"], spans, court, hidden, report.get("viewports", ()), aspect)
+    extra = []
+    for a, b in spans:
+        active = _part(track, a, b)
+        points = [
+            p
+            for p in _part(fresh, a, b)
+            if p[0] < b and p[3] >= 0.31 and not _part(track, p[0] - 0.009, p[0] + 0.009)
+        ]
+        start = 0
+        for i, p in enumerate(points):
+            if i + 1 < len(points) and points[i + 1][0] - p[0] <= 0.09:
+                continue
+            leg = points[start : i + 1]
+            start = i + 1
+            if _unclear_hand(leg[0], wrists):
+                leg = leg[1:]
+            if leg and _unclear_hand(leg[-1], wrists):
+                leg = leg[:-1]
+            if not leg or len(leg) == 1 and leg[0][3] < 0.45:
+                continue
+            if _nearby(active, leg) or _supported(report, leg, aspect, wrists):
+                extra.extend(_centered(leg, active, centers))
+    if extra:
+        report["replayTrack"] = extra

@@ -156,6 +156,37 @@ def _late_change(before, later):
     return bool(side)
 
 
+def _settled_change(times, cards, last, expected):
+    """Check that the old pair of glyphs did not reappear after a supposed flip.
+
+    A swinging board can distort a single digit for several frames. Compare
+    pairs of views with a nearly identical second field as a control.
+    """
+    if expected is None:
+        return None
+    before = cards[(times >= last.t - 2.6) & (times <= max(last.t + 0.75, last.end - 0.7))]
+    later = (times >= last.end + 1) & (times <= last.end + 12)
+    after = cards[later]
+    if min(len(before), len(after)) < 4:
+        return None
+    prior = before[:: max(1, len(before) // 48)]
+    diffs = [1 - prior[:, i] @ after[:, i].T for i in (0, 1)]
+    unchanged = ((diffs[0] < 0.035) & (diffs[1] < 0.035)).any(axis=0)
+    # Only observations beyond the last clear view of the old score count.
+    returned = np.flatnonzero(unchanged)
+    start = returned[-1] + 1 if len(returned) else 0
+    stable = []
+    for side in (0, 1):
+        changed, fixed = diffs[side], diffs[1 - side]
+        clear = (fixed < 0.035) & (changed > 0.05) & ((changed - fixed) > 0.025)
+        support = clear.sum(axis=0) >= 3
+        support[:start] = False
+        if support.sum() < 4 or np.ptp(times[later][support]) < 0.45:
+            continue
+        stable.append(bool(side))
+    return expected if stable == [expected] else None
+
+
 def _opening_change(early, target, side):
     """Match one clear flip across a pan with the unchanged card as a control."""
     if len(early) < 8:
@@ -268,7 +299,11 @@ class ScoreCards:
         votes = [
             change == b.near
             for a, b, change in zip(game, game[1:], changes)
-            if change is not None and b.near is not None and a.home == b.home and a.source == "service"
+            if change is not None
+            and b.near is not None
+            and not b.disputed
+            and a.home == b.home
+            and a.source == "service"
         ]
         if not votes or max(votes.count(True), votes.count(False)) < 0.85 * len(votes):
             return
@@ -314,6 +349,7 @@ class ScoreCards:
         change = changes[-1]
         if change is None:
             change = _late_change(views[-2], cards[(times >= end + 1.0) & (times < end + 12.0)])
+        change = _settled_change(times, cards, game[-1], change)
         # On a very short clip we need the same card to turn twice.
         if change is not None and (
             len(votes) >= 3 or (changes[-2] == change and game[-2].source == "service")

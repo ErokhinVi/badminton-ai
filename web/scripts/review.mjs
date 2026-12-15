@@ -157,15 +157,19 @@ try {
   await ui(".courtExplore").waitFor()
   assert.equal(await btn("Статистика").getAttribute("aria-pressed"), "true")
   assert.equal(await ui(".mapFrame").count(), 1)
-  await ui(".lessonLinks button").first().click()
+  // Watch the short lead-in while the player mounts. Waiting for the rail
+  // first can miss the whole interval on a busy machine.
+  await Promise.all([
+    page.waitForFunction(() => {
+      const v = document.querySelector(".movie video")
+      return v && !v.paused && v.currentTime > 18.9 && v.currentTime < 20.5
+    }),
+    ui(".lessonLinks button").first().click(),
+  ])
   await page.waitForURL(/#example$/)
   await ready()
   await ui(".pickedList").waitFor()
   assert.equal(await ui(".rallies button").count(), 1)
-  await page.waitForFunction(() => {
-    const v = document.querySelector(".movie video")
-    return !v.paused && v.currentTime > 18.9 && v.currentTime < 20.5
-  })
   await ui(".coachGuide").waitFor()
   assert.ok(await video.evaluate((v) => v.paused && Math.abs(v.currentTime - 21.2) < 0.022))
   await btn("Статистика").click()

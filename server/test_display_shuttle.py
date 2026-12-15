@@ -2,7 +2,7 @@ import sys
 from copy import deepcopy
 from types import SimpleNamespace
 
-from server import analysis
+from server import analysis, shuttle
 
 
 def flight():
@@ -51,7 +51,12 @@ def test_trimming_only_affects_display_after_rallies_and_contacts(monkeypatch):
     points = flight()
     original = deepcopy(points)
     monkeypatch.setitem(sys.modules, "server.players", SimpleNamespace(track=None))
-    monkeypatch.setitem(sys.modules, "server.shuttle", SimpleNamespace(track=lambda *a, **k: points))
+
+    def track(*args, **kwargs):
+        assert kwargs["replay"] is None
+        return points
+
+    monkeypatch.setattr(shuttle, "track", track)
     video = SimpleNamespace(get=lambda prop: 30, release=lambda: None)
     monkeypatch.setattr(analysis.cv2, "VideoCapture", lambda _: video)
     monkeypatch.setattr(analysis, "peaks", lambda _: [])

@@ -234,6 +234,18 @@ test("Secondary evidence only fills gaps and remains separate from the detector 
   assert.equal(playbackPath({ shuttle }), shuttle)
 })
 
+test("Secondary replay peaks stay out of coaching and cannot override stronger measurements", () => {
+  const shuttle = [pt(0, 0.3), pt(3, 0.4)]
+  const flight = [pt(2, 0.36)]
+  const replayTrack = [pt(2, 0.99), pt(1, 0.34), pt(0, 0.9)]
+  const report = { shuttle, flight, replayTrack }
+  assert.deepEqual(playbackPath(report), [shuttle[0], flight[0], shuttle[1]])
+  assert.deepEqual(playbackPath(report, replayTrack), [shuttle[0], replayTrack[1], flight[0], shuttle[1]])
+  assert.equal(playbackPath({ shuttle }, []), shuttle)
+  assert.equal(playbackPath({ shuttle }, replayTrack).length, 4)
+  assert.equal(replayTrack[0][1], 0.99)
+})
+
 test("Continue a visible arc through a brief occlusion only when both sides agree", () => {
   const arc = [0, 1, 2, 11, 12, 13].map((i) => pt(i, 0.22 + i * 0.013, 0.27 + (i - 6) ** 2 * 0.0004))
   assert.equal(flightAt(arc, 0.23, window)?.estimated, true)

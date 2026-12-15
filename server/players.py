@@ -15,6 +15,7 @@ from .player_model import calibration
 from .player_model.camera import Camera, homography, project
 from .player_model.court import find_corners
 from .player_model.distant import far_end
+from .player_model.pairs import PairReview
 from .player_model.pose import Person, model, people, people_batch
 from .player_model.uniform import KitChange
 from .video import open_video, prefetch
@@ -318,7 +319,9 @@ class _Support:
         return [row for row in self.rows if counts[row[1]] >= 3]
 
 
-def _associate(tracks, t, found, alignment, matrix, aspect, rows, wrists, ends=None, support=None):
+def _associate(
+    tracks, t, found, alignment, matrix, aspect, rows, wrists, ends=None, support=None, review=None
+):
     observations = _observations(found, alignment, matrix)
     if not observations or (ends and ends.changing(tracks, t, observations)):
         return
@@ -360,10 +363,16 @@ def _associate(tracks, t, found, alignment, matrix, aspect, rows, wrists, ends=N
         track.update(t, obs)
         used.add(j)
         rows.append(_sample(t, i, obs))
+        if review is not None:
+            review.add(rows[-1], obs)
         if wrists is not None:
             wrists.extend([t, int(i), *xy] for xy in obs.person.wrists)
     if support is not None:
         support.add(t, observations, used)
+    if review is not None:
+        for j, obs in enumerate(observations):
+            if j not in used:
+                review.add(_sample(t, -1, obs), obs)
 
 
 def _weak_edge(row):
@@ -563,6 +572,7 @@ def track(
     earlier, rows = [], []
     frames = {at: np.eye(3)} if projections is not None else None
     anonymous = _Support(len(players) // 2) if support is not None else None
+    review = PairReview() if len(players) == 4 else None
     with _video(path) as reader:
         reference = _frame(reader, at)
         aspect = reference.shape[1] / reference.shape[0]
@@ -574,7 +584,7 @@ def track(
         sides = [track.side for track in forward]
         backward = [_Track(mark, at, matrix) for mark in players]
         forward_ends, backward_ends = _Ends(), _Ends()
-        _associate(forward, at, origins, np.eye(3), matrix, aspect, rows, wrists)
+        _associate(forward, at, origins, np.eye(3), matrix, aspect, rows, wrists, review=review)
         _associate(backward, at, origins, np.eye(3), matrix, aspect, [], None)
         reader.set(cv2.CAP_PROP_POS_FRAMES, 0)
         fps = reader.get(cv2.CAP_PROP_FPS)
@@ -619,12 +629,13 @@ def track(
                             wrists,
                             forward_ends,
                             anonymous,
+                            review,
                         )
     for i, sample in enumerate(reversed(earlier)):
         if time.monotonic() - tick >= 0.6:
             progress(0.96 + 0.04 * i / len(earlier))
             tick = time.monotonic()
-        _associate(backward, *sample, matrix, aspect, rows, wrists, backward_ends, anonymous)
+        _associate(backward, *sample, matrix, aspect, rows, wrists, backward_ends, anonymous, review)
     for data in (rows, wrists, anonymous.rows if anonymous else None):
         if data is not None:
             forward_ends.discard_transitions(data, at)
@@ -635,6 +646,10 @@ def track(
     if motion is not None:
         motion.extend(_anonymous_motion(rows, support or []))
     _filter_identities(rows, wrists, sides, at, forward_ends.changes + backward_ends.changes)
+    # Corrections apply to named tracks and hands only. Preserve anonymous
+    # movements and their sampling cadence for rally detection.
+    if review is not None:
+        review.apply(rows, wrists, sides, at, aspect)
     if projections is not None:
         projections.extend(_court_frames(matrix, frames, rows))
     progress(1.0)

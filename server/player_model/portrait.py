@@ -26,19 +26,52 @@ def features(frame):
     return np.float32([p.pt for p in points]) / [w, h] if points else np.empty((0, 2)), desc
 
 
+def _nearest(query, reference, device):
+    """Two nearest SIFT descriptors. Ordinary SIFT stores integer bins in float32."""
+    import torch
+
+    first = torch.as_tensor(query, device=device)
+    second = torch.as_tensor(reference, device=device)
+    # Row-wise squared Euclidean distances. Reuse the matrix in place.
+    distances = first @ second.T
+    distances.mul_(-2).add_((first * first).sum(1, keepdim=True)).add_((second * second).sum(1))
+    costs, order = distances.topk(2, largest=False)
+    # Keep the ratio test in the same precision as OpenCV's DMatch.distance.
+    values = costs.clamp_min_(0).sqrt_().cpu().numpy().astype(np.float64)
+    keep = np.flatnonzero(values[:, 0] < 0.79 * values[:, 1])
+    return keep, order[:, 0].cpu().numpy()[keep]
+
+
+def _matches(query, reference):
+    """Use the tracker's existing CUDA session for large registrations only."""
+    # The upper bound keeps scratch space below 16 MiB per matrix. Skip
+    # device initialization when invoked by a standalone calibration tool.
+    if 256**2 <= len(query) * len(reference) <= 2048**2:
+        import torch
+
+        if torch.cuda.is_initialized():
+            try:
+                return _nearest(query, reference, "cuda")
+            except torch.cuda.OutOfMemoryError:
+                pass
+    matches = cv2.BFMatcher().knnMatch(query, reference, k=2)
+    kept = [(a.queryIdx, a.trainIdx) for a, b in matches if a.distance < 0.79 * b.distance]
+    return np.asarray(kept, dtype=np.intp).reshape(-1, 2).T
+
+
 def align(anchor, active):
     """Match fixed scene detail and require evidence below the horizon."""
     p, f = anchor
     q, g = active
     if f is None or g is None or min(len(f), len(g)) < 20:
         return None
-    matches = [a for a, b in cv2.BFMatcher().knnMatch(g, f, k=2) if a.distance < 0.79 * b.distance]
-    if len(matches) < 20:
+    moving, fixed = _matches(g, f)
+    if len(moving) < 20:
         return None
-    source = q[[m.queryIdx for m in matches]]
-    dest = p[[m.trainIdx for m in matches]]
+    source = q[moving]
+    dest = p[fixed]
     transform, mask = cv2.findHomography(source, dest, cv2.RANSAC, 0.0045)
-    if transform is None or mask is None or mask.sum() < max(20, len(matches) * 0.28):
+    if transform is None or mask is None or mask.sum() < max(20, len(moving) * 0.28):
         return None
     marks = source[mask.reshape(-1) > 0]
     floor = marks[marks[:, 1] > 0.47]

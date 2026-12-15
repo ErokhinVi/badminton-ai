@@ -6,6 +6,7 @@ import numpy as np
 
 from . import scoring
 from .serve_detection import Service, confirm_servers, detect, replay_ends
+from .service_breaks import interrupted, suspect
 from .service_finish import confirm_last, local_flights, point_end, restore_flights
 from .service_gaps import leading_exchange
 from .service_gaps import recover as recover_serves
@@ -337,8 +338,13 @@ def _decide(report, m, services, duration, cards, path=None) -> bool:
     _bridge_change(services, m)
     even = not _reflected(services)
     _games(services, even)
-    activity = None
+    for index in suspect(services):
+        services[index].disputed = True
+    activity = poses = None
     for i, (a, b) in enumerate(pairwise(services)):
+        if b.disputed:
+            a.withheld = "server"
+            continue
         if a.repeated or b.serving is None:
             continue
         if a.serving == b.serving and a.box is not None and a.box == b.box and a.game == b.game:
@@ -350,10 +356,16 @@ def _decide(report, m, services, duration, cards, path=None) -> bool:
             # Possible let or missing launch. The next server cannot resolve this.
             a.repeated = True
             continue
-        if b.t - a.end >= 22 and activity is None:
-            activity = (avg(m.play, 0, 2) * avg(m.pace, 0, 2), launches(m).raw)
+        pause = b.t - a.end
+        if pause >= 6 and poses is None:
+            poses = launches(m)
+        if pause >= 22 and activity is None:
+            activity = (avg(m.play, 0, 2) * avg(m.pace, 0, 2), poses.raw)
         next_service = services[i + 2] if i + 2 < len(services) else None
         if _continuous(a, b, m, activity, next_service, even):
+            if interrupted(services, i, m, poses):
+                a.withheld = "gap"
+                continue
             a.win = b.serving
             a.source = "service"
     last = services[-1]
@@ -564,6 +576,8 @@ def _write(report, services, own, duration):
             # point. A repeated formation can also mean a missed exchange.
             if s.repeated:
                 observations[-1]["withheld"] = "repeat"
+            elif s.withheld:
+                observations[-1]["withheld"] = s.withheld
             elif s is services[-1]:
                 observations[-1]["withheld"] = "cut" if s.end >= duration - 0.1 else "last"
     report["rallies"] = rows

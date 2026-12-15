@@ -90,7 +90,109 @@ def _neighbor_brightness(gray, motion, x, y):
     return int(gray[y - 3 : y + 4, x - 3 : x + 4].max())
 
 
-def _visible(images, candidates):
+def _streak(delta, x, y):
+    """Estimate the middle of one continuous motion streak, never through an edge."""
+    r = 19
+    if x < r or y < r or x >= delta.shape[1] - r or y >= delta.shape[0] - r:
+        return
+    img = delta[y - r : y + r + 1, x - r : x + r + 1]
+    near = img[r - 3 : r + 4, r - 3 : r + 4].max()
+    if near < 18:
+        return
+    mask = cv2.inRange(img, max(12, int(0.30 * near)), 255)
+    _, labels, stats, centers = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    near = labels[r - 2 : r + 3, r - 2 : r + 3]
+    used = np.unique(near[near != 0])
+    if len(used) != 1:
+        return
+    k = int(used[0])
+    a, b, w, h, area = stats[k].tolist()
+    if not 8 <= area <= 100 or min(a, b) < 1 or a + w > 2 * r or b + h > 2 * r:
+        return
+    moments = cv2.moments((labels == k).astype(np.uint8))
+    u, v, z = map(moments.get, ["mu20", "mu02", "mu11"])
+    diff = hypot(u - v, 2 * z)
+    major = np.sqrt(6 * (u + v + diff) / area)
+    minor = np.sqrt(6 * max(0.0, u + v - diff) / area)
+    dx, dy = (centers[k] - r).tolist()
+    shift = hypot(dx, dy)
+    if not 6 < major < 24 or minor * 2 > major or not 2.5 < shift < 0.60 * major:
+        return
+    return round(x + dx), round(y + dy)
+
+
+def _replay_peaks(gray, i, peaks, visible, centers=None):
+    """Keep faint peaks that pass a longer temporal test, for playback only."""
+    if not peaks:
+        return []
+    moving = {(x, y) for x, y, _, moved in visible if moved}
+    flash = None
+    if 4 <= i < len(gray) - 4:
+        # A shuttle crossing a painted line can have low spatial contrast.
+        # Compare with *both* neighboring views. Reject cuts and camera pans.
+        before, after = gray[i - 4], gray[i + 4]
+        brighter = cv2.subtract(gray[i], cv2.max(before, after))
+        change = cv2.addWeighted(brighter, 1, cv2.absdiff(before, after), -0.4, 0)
+        if cv2.countNonZero(cv2.inRange(change, 15, 255)) <= 0.04 * change.size:
+            flash = change
+    result = []
+    for score, x, y in sorted(peaks, reverse=True):
+        if not (1 <= x < WIDTH - 1 and 1 <= y < HEIGHT - 1):
+            continue
+        if any(hypot(a - x, b - y) < 4 for a, b, *_ in result):
+            continue
+        if (x, y) not in moving and (
+            flash is None or flash[max(0, y - 3) : y + 4, max(0, x - 3) : x + 4].max() < 15
+        ):
+            continue
+        if centers is not None and flash is not None:
+            center = _streak(flash, x, y)
+            if center is not None:
+                centers[x, y] = center
+        result.append((x, y, score, True))
+    return result
+
+
+def _replay_legs(frames, stamps, margins, cancelled):
+    """A secondary observation must travel along the same leg for at least five frames."""
+    paths = []
+    for i, current in enumerate(frames[:-1]):
+        if cancelled.is_set():
+            return
+        for a in current:
+            for b in frames[i + 1]:
+                if not 1.5 < hypot(b.x - a.x, b.y - a.y) < 52:
+                    continue
+                leg = _follow(a, b, frames)
+                if len(leg) >= 5:
+                    candidate(leg, paths)
+    yield from alternatives(paths, stamps, margins)
+
+
+class Replay:
+    """Optional playback data. Keep blur corrections out of trajectory selection."""
+
+    def __init__(self):
+        self.arcs = []
+        self.centers = {}
+
+    def collect(self, candidates, stamps, margins, cancelled, cut):
+        mx, my, sx, sy = transform(margins)
+
+        def project(x, y):
+            return round(mx + sx * (x + 0.5) / WIDTH, 6), round(my + sy * (y + 0.5) / HEIGHT, 6)
+
+        frames = []
+        for i, (peaks, offsets) in enumerate(candidates):
+            frames.append([Peak(i, *p) for p in peaks])
+            for origin, target in offsets.items():
+                self.centers[round(stamps[i], 5), *project(*origin)] = project(*target)
+        for leg in _replay_legs(frames, stamps, margins, cancelled):
+            if not cut or leg.points[0][0] >= stamps[0] + 0.1:
+                self.arcs.append(leg)
+
+
+def _visible(images, candidates, replay=None):
     gray = [cv2.cvtColor(image, cv2.COLOR_RGB2GRAY) for image in images]
     small = [cv2.resize(g, (WIDTH // 2, HEIGHT // 2)) for g in gray]
     motion = [_camera_motion(a, b) for a, b in zip(small, small[2:])]
@@ -129,6 +231,10 @@ def _visible(images, candidates):
             if len(accepted) == 8:
                 break
         result.append(accepted)
+        if replay is not None:
+            centers = {}
+            secondary = _replay_peaks(gray, i, peaks, accepted, centers)
+            replay.append((secondary, centers))
     return result
 
 
@@ -383,7 +489,7 @@ def _blocks(samples):
     yield from batched(samples, BLOCK)
 
 
-def _segment(model, samples, total, update, cancelled):
+def _segment(model, samples, total, update, cancelled, replay=None):
     """Keep the background image, optical flow and windows in one camera view."""
     stamps, frames, images = [], [], []
     normalized = (0.0, 0.0, 0.0, 0.0)
@@ -399,12 +505,17 @@ def _segment(model, samples, total, update, cancelled):
         candidates = _heatmap_peaks(model, images, cancelled)
         if cancelled.is_set():
             break
-        visible = _visible(images, candidates)
+        secondary = [] if replay is not None else None
+        visible = (
+            _visible(images, candidates) if secondary is None else _visible(images, candidates, secondary)
+        )
         # Adjacent blocks share one window. Each output frame belongs to exactly one.
         start = STRIDE if frames else 0
         stop = size if last else size - STRIDE
         for peaks in visible[start:stop]:
             frames.append([Peak(len(frames), *p) for p in peaks])
+        if secondary is not None:
+            replay.extend(secondary[start:stop])
         update(0.96 * min(1.0, index / total))
         if last:
             break
@@ -412,7 +523,9 @@ def _segment(model, samples, total, update, cancelled):
     return frames, stamps, normalized
 
 
-def _analyze(path, court, players, update, cancelled, viewports=None, fragments=None, evidence=None):
+def _analyze(
+    path, court, players, update, cancelled, viewports=None, fragments=None, evidence=None, replay=None
+):
     model = load_model(install(cancelled))
     video = open_video(path)
     result = []
@@ -425,7 +538,8 @@ def _analyze(path, court, players, update, cancelled, viewports=None, fragments=
         sample_duration = max(1, round(fps / 30)) / fps
         with prefetch(_blocks(_prepared(video, fps, cancelled))) as groups:
             for margins, samples in groupby(chain.from_iterable(groups), key=itemgetter(0)):
-                frames, stamps, normalized = _segment(model, samples, total, update, cancelled)
+                secondary = [] if replay is not None else None
+                frames, stamps, normalized = _segment(model, samples, total, update, cancelled, secondary)
                 if cancelled.is_set():
                     return []
                 # The playback zoom is centred. Off-centre insets are for
@@ -439,6 +553,8 @@ def _analyze(path, court, players, update, cancelled, viewports=None, fragments=
                         ]
                     )
                 points = _flights(frames, stamps, court, players, cancelled, normalized, fragments, evidence)
+                if secondary is not None:
+                    replay.collect(secondary, stamps, normalized, cancelled, seen)
                 if seen:
                     # Leave an explicit gap so the downstream velocity estimator
                     # cannot connect points from opposite sides of a rotation.
@@ -460,6 +576,7 @@ def track(
     viewports=None,
     fragments=None,
     evidence=None,
+    replay=None,
 ) -> list[list[float]]:
     """Return [seconds, normalized x, normalized y, heatmap score] in time order.
 
@@ -481,6 +598,8 @@ def track(
             options["fragments"] = fragments
         if evidence is not None:
             options["evidence"] = evidence
+        if replay is not None:
+            options["replay"] = replay
         job = pool.submit(_analyze, path, court, players or [], update, cancelled, **options)
         try:
             while not wait([job], timeout=0.6).done:

@@ -45,10 +45,12 @@ class Service:
     repeated: bool = False
     from_wrist: bool = False  # upward flight starts at a stationary player's hand
     play_end: float | None = None  # exclude the reaction shot from playing time
+    disputed: bool = False  # keep the play window even when the serving end is uncertain
+    withheld: str | None = None
 
     @property
     def serving(self):
-        if self.near is not None and self.home is not None:
+        if not self.disputed and self.near is not None and self.home is not None:
             return self.near == self.home
         return None
 

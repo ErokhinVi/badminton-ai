@@ -742,11 +742,13 @@ def analyze(path, config, progress):
     from .flight import complete_flights, restore
     from .players import track as track_people
     from .replay_flights import recover as replay_flights
+    from .replay_flights import supplement
     from .score_review import refine_score
     from .scoring import apply_estimates, match_opening, service_windows
     from .service_motion import ServiceObservations
     from .service_sequence import frame_replays
     from .service_sequence import refine as refine_sequence
+    from .shuttle import Replay
     from .shuttle import track as track_shuttle
 
     # Reserve visible progress for the selective second pass. Its cost
@@ -787,6 +789,7 @@ def analyze(path, config, progress):
     start = 0.4 if config["players"] else 0.01
     progress(start, "Ищем волан")
     viewports, fragments, evidence = [], [], []
+    replay = Replay() if config["players"] and config["corners"] else None
     shuttle = track_shuttle(
         path,
         lambda p: progress(start + (0.94 - start) * p, "Отслеживаем волан"),
@@ -795,6 +798,7 @@ def analyze(path, config, progress):
         viewports=viewports,
         fragments=fragments if wrists else None,
         evidence=evidence,
+        replay=replay,
     )
     shuttle.sort(key=lambda p: p[0])
     if projections and (viewports or shuttle):
@@ -933,6 +937,8 @@ def analyze(path, config, progress):
             wrists=wrists,
         )
         frame_replays(report, duration)
+    if replay is not None:
+        supplement(report, replay.arcs, config["corners"], hidden, aspect, wrists, replay.centers)
     notify(0.997, "Собираем отчет")
     report["summary"] = summarize(report)
     return report

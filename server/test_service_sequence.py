@@ -1243,3 +1243,22 @@ def test_a_possible_let_never_disappears_even_without_a_point(evidence):
     else:
         getattr(m, evidence)[3 * HZ, 2] = 1
     assert not sequence._waiting(s, nxt, m, d)
+
+
+@pytest.mark.parametrize("reason", ["gap", "server"])
+def test_service_uncertainty_survives_a_player_change(reason):
+    report, _ = doubles()
+    turns = [service(4), service(11), service(18)]
+    turns[0].withheld = reason
+    turns[1].disputed = reason == "server"
+    turns[1].play_end = turns[1].end - 0.25
+    turns[1].win, turns[1].source = True, "service"
+    sequence._write(report, turns, (0, 1), 21)
+    for team in [(0, 1), (2, 3)]:
+        scoring.select_player(report, *team)
+        first, second, _ = [r["estimate"] for r in report["rallies"]]
+        assert first["withheld"] == reason
+        assert first["win"] is first["source"] is None
+        assert second["win"] is (team[0] == 0) and "play" in second
+        if reason == "server":
+            assert second["serve"] is None

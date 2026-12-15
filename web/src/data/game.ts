@@ -71,7 +71,7 @@ export type Estimate = {
   serve: boolean | null
   game: number
   source: "service" | "landing" | "board" | "finish" | "handoff" | "formation" | "out" | "review" | null
-  withheld?: "repeat" | "cut" | "last"
+  withheld?: "repeat" | "gap" | "server" | "cut" | "last"
   play?: [number, number]
 }
 export type Rally = {
@@ -159,6 +159,8 @@ export type ReportData = {
   projections?: [number, number, number, number, number, number, number, number, number][]
   shuttle: Point[]
   flight?: Point[]
+  /** Additional measured positions for the player only. Excluded from coaching. */
+  replayTrack?: Point[]
   scoreTeam?: number[]
   events: [number, number | null][]
   rallies: Rally[]

@@ -149,7 +149,10 @@ export function Player({
   const size = m.config!.players.length
   const practice = data.rallies.length === 0 ? data.practice : undefined
   const coaching = !!tip && !full && !compact
-  const path = useMemo(() => playbackPath(data), [data.shuttle, data.flight])
+  const path = useMemo(
+    () => playbackPath(data, data.replayTrack),
+    [data.shuttle, data.flight, data.replayTrack],
+  )
   const stopAt = coaching ? tip.time + 0.005 : undefined
   const [stopped, stop] = useState(false)
   const colors = useMemo(() => playerColors(data.me, data.mate, size), [data.me, data.mate, size])

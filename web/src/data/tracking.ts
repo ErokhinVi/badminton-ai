@@ -209,10 +209,11 @@ export function presentationClock() {
 
 // Primary and secondary observations are kept separate in the report. Never
 // pass playback-only points to the impact counter or change a measured value.
-export function playbackPath(data: Pick<ReportData, "shuttle" | "flight">) {
-  if (!data.flight?.length) return data.shuttle
+export function playbackPath(data: Pick<ReportData, "shuttle" | "flight">, replay?: readonly Point[]) {
+  if (!data.flight?.length && !replay?.length) return data.shuttle
   const points = new Map<number, Point>()
-  for (const p of data.flight) points.set(p[0], p)
+  for (const p of replay ?? []) points.set(p[0], p)
+  for (const p of data.flight ?? []) points.set(p[0], p)
   for (const p of data.shuttle) points.set(p[0], p)
   return [...points.values()].sort((a, b) => a[0] - b[0])
 }
