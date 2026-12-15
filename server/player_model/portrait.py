@@ -7,11 +7,13 @@ remain relative to the original video.
 """
 
 from collections import defaultdict
+from functools import partial
 
 import cv2
 import numpy as np
 
 from .camera import UNIT
+from .net_check import registered_floor
 from .pose import model, people
 
 
@@ -145,11 +147,101 @@ def missing_intervals(rows, shuttle, viewports):
         yield a + 0.002, b - 0.002, 1.0
 
 
+def _registered(samples, cuts, register):
+    """Probe an unregistered cutaway at lower frequency after a failed match.
+
+    A pair of independently detected cuts must bound the insert. Check every
+    frame on a pan, a phone rotation, at the edges, and while registered.
+    Revisit the short deferred batch if the next probe matches or the view
+    changes again. Limit retained pixels on 4K footage.
+    """
+    from bisect import bisect_right
+
+    previous = None
+    pending = []
+    size = 0
+
+    def scan():
+        for t, frame, dx in pending:
+            transform = register(frame, dx)
+            if transform is not None:
+                yield t, frame, dx, transform
+        pending.clear()
+
+    for t, frame, dx in samples:
+        j = bisect_right(cuts, t)
+        interior = 0 < j < len(cuts) and t - cuts[j - 1] > 0.22 and cuts[j] - t > 0.22
+        if (
+            interior
+            and previous is not None
+            and j == previous[0]
+            and t - previous[1] < 0.62
+            and size + frame.nbytes <= 24 * 1024**2
+        ):
+            pending.append((t, frame, dx))
+            size += frame.nbytes
+            continue
+        transform = register(frame, dx)
+        if transform is not None or previous is None or j != previous[0]:
+            yield from scan()
+        else:
+            pending.clear()
+        size = 0
+        if transform is None:
+            previous = (j, t)
+        else:
+            previous = None
+            yield t, frame, dx, transform
+    yield from scan()
+
+
+def _pictures(reader, first, stop, step, fps, ratio, existing, progress):
+    from ..letterbox import margins as _margins
+
+    reader.set(cv2.CAP_PROP_POS_FRAMES, first)
+    for i in range(first, stop):
+        if not reader.grab():
+            break
+        if i % step:
+            continue
+        t = round(i / fps, 4)
+        if t in existing:
+            continue
+        if i % (step * 8) == 0:
+            progress(t)
+        ok, image = reader.retrieve()
+        if not ok:
+            continue
+        w = image.shape[1]
+        dx, dy = _margins(image)
+        if dy or abs(1 - 2 * dx / w - ratio) > 0.005 or w - 2 * dx < 96:
+            continue
+        yield t, image, dx
+
+
+def _match_frame(image, dx, ref, fallback):
+    image_features = features(image[:, dx : image.shape[1] - dx])
+    transform = align(ref, image_features)
+    if transform is None and fallback is not None:
+        alt = align(fallback[0], image_features)
+        if alt is not None:
+            return fallback[1] @ alt
+    return transform
+
+
 def recover(
-    path, viewports, rows, projections, wrists, size, progress, shuttle=(), service_observations=None
+    path,
+    viewports,
+    rows,
+    projections,
+    wrists,
+    size,
+    progress,
+    shuttle=(),
+    service_observations=None,
+    scene_cuts=(),
 ):
     """Fill an unregistered segment, preserving every existing sample."""
-    from ..letterbox import margins as _margins
     from ..players import (
         _associate,
         _court_frames,
@@ -213,36 +305,21 @@ def recover(
             samples = []
             first = int(np.ceil(start * fps / step)) * step
             stop = int(np.ceil(end * fps))
-            reader.set(cv2.CAP_PROP_POS_FRAMES, first)
-            for i in range(first, stop):
-                if not reader.grab():
-                    break
-                if i % step:
-                    continue
-                t = round(i / fps, 4)
-                if t in existing:
-                    continue
-                if i % (step * 8) == 0:
-                    progress((seg + (t - start) / (end - start)) / len(segments))
-                ok, image = reader.retrieve()
-                if not ok:
-                    continue
+
+            def tick(t, seg=seg, start=start, end=end):
+                progress((seg + (t - start) / (end - start)) / len(segments))
+
+            cuts = [q for q in scene_cuts if start - 0.25 <= q <= end + 0.25] if ratio == 1 else []
+            images = _pictures(reader, first, stop, step, fps, ratio, existing, tick)
+            register = partial(_match_frame, ref=ref, fallback=fallback)
+            for t, image, dx, transform in _registered(images, cuts, register):
                 w = image.shape[1]
-                dx, dy = _margins(image)
-                if dy or abs(1 - 2 * dx / w - ratio) > 0.005 or w - 2 * dx < 96:
-                    continue
                 crop = image[:, dx : w - dx]
-                image_features = features(crop)
-                transform = align(ref, image_features)
-                if transform is None and fallback is not None:
-                    alt = align(fallback[0], image_features)
-                    if alt is not None:
-                        transform = fallback[1] @ alt
-                if transform is None:
-                    continue
                 weight = (w - 2 * dx) / w
                 unpad = np.array([[1 / weight, 0, -dx / (w * weight)], [0, 1, 0], [0, 0, 1]])
                 alignment = transform @ unpad
+                if cuts and not registered_floor(image, matrix @ alignment):
+                    continue
                 found = full_frame(people(session, crop), np.array([weight, 1.0]), np.array([dx / w, 0.0]))
                 if service_observations is not None:
                     service_observations.add(t, image, found, matrix @ alignment)

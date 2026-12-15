@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
-from . import media
+from . import media, vision
 from .scoring import apply_estimates, count_hits, select_player
 from .storage import Store, encode, has_edits, restore_previous
 from .video import configure_analysis
@@ -115,7 +115,8 @@ def fingerprint(path, progress):
         while block := f.read(4 << 20):
             digest.update(block)
             progress(0.18, "Проверяем запись")
-    return digest.hexdigest(), hashlib.sha256(b"court-v19" + digest.digest()).hexdigest()
+    version = vision.PROFILE.encode("ascii") if vision.experimental() else b"court-v19"
+    return digest.hexdigest(), hashlib.sha256(version + digest.digest()).hexdigest()
 
 
 def _cover(path, at):

@@ -6,13 +6,15 @@ from functools import partial
 import cv2
 import numpy as np
 
+from .. import vision
 from ..letterbox import active_bounds
 from ..video import open_video
 from .camera import homography
 from .court import SHORT
-from .distant import far_end
+from .distant import far_end, smaller_end
+from .fixed_grid import choose_reference, locate
 from .linefit import fit_courts, refine_net
-from .net_check import Sample, review
+from .net_check import Sample, _stationary, review
 from .pose import Person, model, people
 
 # Compare projections inside the playable region. An extrapolated corner
@@ -70,12 +72,12 @@ def _markers(matrix, found):
 
 def _view(at, frame, found, retries=None, padded=None, samples=None):
     found = [p for p in found if p.score > 0.26 and 0.01 < p.foot[0] < 0.99 and p.foot[1] < 0.99]
-    if len(found) < 2:
+    if len(found) < 2 and (samples is None or not vision.experimental()):
         return None
     dx, dy, right, bottom = active_bounds(frame)
     if not dx and not dy:
         return _fit(at, frame, found, retries, samples)
-    if padded is not None:
+    if padded is not None and len(found) >= 2:
         # Keep detections, never decoded video, for an independent second fit.
         padded.append((at, found))
     # Black borders skew the centre/size tests and add spurious baselines.
@@ -111,6 +113,12 @@ def _fit(at, frame, found, retries, samples=None, region=None):
         return None
     image = cv2.resize(frame, tuple(scaled))
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    if len(found) < 2:
+        if samples is not None:
+            # Empty frames can show paint otherwise obscured by the players.
+            offset, scale = region or (np.zeros(2), np.ones(2))
+            samples.append(Sample(at, gray, None, found, offset, scale, complete=True))
+        return
     segments = cv2.createLineSegmentDetector(1).detect(gray)[0]
     if segments is None:
         return None
@@ -292,6 +300,40 @@ def _central_view(at, frame, session, scale=2 / 3):
     return view
 
 
+def _fixed_camera(video, fps, session, samples, update):
+    group = _stationary(samples)
+    if not group:
+        return
+    update()
+    corners = locate(group)
+    if corners is None:
+        return
+    choice = choose_reference(group, corners, _markers)
+    if choice:
+        return choice
+    # The floor alone cannot identify the players. Re-read the smaller end
+    # at source resolution and require the same two independent observations.
+    checked = []
+    for s in group:
+        if not any(p.score >= 0.39 for p in s.people):
+            continue
+        update()
+        video.set(cv2.CAP_PROP_POS_FRAMES, round(s.at * fps))
+        ok, frame = video.read()
+        if not ok:
+            continue
+        size = np.array(frame.shape[:2][::-1])
+        x, y = np.rint(s.offset * size).astype(int)
+        right, bottom = np.rint((s.offset + s.scale) * size).astype(int)
+        active = frame[y:bottom, x:right]
+        crop = smaller_end(active.shape, corners)
+        if not crop:
+            return
+        found = crop.merge(active.shape, s.people, people(session, crop.crop(active)))
+        checked.append(replace(s, people=found))
+    return choose_reference(checked, corners, _markers)
+
+
 def calibrate(path: str, progress) -> dict | None:
     """Return markers on a measured reference frame, or None without consensus."""
     progress(0.0)
@@ -318,6 +360,7 @@ def calibrate(path: str, progress) -> dict | None:
         occupied = []
         retries = []
         padded = []
+        windows_to_retry = []
         for index, (start, end) in enumerate(windows):
             samples = []
             ticks = np.unique(np.rint((start + np.linspace(0.03, 0.94, 14) * (end - start)) * 30).astype(int))
@@ -345,7 +388,7 @@ def calibrate(path: str, progress) -> dict | None:
                 progress(0.85 * (base + weight * (i + 1) / len(ticks)))
             result = _choose(views)
             try:
-                result = review(result, samples, _markers)
+                result = review(result, [s for s in samples if len(s.people) >= 2], _markers)
             except (ValueError, np.linalg.LinAlgError):
                 # An optional check must not discard an otherwise valid fit.
                 pass
@@ -356,10 +399,20 @@ def calibrate(path: str, progress) -> dict | None:
             if result is not None:
                 progress(1.0)
                 return result
+            if vision.experimental():
+                windows_to_retry.append(samples)
         result = _recheck_padded(video, fps, session, padded, partial(progress, 0.85))
         if result is not None:
             progress(1.0)
             return result
+        for samples in windows_to_retry:
+            try:
+                result = _fixed_camera(video, fps, session, samples, partial(progress, 0.85))
+            except (ValueError, np.linalg.LinAlgError):
+                continue
+            if result is not None:
+                progress(1.0)
+                return result
         # At a wide angle, nearby courts dominate the line shortlist.
         # Retry only previously occupied frames. Keep independent votes.
         focused = []

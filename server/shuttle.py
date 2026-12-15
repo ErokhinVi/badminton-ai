@@ -14,7 +14,8 @@ import cv2
 import numpy as np
 import torch
 
-from .flight import alternatives, candidate
+from . import vision
+from .flight import alternatives, candidate, other_court
 from .letterbox import padding, transform
 from .shuttle_model import load_model
 from .shuttle_model.weights import install
@@ -420,6 +421,8 @@ def _flights(
         lateral_shift = xs[2] + xs[3] - xs[0] - xs[1]
     side_view = abs(lateral_shift) > 0.55
 
+    competing = side_view and players and not (mx or my) and vision.experimental()
+    net_paths = []
     flights = []
     paths = []
     for i, peaks in enumerate(frames[:-1]):
@@ -435,7 +438,7 @@ def _flights(
                 path = _follow(a, b, frames)
                 if len(path) < 5:
                     continue
-                if evidence is not None:
+                if evidence is not None or competing:
                     candidate(path, paths)
                 c = path[-1]
                 span = hypot(c.x - a.x, c.y - a.y)
@@ -447,7 +450,10 @@ def _flights(
                     and span >= 35
                     and stamps[c.frame] - stamps[i] <= 1.3
                 ):
-                    _net_pattern(path, stamps, fragments)
+                    if competing:
+                        net_paths.append(path)
+                    else:
+                        _net_pattern(path, stamps, fragments)
                 if span < 25 or span / (c.frame - i) < 2.8:
                     continue
                 # From the side, a flight across the net must travel laterally.
@@ -469,6 +475,14 @@ def _flights(
                         continue
                 flights.append((len(path) * moving * score, path))
 
+    if competing:
+        rejected = other_court(paths, stamps, players, times, lateral_shift, WIDTH)
+        if rejected:
+            flights = [f for f in flights if rejected.isdisjoint(f[-1])]
+            net_paths = [path for path in net_paths if rejected.isdisjoint(path)]
+            paths = [f for f in paths if rejected.isdisjoint(f[-1])]
+    for path in net_paths:
+        _net_pattern(path, stamps, fragments)
     if evidence is not None:
         evidence.extend(alternatives(paths, stamps, margins))
     selected = {}

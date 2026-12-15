@@ -736,6 +736,7 @@ def _display_shuttle(shuttle, aspect=16 / 9, court=(), spans=(), events=(), view
 
 
 def analyze(path, config, progress):
+    from . import vision
     from .contrast import recover_contrast
     from .exchange_recovery import recover_video
     from .exchanges import refine_windows
@@ -768,6 +769,12 @@ def analyze(path, config, progress):
         video.release()
     wrists, players, support, projections, motion = [], [], [], [], []
     scenes = SceneChanges()
+    experimental = vision.experimental() and bool(config["players"])
+    screen = None
+    if experimental:
+        from .screen_scores import ScreenScores
+
+        screen = ScreenScores()
     services = ServiceObservations() if len(config["players"]) == 4 else None
     if config["players"]:
         progress(0.01, "Ищем игроков")
@@ -783,6 +790,7 @@ def analyze(path, config, progress):
             motion=motion,
             service_observations=services,
             scenes=scenes,
+            screen=screen,
         )
     wrists.sort(key=lambda p: p[0])
     players.sort(key=lambda p: p[0])
@@ -818,6 +826,7 @@ def analyze(path, config, progress):
             lambda t: progress(0.94 + t * 0.02, "Сверяем корт после поворота камеры"),
             shuttle,
             service_observations=services,
+            scene_cuts=scenes.confirmed(projections) if experimental else (),
         )
         physical = sorted(physical + [p for p in players if p[0] not in before])
     progress(0.965, "Сверяем движения и звук")
@@ -847,6 +856,8 @@ def analyze(path, config, progress):
         "me": config["me"],
         "mate": config.get("mate"),
     }
+    if experimental:
+        report["visionProfile"] = vision.PROFILE
     if projections:
         report["imageAspect"] = aspect
     if cuts := scenes.confirmed(projections):
@@ -946,6 +957,11 @@ def analyze(path, config, progress):
             wrists=wrists,
         )
         frame_replays(report, duration)
+    if screen is not None:
+        from .broadcast import attach
+
+        if attach(report, screen.games()):
+            apply_estimates(report)
     if replay is not None:
         supplement(
             report, replay.arcs, config["corners"], hidden, aspect, wrists, replay.centers, replay.legs

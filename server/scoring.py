@@ -12,6 +12,7 @@ from itertools import groupby, pairwise
 from math import hypot
 from statistics import median
 
+from . import vision
 from .scene_changes import across_cut
 
 # Shorter interruptions cannot support inference from the next service.
@@ -760,11 +761,20 @@ def infer(report):
     if not own or (report.get("mate") is not None and report["mate"] not in own):
         return [], ()
     if (evidence := _sequence_estimates(report, own)) is not None:
+        if report.get("displayScores"):
+            from .broadcast import apply
+
+            apply(report, evidence, own)
         return evidence, own
     track = sorted([*report.get("shuttle", []), *report.get("flight", [])])
     poses = stances(players)
     estimates, sides, landings = [], [], []
     feet = report.get("serviceFeet", [])
+    singles_setup = None
+    if len(own) == 1 and report.get("visionProfile") == vision.PROFILE:
+        from . import singles
+
+        singles_setup = singles.stances(players)
     for i, row in enumerate(rows):
         a, b = row["start"], row["end"]
         shot = _part(track, a, b)
@@ -779,6 +789,17 @@ def infer(report):
             serve, server, strong, service_box = _recovered_serve(row, shot, players, feet, lower, own, side)
         else:
             service_box = _court_at_start(people, a, server)
+        if singles_setup is not None:
+            earliest = rows[i - 1]["end"] if i else 0
+            stance = singles.setup(row, singles_setup, earliest, report)
+            if stance is not None:
+                server = stance.player
+                serve = server in own
+                strong = stance.end - stance.start >= 0.65
+                service_box = stance.right
+            elif singles.retrieving(row, people):
+                serve = server = service_box = None
+                strong = False
         if serve is None and len(own) == 2 and feet:
             serve = _screened_server(row, shot, people, feet, side)
         if not strong and len(own) == 2 and side is not None and shot and shot[0][0] - a < 0.45:
@@ -878,6 +899,10 @@ def infer(report):
             e.update(win=last, source="landing")
         e.pop("strong")
         e.pop("box")
+    if report.get("displayScores"):
+        from .broadcast import apply
+
+        apply(report, estimates, own)
     return estimates, own
 
 

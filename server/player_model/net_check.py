@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 import cv2
 import numpy as np
 
+from .. import vision
 from .camera import homography
 from .court import CORNER_POINTS, LENGTH, SHORT, WIDTH
 from .linefit import GRID, IMPORTANCE, fit_courts
@@ -19,7 +20,7 @@ from .linefit import GRID, IMPORTANCE, fit_courts
 class Sample:
     at: float
     gray: np.ndarray
-    segments: np.ndarray
+    segments: np.ndarray | None
     people: list
     offset: np.ndarray
     scale: np.ndarray
@@ -114,6 +115,7 @@ class _Background:
         # Players move in and out of the way. Only keep persistent marks.
         mid = len(group) // 2
         gray = np.partition(np.stack([s.gray for s in group]), mid, axis=0)[mid]
+        self.gray = gray
         self.size = np.array(gray.shape[::-1])
         kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))
         light = cv2.morphologyEx(gray, cv2.MORPH_TOPHAT, kernel)
@@ -126,7 +128,7 @@ class _Background:
         self.edge = distance((light < 14) & (dark < 10))
         self.tape = distance((light < 18) | (gray < 120))
 
-    def support(self, scene):
+    def evidence(self, scene):
         w, h = self.size
         base, tops, error = _net(scene, w / h)
         net = np.concatenate((tops[:, None], np.stack([base, tops], axis=-2)), axis=1)
@@ -135,6 +137,10 @@ class _Background:
         scale = np.clip(unit * 0.035, 7, 30)
         tape = (1 - self.tape[y[:, 0], x[:, 0]] / scale[:, None]).clip(0, 1).mean(1)
         posts = (1 - self.edge[y[:, 1:], x[:, 1:]] / (0.65 * scale[:, None, None])).clip(0, 1).mean(2)
+        # Tape can be dark against a bright floor on an elevated camera.
+        rim = (1 - self.edge[y[:, 0], x[:, 0]] / scale[:, None]).clip(0, 1).mean(1)
+        rim *= np.clip(length[:, 0] / 60, 0, 1)
+        exposed = length[:, 0] >= 60
         tape *= np.clip(length[:, 0] / 60, 0, 1)
         posts *= np.clip(length[:, 1:] / 40, 0, 1)
         lines = GRID[None] @ scene[:, None].transpose(0, 1, 3, 2)
@@ -143,6 +149,10 @@ class _Background:
         visible = length >= 24
         weights = visible * IMPORTANCE
         paint = (weights * marked).sum(1) / weights.sum(1).clip(1)
+        return paint, marked, visible, tape, posts, error, rim, exposed
+
+    def support(self, scene):
+        paint, marked, visible, tape, posts, error, rim, exposed = self.evidence(scene)
         service = marked[:, 6:8]
         rating = 3 * paint + 0.25 * service.min(1) + tape + posts.mean(1) - np.minimum(0.8, 2 * error)
         # No extrapolation across two invisible service lines. One post
@@ -166,6 +176,19 @@ class _Background:
             & (service.max(1) < 0.45)
             & (tape < 0.4)
         )
+        if not vision.experimental():
+            return rating, strong, conflict
+        # A painted rectangle can match a different sport. Reject it only
+        # when independent features contradict the registration. Do not
+        # penalise an offscreen net or a floor without clear markings.
+        missing_net = (tape < 0.5) & ((rim < 0.5) | (posts.mean(1) < 0.5))
+        missing_alleys = (
+            visible[:, :4].all(1) & (marked[:, [0, 3]].min(1) > 0.8) & (marked[:, 1:3].max(1) < 0.4)
+        )
+        contradiction = ((paint < 0.75) & (missing_net | missing_alleys)) | (
+            (error > 0.20) & (rim < 0.4) & (tape < 0.4)
+        )
+        conflict |= exposed & (marked.max(1) > 0.8) & contradiction
         return rating, strong, conflict
 
 
@@ -308,7 +331,10 @@ def review(initial, samples, markers):
             and _close(old, np.linalg.inv(homography(corners))[None])[0]
         ):
             return initial
-    s = group[i]
+    return reference(group[i], corners, players)
+
+
+def reference(s, corners, players):
     return {
         "at": s.at,
         "corners": (corners * s.scale + s.offset).round(6).tolist(),
@@ -317,3 +343,31 @@ def review(initial, samples, markers):
             (p.box.reshape(2, 2) * s.scale + s.offset).ravel().clip(0, 1).round(6).tolist() for p in players
         ],
     }
+
+
+def registered_floor(frame, matrix):
+    """Check a re-acquired floor after a cut, even if the wall still matches.
+
+    Static advertising can fill an entire shot from a different camera. Its
+    texture is a good feature match but has no bearing on the playing surface.
+    """
+    if not np.isfinite(matrix).all() or np.linalg.cond(matrix) > 1e6:
+        return False
+    scene = np.linalg.inv(matrix)
+    if abs(scene[2, 2]) < 1e-8:
+        return False
+    scene /= scene[2, 2]
+    depth = GRID @ scene[2]
+    if not np.isfinite(depth).all() or np.min(depth) <= 0.001:
+        return False
+    h, w = frame.shape[:2]
+    scale = min(1.0, 960 / max(h, w))
+    view = cv2.resize(
+        frame, (max(1, round(w * scale)), max(1, round(h * scale))), interpolation=cv2.INTER_AREA
+    )
+    gray = cv2.cvtColor(view, cv2.COLOR_BGR2GRAY)
+    background = _Background([Sample(0, gray, None, [], np.zeros(2), np.ones(2))])
+    with np.errstate(divide="ignore", invalid="ignore"):
+        paint, marked, visible, _, _, error, _, _ = background.evidence(scene[None])
+    strong = visible[0] & (marked[0] >= 0.45)
+    return bool(paint[0] >= 0.5 and error[0] < 0.35 and strong[:4].sum() >= 2 and strong[6:8].any())

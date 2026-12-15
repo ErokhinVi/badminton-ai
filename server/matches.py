@@ -275,7 +275,7 @@ def retry(request: Request, mid: str, owner: Owner):
 def view(match, compact):
     # The browser already has the immutable frame-by-frame observations.
     if compact and match.get("report"):
-        for key in ("players", "shuttle", "flight", "replayTrack", "events", "projections"):
+        for key in ("players", "shuttle", "flight", "replayTrack", "events", "projections", "displayScores"):
             match["report"].pop(key, None)
     return JSONResponse(match)
 
@@ -322,6 +322,7 @@ def correct(request: Request, mid: str, owner: Owner, body: Edits, compact: bool
         match["revision"] = report["revision"] = uuid4().hex
         report["edited"] = True
         report.pop("serviceSequence", None)
+        report.pop("displayScores", None)
         report.pop("warmupOnly", None)
         previous = 0
         for rally in body.rallies:

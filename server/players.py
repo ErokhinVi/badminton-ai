@@ -11,12 +11,14 @@ import cv2
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
+from . import vision
 from .player_model import calibration
 from .player_model.camera import Camera, homography, project
 from .player_model.court import find_corners
-from .player_model.distant import far_end
+from .player_model.distant import far_end, smaller_end
 from .player_model.pairs import PairReview
 from .player_model.pose import Person, model, people, people_batch
+from .player_model.singles import SinglesReview
 from .player_model.uniform import KitChange
 from .video import open_video, prefetch
 
@@ -531,11 +533,13 @@ def _pose_margin(frame, origins, marks, session):
 
 
 def _pose_detail(frame, origins, corners, marks, session):
-    """Keep a second crop only when it recovers the marked pair."""
+    """Keep a second crop only when it recovers the missing markers."""
     aspect = frame.shape[1] / frame.shape[0]
-    if len(marks) != 4 or _matched(origins, marks, aspect) == len(marks):
+    if len(marks) != 4 and not (len(marks) == 2 and vision.experimental()):
         return
-    region = far_end(frame.shape, corners, origins)
+    if _matched(origins, marks, aspect) == len(marks):
+        return
+    region = far_end(frame.shape, corners, origins) if len(marks) == 4 else smaller_end(frame.shape, corners)
     if region:
         merged = region.merge(frame.shape, origins, people(session, region.crop(frame)))
         if _matched(merged, marks, aspect) == len(marks):
@@ -563,6 +567,7 @@ def track(
     motion: list | None = None,
     service_observations=None,
     scenes=None,
+    screen=None,
 ) -> list:
     """Return named positions. Motion and support contain disjoint, anonymous tracks."""
     if len(players) not in (2, 4):
@@ -574,6 +579,8 @@ def track(
     frames = {at: np.eye(3)} if projections is not None else None
     anonymous = _Support(len(players) // 2) if support is not None else None
     review = PairReview() if len(players) == 4 else None
+    if len(players) == 2 and vision.experimental():
+        review = SinglesReview()
     with _video(path) as reader:
         reference = _frame(reader, at)
         aspect = reference.shape[1] / reference.shape[0]
@@ -613,6 +620,8 @@ def track(
                 for (_, t, frame), found in zip(group, detections, strict=True):
                     if scenes is not None:
                         scenes.add(t, frame)
+                    if screen is not None:
+                        screen.add(t, frame)
                     alignment = camera.align(frame, found)
                     if frames is not None and alignment is not None:
                         frames[t] = alignment

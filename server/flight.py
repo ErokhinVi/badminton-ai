@@ -10,6 +10,7 @@ from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 from itertools import pairwise
 from math import hypot
+from statistics import median
 
 from .letterbox import transform
 from .scoring import MIN_SERVICE_BREAK
@@ -37,6 +38,59 @@ def candidate(path, output):
         return
     support = (length * n) ** 0.5 * score * (0.32 + min(0.7, moving / n))
     output.append((support, moving, speed, path))
+
+
+def other_court(paths, stamps, players, times, shift, width):
+    """Find a second, simultaneous flight behind the camera-side team.
+
+    A clear can pass over the last player. Only compare moving tracks with
+    several *common observed frames*. The other track has to pass between the
+    two teams or reach the far pair. Player coordinates here are in screen
+    space. A ground-plane mapping would assign high shots to the wrong end.
+    """
+    if not players or abs(shift) <= 0.55:
+        return set()
+    sign = 1 if shift > 0 else -1
+    occupied = {}
+    outer = []
+    seen = set()
+    for _, moving, speed, path in sorted(paths, reverse=True):
+        if speed < 1.9 or moving < 0.3 * len(path):
+            continue
+        if sum(p in seen for p in path) > len(path) * 0.3:
+            continue
+        seen.update(path)
+        a, b = path[0], path[-1]
+        if hypot(a.x - b.x, a.y - b.y) < 18 or sum(p.score for p in path) < 0.35 * len(path):
+            continue
+        nearby = players[
+            bisect_left(times, stamps[a.frame] - 0.25) : bisect_right(times, stamps[b.frame] + 0.25)
+        ]
+        ends = ([], [])
+        for p in nearby:
+            if len(p) >= 7 and p[5] is not None and p[6] >= 0.34:
+                ends[int(p[5] > 0.5)].append(p[2] * width)
+        if min(map(len, ends)) < 2:
+            continue
+        far, near = map(median, ends)
+        if sign * (near - far) < 0.12 * width:
+            continue
+        across = [(p.x - far) / (near - far) for p in path]
+        if min(across) >= 1 and median(across) >= 1.2:
+            outer.append(path)
+        elif min(across) < 0.9 and max(across) >= -0.25:
+            for p in path:
+                occupied.setdefault(p.frame, []).append((a, p))
+    rejected = set()
+    for path in outer:
+        shared = {}
+        for p in path:
+            for key, q in occupied.get(p.frame, ()):
+                if sign * (p.x - q.x) >= 0.2 * width:
+                    shared[key] = shared.get(key, 0) + 1
+        if max(shared.values(), default=0) >= 3:
+            rejected.update(path)
+    return rejected
 
 
 def alternatives(paths, stamps, margins):

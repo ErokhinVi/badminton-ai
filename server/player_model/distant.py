@@ -60,6 +60,20 @@ def far_end(shape, corners, found):
             count[int(uv[1] > 0.5)] += 1
     if count[1 - small] != 2 or count[small] >= 2:
         return
+    return _crop(frame, grid, small, floor)
+
+
+def smaller_end(shape, corners):
+    """Focus a measured distant half even if only one person is visible."""
+    frame = np.array(shape[:2][::-1])
+    grid = np.asarray(corners) * frame
+    span = np.linalg.norm(grid[::2] - grid[1::2], axis=1)
+    if span.min() > 0.8 * span.max():
+        return
+    return _crop(frame, grid, int(span.argmin()), homography(corners))
+
+
+def _crop(frame, grid, small, floor):
     net = cv2.perspectiveTransform(np.array([[[0.0, 0.5], [1.0, 0.5]]]), np.linalg.inv(floor))[0] * frame
     area = np.vstack([grid[small * 2 : small * 2 + 2], net])
     # Include room for an upright player above the floor projection.
