@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from itertools import batched, chain, groupby, islice, pairwise
 from math import hypot, isfinite
 from operator import itemgetter
+from statistics import median
 from threading import Event
 from typing import NamedTuple
 
@@ -169,12 +170,62 @@ def _replay_legs(frames, stamps, margins, cancelled):
     yield from alternatives(paths, stamps, margins)
 
 
+def _coherent(chain, stamps):
+    """Distinguish a flight from a moving racket or a sequence of unrelated peaks."""
+    if len(chain) < 6 or sum(p.moving for p in chain) < 0.5 * len(chain):
+        return False
+    if median(p.score for p in chain) < 0.6:
+        return False
+    elapsed = stamps[chain[-1].frame] - stamps[chain[0].frame]
+    length = sum(hypot(a.x - b.x, a.y - b.y) for a, b in pairwise(chain))
+    if length < max(15, elapsed * 65):
+        return False
+    # Abrupt velocity changes are possible at contact but not throughout
+    # the whole flight. Use timestamps, including a possible missing sample.
+    consistent = 0
+    for a, b, c in zip(chain, chain[1:], chain[2:]):
+        ratio = (stamps[c.frame] - stamps[b.frame]) / (stamps[b.frame] - stamps[a.frame])
+        u, v = (b.x - a.x) * ratio, (b.y - a.y) * ratio
+        error = hypot(c.x - b.x - u, c.y - b.y - v)
+        if error <= 3 + 0.24 * hypot(u, v):
+            consistent += 1
+    return consistent >= 0.6 * (len(chain) - 2)
+
+
+def _dominant(peaks, stamps, cancelled):
+    """Group consecutive top responses, allowing one missing frame."""
+    path = []
+    for p in peaks:
+        if cancelled.is_set():
+            return
+        if p is None or p.score < 0.38:
+            continue
+        if path:
+            a = path[-1]
+            dt = stamps[p.frame] - stamps[a.frame]
+            length = hypot(p.x - a.x, p.y - a.y)
+            gap = p.frame - a.frame
+            if (
+                not 0 < dt <= 0.085
+                or length > 4 + 1500 * dt
+                or gap > 2
+                or (gap > 1 and length > 45 and not (p.moving and a.moving))
+            ):
+                if _coherent(path, stamps):
+                    yield path
+                path = []
+        path.append(p)
+    if _coherent(path, stamps):
+        yield path
+
+
 class Replay:
     """Optional playback data. Keep blur corrections out of trajectory selection."""
 
     def __init__(self):
         self.arcs = []
         self.centers = {}
+        self.legs = []
 
     def collect(self, candidates, stamps, margins, cancelled, cut):
         mx, my, sx, sy = transform(margins)
@@ -183,10 +234,17 @@ class Replay:
             return round(mx + sx * (x + 0.5) / WIDTH, 6), round(my + sy * (y + 0.5) / HEIGHT, 6)
 
         frames = []
-        for i, (peaks, offsets) in enumerate(candidates):
+        strongest = []
+        for i, (peaks, offsets, best) in enumerate(candidates):
+            strongest.append(Peak(i, *best) if best else None)
             frames.append([Peak(i, *p) for p in peaks])
             for origin, target in offsets.items():
                 self.centers[round(stamps[i], 5), *project(*origin)] = project(*target)
+        for path in _dominant(strongest, stamps, cancelled):
+            if not cut or stamps[path[0].frame] >= stamps[0] + 0.1:
+                self.legs.append(
+                    [[round(stamps[p.frame], 5), *project(p.x, p.y), round(p.score, 4)] for p in path]
+                )
         for leg in _replay_legs(frames, stamps, margins, cancelled):
             if not cut or leg.points[0][0] >= stamps[0] + 0.1:
                 self.arcs.append(leg)
@@ -234,7 +292,15 @@ def _visible(images, candidates, replay=None):
         if replay is not None:
             centers = {}
             secondary = _replay_peaks(gray, i, peaks, accepted, centers)
-            replay.append((secondary, centers))
+            # Keep one network response even when floor paint or a dark
+            # background masks local contrast. It cannot start a new flight.
+            top = max((p for p in peaks if 1 <= p[1] < WIDTH - 1 and 1 <= p[2] < HEIGHT - 1), default=None)
+            best = None
+            if top:
+                q, x, y = top
+                moved = any(u == x and v == y for u, v, *_ in secondary)
+                best = (x, y, q, moved)
+            replay.append((secondary, centers, best))
     return result
 
 

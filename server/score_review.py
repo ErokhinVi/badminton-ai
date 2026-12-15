@@ -4,6 +4,7 @@ from bisect import bisect_left
 from itertools import pairwise
 from statistics import median
 
+from .scene_changes import across_cut
 from .scoring import (
     MIN_SERVICE_BREAK,
     _depth,
@@ -145,12 +146,13 @@ def refine_score(report, physical, path, progress):
             prev = updated[-1]
             lower = prev["end"] + MIN_SERVICE_BREAK
             start = _earlier_serve(report, track, poses, row, lower)
-            if start < row["start"]:
+            if start < row["start"] and not across_cut(report, start, row["start"]):
                 count = bisect_left(times, row["end"]) - bisect_left(times, start)
                 row = dict(row, start=start, hits=count or None)
             gap = round(row["start"] - prev["end"], 6)
             if (
                 0 <= gap < MIN_SERVICE_BREAK
+                and not across_cut(report, prev["start"], row["end"])
                 and prev["game"] == row["game"]
                 and prev.get("win") is None
                 and (prev.get("serve") is not None or prev["hits"])

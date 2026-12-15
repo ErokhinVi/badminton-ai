@@ -743,6 +743,7 @@ def analyze(path, config, progress):
     from .players import track as track_people
     from .replay_flights import recover as replay_flights
     from .replay_flights import supplement
+    from .scene_changes import SceneChanges, registered_spans
     from .score_review import refine_score
     from .scoring import apply_estimates, match_opening, service_windows
     from .service_motion import ServiceObservations
@@ -766,6 +767,7 @@ def analyze(path, config, progress):
     finally:
         video.release()
     wrists, players, support, projections, motion = [], [], [], [], []
+    scenes = SceneChanges()
     services = ServiceObservations() if len(config["players"]) == 4 else None
     if config["players"]:
         progress(0.01, "Ищем игроков")
@@ -780,6 +782,7 @@ def analyze(path, config, progress):
             projections=projections,
             motion=motion,
             service_observations=services,
+            scenes=scenes,
         )
     wrists.sort(key=lambda p: p[0])
     players.sort(key=lambda p: p[0])
@@ -844,6 +847,10 @@ def analyze(path, config, progress):
         "me": config["me"],
         "mate": config.get("mate"),
     }
+    if projections:
+        report["imageAspect"] = aspect
+    if cuts := scenes.confirmed(projections):
+        report["sceneCuts"] = cuts
     # Secondary observations improve the replay, without changing the original
     # hit counter or treating interpolated positions as evidence.
     visible = report["shuttle"]
@@ -886,6 +893,8 @@ def analyze(path, config, progress):
         report["flight"] = extra
     rows = []
     times = [e[0] for e in events]
+    if cuts:
+        spans = registered_spans(spans, cuts, projections, players, scenes.candidates)
     for start, end in spans:
         count = bisect_left(times, end) - bisect_left(times, start)
         rows.append(
@@ -938,7 +947,9 @@ def analyze(path, config, progress):
         )
         frame_replays(report, duration)
     if replay is not None:
-        supplement(report, replay.arcs, config["corners"], hidden, aspect, wrists, replay.centers)
+        supplement(
+            report, replay.arcs, config["corners"], hidden, aspect, wrists, replay.centers, replay.legs
+        )
     notify(0.997, "Собираем отчет")
     report["summary"] = summarize(report)
     return report

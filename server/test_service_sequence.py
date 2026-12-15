@@ -1262,3 +1262,14 @@ def test_service_uncertainty_survives_a_player_change(reason):
         assert second["win"] is (team[0] == 0) and "play" in second
         if reason == "server":
             assert second["serve"] is None
+
+
+def test_a_hard_cut_between_doubles_serves_blocks_only_that_service_link():
+    data, obs = doubles()
+    data["sceneCuts"] = [11.5]
+    assert sequence.refine(data, obs, 36)
+    assert [row["win"] for row in data["rallies"]] == [None, False, None]
+    assert data["rallies"][0]["estimate"]["withheld"] == "gap"
+    scoring.select_player(data, 2, 3)
+    assert [row["win"] for row in data["rallies"]] == [None, True, None]
+    assert data["rallies"][0]["estimate"]["withheld"] == "gap"

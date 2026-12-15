@@ -12,6 +12,8 @@ from itertools import groupby, pairwise
 from math import hypot
 from statistics import median
 
+from .scene_changes import across_cut
+
 # Shorter interruptions cannot support inference from the next service.
 MIN_SERVICE_BREAK = 1.2
 
@@ -505,7 +507,7 @@ def _net_drop(shot, timestamps, people, u, v):
     )
 
 
-def _landing(shot, timestamps, people, side, hits):
+def _landing(shot, timestamps, people, side, hits, *, singles=False):
     """Only back-project a terminal descent at floor level in a registered frame."""
     if len(shot) < 5 or not timestamps or side is None:
         return None
@@ -528,6 +530,13 @@ def _landing(shot, timestamps, people, side, hits):
     if xy is None:
         return None
     u, v = xy
+    # A doubles alley does not count in a singles exchange. Keep a
+    # margin as the last measured centre can be several pixels off.
+    if singles:
+        from .player_model.court import SINGLE
+
+        if not SINGLE + 0.02 < u < 1 - SINGLE - 0.02:
+            return None
     if not (0.035 < u < 0.965 and 0.035 < v < 0.965):
         return None
     if abs(v - 0.5) <= 0.045:
@@ -777,10 +786,22 @@ def infer(report):
             if hidden is not None and (hidden[1] in own) == side:
                 serve, server, strong, service_box = side, None, True, hidden[4] > 0.5
         sides.append(side)
-        last = _landing(shot, report.get("projections", []), people, side, hits)
+        projections = report.get("projections", [])
+        last = _landing(shot, projections, people, side, hits, singles=len(own) == 1)
         if last is None and i == len(rows) - 1:
-            last = _wide_finish(shot, report.get("projections", []), people, side, hits)
-        landings.append(last if shot and b - shot[-1][0] < 0.95 else None)
+            last = _wide_finish(shot, projections, people, side, hits)
+        if not shot or b - shot[-1][0] >= 0.95:
+            last = None
+        aspect = report.get("imageAspect")
+        if side is not None and shot and b - shot[-1][0] < 1.3 and aspect and projections:
+            from .floor_contact import contact
+
+            # Once the shuttle rebounds or slides, the final observation
+            # can be outside the court. Use the first impact if measurable.
+            half = contact(shot, projections, people, hits, aspect, len(own))
+            if half is not None:
+                last = half != side
+        landings.append(last)
         estimates.append(
             {
                 "serve": serve,
@@ -808,6 +829,16 @@ def infer(report):
         if i:
             prev = estimates[i - 1]
             dt = rows[i]["start"] - rows[i - 1]["end"]
+            # Skip a link across an edit or a cutaway. A floor contact
+            # within the previous unbroken view is separate evidence.
+            earlier = rows[i - 1]
+            middle = (earlier["start"] + earlier["end"]) * 0.5
+            if across_cut(report, middle, min(rows[i]["start"] + 1.0, rows[i]["end"])):
+                if across_cut(report, middle, earlier["end"]):
+                    landings[i - 1] = None
+                if landings[i - 1] is None:
+                    prev["withheld"] = "gap"
+                continue
             # A serving team winning the rally must switch boxes. This
             # holds even if the close-up cannot identify the player.
             same = prev["serve"] is not None and prev["serve"] == state["serve"]

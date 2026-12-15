@@ -1,5 +1,6 @@
 """An optional close view of sparse exchanges. Never feed these points into scoring."""
 
+from bisect import bisect_left, bisect_right
 from itertools import pairwise
 from math import hypot
 from statistics import median
@@ -8,6 +9,7 @@ import cv2
 import numpy as np
 
 from .rescan import compatible, observe
+from .scene_changes import across_cut
 from .score_review import _corridor
 from .scoring import _part, valid
 from .service_motion import WIDTH
@@ -267,7 +269,63 @@ def _unclear_hand(p, wrists):
     )
 
 
-def supplement(report, arcs, court, hidden, aspect, wrists=(), centers=None):
+def _anchored(leg, track, wrists, blocked, centers):
+    """Extend a known path only. Never replace an accepted observation."""
+    from .flight import _compatible, _distance
+
+    agreeing = []
+    overlap = set()
+    for i, p in enumerate(leg):
+        if p[0] in blocked:
+            return
+        known = _part(track, p[0] - 0.009, p[0] + 0.009)
+        if not known:
+            continue
+        overlap.add(i)
+        distance = min(_distance(q, p) for q in known)
+        if distance > 8:
+            return
+        if distance < 4:
+            agreeing.append(p[0])
+    if len(agreeing) < 3:
+        return
+    corrected = list(_centered(leg, track, centers))
+    for i, p in enumerate(leg):
+        if i in overlap:
+            continue
+        t, x, y, q = p
+        if q < 0.45 or _unclear_hand(p, wrists):
+            continue
+        if min(x, 1 - x, y, 1 - y) < 0.01 and q < 0.55:
+            continue
+        # A peak at the edge of the path needs a closer anchor than a
+        # gap bounded by observations on both sides.
+        j = bisect_left(agreeing, t)
+        limit = 0.45 if j in (0, len(agreeing)) else 0.55
+        if min(abs(t - k) for k in agreeing[max(0, j - 1) : j + 1]) > limit:
+            continue
+        local = leg[max(0, i - 3) : i + 4]
+        quality = median(r[3] for r in local)
+        reach = max(_distance(p, other) for other in local)
+        if quality < 0.55 or reach < 4:
+            continue
+        if (
+            reach < 8
+            and quality < 0.70
+            and any(
+                hypot((u - x) * 512, (v - y) * 288) < 18 for _, _, u, v in _part(wrists, t - 0.08, t + 0.08)
+            )
+        ):
+            continue
+        # At a stroke, require support from at least one of the two
+        # flight directions. This also rejects jumps onto a shoe.
+        if (i >= 3 and _compatible(p, leg[i - 3 : i], True)) or (
+            i + 3 < len(leg) and _compatible(p, leg[i + 1 : i + 4], False)
+        ):
+            yield corrected[i]
+
+
+def supplement(report, arcs, court, hidden, aspect, wrists=(), centers=None, legs=()):
     """Recheck faint, moving peaks against the final replay windows only.
 
     The stricter detector remains the sole input to scoring, coaching and
@@ -275,7 +333,7 @@ def supplement(report, arcs, court, hidden, aspect, wrists=(), centers=None):
     """
     from .flight import restore
 
-    if not arcs or not court or not report.get("players"):
+    if not (arcs or legs) or not court or not report.get("players"):
         return
     track = sorted([*report["shuttle"], *report.get("flight", [])])
     spans = []
@@ -305,5 +363,17 @@ def supplement(report, arcs, court, hidden, aspect, wrists=(), centers=None):
                 continue
             if _nearby(active, leg) or _supported(report, leg, aspect, wrists):
                 extra.extend(_centered(leg, active, centers))
+    if legs and spans:
+        confirmed = sorted(track + extra)
+        # Compare every path with the same observations. Never cascade
+        # weak extensions or connect two different camera views.
+        starts = [a for a, _ in spans]
+        for leg in legs:
+            if not leg or across_cut(report, leg[0][0], leg[-1][0]):
+                continue
+            for point in _anchored(leg, confirmed, wrists, hidden, centers):
+                k = bisect_right(starts, point[0]) - 1
+                if k >= 0 and point[0] < spans[k][1]:
+                    extra.append(point)
     if extra:
-        report["replayTrack"] = extra
+        report["replayTrack"] = sorted(extra)

@@ -12,6 +12,7 @@ from .camera import homography
 from .court import SHORT
 from .distant import far_end
 from .linefit import fit_courts, refine_net
+from .net_check import Sample, review
 from .pose import Person, model, people
 
 # Compare projections inside the playable region. An extrapolated corner
@@ -67,13 +68,13 @@ def _markers(matrix, found):
     return selected, score
 
 
-def _view(at, frame, found, retries=None, padded=None):
+def _view(at, frame, found, retries=None, padded=None, samples=None):
     found = [p for p in found if p.score > 0.26 and 0.01 < p.foot[0] < 0.99 and p.foot[1] < 0.99]
     if len(found) < 2:
         return None
     dx, dy, right, bottom = active_bounds(frame)
     if not dx and not dy:
-        return _fit(at, frame, found, retries)
+        return _fit(at, frame, found, retries, samples)
     if padded is not None:
         # Keep detections, never decoded video, for an independent second fit.
         padded.append((at, found))
@@ -88,7 +89,7 @@ def _view(at, frame, found, retries=None, padded=None):
         for p in found
     ]
     retry = [] if retries is not None else None
-    view = _fit(at, active, local, retry)
+    view = _fit(at, active, local, retry, samples, (offset, scale))
     if retry:
         for _, _, corners, _ in retry:
             corners = corners * scale + offset
@@ -103,7 +104,7 @@ def _view(at, frame, found, retries=None, padded=None):
     return view
 
 
-def _fit(at, frame, found, retries):
+def _fit(at, frame, found, retries, samples=None, region=None):
     size = np.array(frame.shape[:2][::-1])
     scaled = np.rint(size * 960 / max(size)).astype(int)
     if min(scaled) < 96:
@@ -113,9 +114,17 @@ def _fit(at, frame, found, retries):
     segments = cv2.createLineSegmentDetector(1).detect(gray)[0]
     if segments is None:
         return None
+    sample = None
+    if samples is not None:
+        offset, scale = region or (np.zeros(2), np.ones(2))
+        sample = Sample(at, gray, segments, found, offset, scale)
+        samples.append(sample)
     for full_frame in (True, False):
         try:
             proposals = fit_courts(image, gray, segments, found, full_frame=full_frame)
+            if sample:
+                sample.options.extend(c for c, _ in proposals)
+                sample.complete = not full_frame
             best = _rank(proposals, found)
             if full_frame and retries is not None and proposals and best is None:
                 # The strongest complete grid may be correct even though
@@ -310,6 +319,7 @@ def calibrate(path: str, progress) -> dict | None:
         retries = []
         padded = []
         for index, (start, end) in enumerate(windows):
+            samples = []
             ticks = np.unique(np.rint((start + np.linspace(0.03, 0.94, 14) * (end - start)) * 30).astype(int))
             base, weight = (0.75, 0.25) if index else (0.0, 0.75 if len(windows) > 1 else 1.0)
             for i, tick in enumerate(ticks):
@@ -326,7 +336,7 @@ def calibrate(path: str, progress) -> dict | None:
                         occupied.append((len(found), at, frame_index))
                     progress(0.85 * (base + weight * (i + 0.5) / len(ticks)))
                     try:
-                        view = _view(at, frame, found, retries, padded)
+                        view = _view(at, frame, found, retries, padded, samples)
                     except (ValueError, np.linalg.LinAlgError):
                         # A single degenerate projection cannot invalidate other times.
                         view = None
@@ -334,6 +344,11 @@ def calibrate(path: str, progress) -> dict | None:
                         views.append(view)
                 progress(0.85 * (base + weight * (i + 1) / len(ticks)))
             result = _choose(views)
+            try:
+                result = review(result, samples, _markers)
+            except (ValueError, np.linalg.LinAlgError):
+                # An optional check must not discard an otherwise valid fit.
+                pass
             if not result or len(result["players"]) == 2:
                 at_progress = 0.85 * (base + weight)
                 result = _recheck_end(video, fps, session, retries, partial(progress, at_progress)) or result

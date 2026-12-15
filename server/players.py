@@ -562,6 +562,7 @@ def track(
     projections: list | None = None,
     motion: list | None = None,
     service_observations=None,
+    scenes=None,
 ) -> list:
     """Return named positions. Motion and support contain disjoint, anonymous tracks."""
     if len(players) not in (2, 4):
@@ -610,6 +611,8 @@ def track(
                     for found in detections:
                         _restore_width(found, margin, reference.shape[1])
                 for (_, t, frame), found in zip(group, detections, strict=True):
+                    if scenes is not None:
+                        scenes.add(t, frame)
                     alignment = camera.align(frame, found)
                     if frames is not None and alignment is not None:
                         frames[t] = alignment

@@ -41,7 +41,7 @@ def test_second_pass_keeps_primary_results_and_frame_order():
     assert not strict[5]
     assert shuttle._visible(images, peaks, extra) == strict
     assert len(extra) == len(images)
-    assert extra[5] == ([(121, 71, 0.75, True)], {})
+    assert extra[5] == ([(121, 71, 0.75, True)], {}, (121, 71, 0.75, True))
 
 
 def test_replay_legs_require_motion_and_maintain_source_coordinates():
@@ -132,6 +132,7 @@ def test_blur_center_requires_a_single_local_streak(kind):
 def test_replay_corrections_share_the_active_view_and_leave_trajectory_alone():
     times = [i / 25 for i in range(9)]
     raw = [([(64 + i * 6, 110, 0.75, True)], {(64 + i * 6, 110): (68 + i * 6, 110)}) for i in range(9)]
+    raw = [(p, offsets, p[0]) for p, offsets in raw]
     replay = shuttle.Replay()
     replay.collect(raw, times, (0.25, 0.1, 0.25, 0.1), Event(), False)
     assert len(replay.arcs) == 1 and len(replay.centers) == 9
@@ -142,7 +143,7 @@ def test_replay_corrections_share_the_active_view_and_leave_trajectory_alone():
         assert point[1] < x
     cut = shuttle.Replay()
     cut.collect(raw, times, (0, 0, 0, 0), Event(), True)
-    assert not cut.arcs
+    assert not cut.arcs and not cut.legs
 
 
 def test_correction_is_bounded_and_needs_motion_in_the_right_direction():
@@ -167,3 +168,66 @@ def test_faint_end_coincident_with_hand_is_omitted():
     supplement(report, [arc], court, set(), 16 / 9, [[p[0], 0, p[1], p[2]]])
     assert p not in report["replayTrack"]
     assert arc.points[2] in report["replayTrack"]
+
+
+def test_fill_an_anchored_gap_without_creating_evidence_for_coaching():
+    data, court, arc = example()
+    data["shuttle"] = [arc.points[k] for k in (0, 1, 7)]
+    old = deepcopy(data)
+    supplement(data, [], court, set(), 16 / 9, legs=[arc.points])
+    assert data.pop("replayTrack") == [arc.points[k] for k in (2, 3, 4, 6)]
+    assert data == old
+
+
+@pytest.mark.parametrize("problem", ["conflict", "occluded", "few", "camera", "outside"])
+def test_peak_tracks_never_reopen_a_suppressed_or_unrelated_flight(problem):
+    data, court, arc = example()
+    data["shuttle"] = deepcopy([arc.points[k] for k in (0, 1, 7)])
+    blocked = set()
+    if problem == "few":
+        data["shuttle"] = []
+    elif problem == "camera":
+        data["sceneCuts"] = [3.15]
+    elif problem == "conflict":
+        data["shuttle"][1][1] += 0.12
+    elif problem == "occluded":
+        blocked.add(arc.points[4][0])
+    else:
+        data["rallies"][0]["estimate"]["play"] = [3.5, 4.0]
+    old = deepcopy(data)
+    supplement(data, [], court, blocked, 16 / 9, legs=[arc.points])
+    assert data == old
+
+
+@pytest.mark.parametrize("bad", ["sign", "jitter", "few", "tiny", "weak", "gap", "cancel", "clock"])
+def test_static_and_incompatible_top_responses_are_not_flights(bad):
+    pts = [shuttle.Peak(i, 100 + 6 * i, 110, 0.78, True) for i in range(10)]
+    clock = [i / 30 for i in range(10)]
+    cancelled = Event()
+    assert len(list(shuttle._dominant(pts, clock, cancelled))) == 1
+    if bad == "sign":
+        pts = [p._replace(moving=False) for p in pts]
+    elif bad == "jitter":
+        pts = [p._replace(y=p.y + 13 * (i % 2)) for i, p in enumerate(pts)]
+    elif bad == "few":
+        pts = pts[:5]
+    elif bad == "tiny":
+        pts = [p._replace(x=101 + i) for i, p in enumerate(pts)]
+    elif bad == "weak":
+        pts = [p._replace(score=0.41) for p in pts]
+    elif bad == "gap":
+        pts[4:6] = [None, None]
+    elif bad == "clock":
+        clock[5] = clock[4]
+    else:
+        cancelled.set()
+    assert not list(shuttle._dominant(pts, clock, cancelled))
+
+
+def test_a_strong_but_sideways_response_does_not_replace_a_missing_contact():
+    report, court, arc = example()
+    report["shuttle"] = [arc.points[0], arc.points[1], arc.points[7]]
+    leg = deepcopy(arc.points)
+    leg[4][2] += 0.088
+    supplement(report, [], court, set(), 16 / 9, legs=[leg])
+    assert all(p[0] != leg[4][0] for p in report.get("replayTrack", []))

@@ -5,6 +5,7 @@ from itertools import pairwise
 import numpy as np
 
 from . import scoring
+from .scene_changes import across_cut
 from .serve_detection import Service, confirm_servers, detect, replay_ends
 from .service_breaks import interrupted, suspect
 from .service_finish import confirm_last, local_flights, point_end, restore_flights
@@ -342,6 +343,9 @@ def _decide(report, m, services, duration, cards, path=None) -> bool:
         services[index].disputed = True
     activity = poses = None
     for i, (a, b) in enumerate(pairwise(services)):
+        if across_cut(report, (a.t + a.end) * 0.5, b.t + 0.25):
+            a.withheld = "gap"
+            continue
         if b.disputed:
             a.withheld = "server"
             continue
@@ -369,7 +373,7 @@ def _decide(report, m, services, duration, cards, path=None) -> bool:
             a.win = b.serving
             a.source = "service"
     last = services[-1]
-    if last.home is None:
+    if last.home is None or across_cut(report, (last.t + last.end) * 0.5, min(duration, last.end + 12.0)):
         return False
     if duration - last.end < 2.1:
         return True
