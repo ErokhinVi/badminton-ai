@@ -12,11 +12,13 @@
     "test:transfer": "node scripts/transfer.mjs",
     "test:poor-angle": "node scripts/poor-angle.mjs",
     "test:recording": "node scripts/recording.mjs",
-    "test:interface": "node scripts/interface.mjs",
+    "test:interface": "node scripts/interface.mjs && npm run test:motion",
+    "test:motion": "node scripts/net-motion.mjs && node scripts/net-live.mjs",
     "test:review": "node scripts/review.mjs",
-    "test:unit": "node scripts/game.test.mjs && node --test scripts/tracking.test.mjs scripts/score-audit.test.mjs"
+    "test:unit": "node scripts/game.test.mjs && node --test scripts/tracking.test.mjs scripts/score-audit.test.mjs scripts/net-position.test.mjs scripts/net-geometry.test.mjs"
   },
   "dependencies": {
+    "@base-ui/react": "1.9.0",
     "@fontsource-variable/onest": "^5.3.2",
     "@radix-ui/react-progress": "^1.2.4",
     "clsx": "^2.1.1",
@@ -25,13 +27,15 @@
     "next": "^16.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tailwind-merge": "^3.7.3"
+    "tailwind-merge": "^3.7.3",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.1.18",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "0.187.0",
     "playwright": "^1.58.2",
     "sharp": "0.35.6",
     "tailwindcss": "4.1.18",

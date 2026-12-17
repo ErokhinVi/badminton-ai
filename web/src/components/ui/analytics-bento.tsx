@@ -123,7 +123,7 @@ function Lessons({
                     t.index,
                   )
                 }
-                aria-label={"Разобрать розыгрыш " + (t.index + 1) + ". " + t.title}
+                aria-label={stamp(t.time) + " — разобрать розыгрыш " + (t.index + 1) + ". " + t.title}
               >
                 <Play fill="currentColor" size={13} /> {stamp(t.time)}
               </button>

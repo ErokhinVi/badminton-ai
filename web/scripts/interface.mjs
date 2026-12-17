@@ -39,7 +39,7 @@ try {
   const entry = page.locator(".logoBackdrop")
   await entry.waitFor()
   assert.equal(await page.title(), "Поток")
-  assert.equal(await mark.innerText(), "Поток")
+  assert.equal((await mark.innerText()).trim(), "Поток")
   assert.equal(await page.locator("header").getByRole("link", { name: "Поток", exact: true }).count(), 1)
   assert.ok(
     await mark.evaluate((el) => {
@@ -71,7 +71,7 @@ try {
   await page.clock.resume()
   await entry.waitFor({ state: "detached", timeout: 5000 })
   await page.waitForFunction(() => !document.documentElement.hasAttribute("data-entry"))
-  assert.equal(await mark.innerText(), "Поток")
+  assert.equal((await mark.innerText()).trim(), "Поток")
   assert.ok((await mark.boundingBox()).y < 75)
   assert.deepEqual(mediaRequests, [])
   for (const design of ["paper", "line", "club"]) {
@@ -83,7 +83,7 @@ try {
       await page.evaluate(() =>
         getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
       ),
-      "#d2fa45",
+      "#c6ff8c",
     )
     for (const width of [1440, 1024, 802, 800, 540, 390, 360, 320]) {
       await page.setViewportSize({ width, height: 844 })
@@ -275,6 +275,7 @@ try {
   for (const warmupOnly of [true, false]) {
     await page.route("**/analysis.json", async (route) => {
       const sample = await (await route.fetch()).json()
+      sample.config.opponents = ["W".repeat(80), "Гость"]
       Object.assign(sample.report, {
         rallies: [],
         warmupOnly,
@@ -282,15 +283,41 @@ try {
       })
       await route.fulfill({ json: sample })
     })
+    await page.setViewportSize(warmupOnly ? { width: 1360, height: 900 } : { width: 360, height: 800 })
     await page.reload()
     await page.getByText(warmupOnly ? "Похоже на разминку" : "не удалось выделить розыгрыши").waitFor()
     assert.equal(await page.locator(".rallies button, .gameScore").count(), 0)
     assert.doesNotMatch(await page.locator(".overview").innerText(), /Игровое время/)
+    await movie.scrollIntoViewIfNeeded()
+    // WebKit can stop at HAVE_METADATA until the first seek when preload="metadata".
+    await page.waitForFunction(() => document.querySelector(".movie video")?.readyState >= 1)
+    await button("3D-корт").click()
+    await movie.evaluate((v) => {
+      v.currentTime = 1.7667
+    })
+    await page.locator(".nm-live .nm-player").nth(3).waitFor()
+    await page.locator(".nm-live-choice button").first().click()
+    await page.waitForFunction(
+      () => document.querySelector(".nm-live-number")?.textContent.replace(/\s+/g, "") === "4,5м",
+    )
+    const label = page.locator(".nm-live-person")
+    assert.equal((await label.textContent()).length, 80)
+    assert.ok(
+      await label.evaluate((el) => {
+        const col = el.closest(".nm-live-data")
+        return (
+          el.clientWidth < el.scrollWidth &&
+          col.scrollWidth <= col.clientWidth + 1 &&
+          getComputedStyle(el).textOverflow === "ellipsis"
+        )
+      }),
+      "Long names must stay in the information column",
+    )
     await page.unroute("**/analysis.json")
   }
   await page.goto("/login/#new")
   await page.getByRole("heading", { name: "Регистрация" }).waitFor()
-  assert.equal(await page.locator(".brand").innerText(), "Поток")
+  assert.equal((await page.locator(".brand").innerText()).trim(), "Поток")
   await page.locator("input[name=name]").fill("Игрок")
   await button("Приватность").click()
   await modal.waitFor()

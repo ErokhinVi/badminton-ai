@@ -37,7 +37,7 @@ export function RallyTable({
         <h3>Где отдали очки</h3>
         <button
           className="inline"
-          aria-label={title + ", показать розыгрыши"}
+          aria-label={ids.length + ", " + title.toLocaleLowerCase("ru") + ", показать розыгрыши"}
           onClick={() => open(ids, title)}
         >
           <Play size={14} fill="currentColor" />
@@ -53,7 +53,7 @@ export function RallyTable({
           {rows.map((p, i) => (
             <button
               key={p.label}
-              onClick={() => open(p.ids, active ? title + " / " + p.label.toLowerCase() : p.label)}
+              onClick={() => open(p.ids, active ? title + " · " + p.label.toLowerCase() : p.label)}
             >
               <span>{p.label}</span>
               <span className="rateBar">

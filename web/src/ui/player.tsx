@@ -1,6 +1,8 @@
 "use client"
 import { useEffect, useMemo, useRef, useState, type ReactNode, type MouseEvent } from "react"
 import {
+  Box,
+  Video,
   Download,
   Scissors,
   Share2,
@@ -15,6 +17,11 @@ import {
   RotateCcw,
   Route,
 } from "lucide-react"
+import { Toggle } from "@base-ui/react/toggle"
+import { ToggleGroup } from "@base-ui/react/toggle-group"
+import { LiveCourt } from "@/components/net/live-court"
+import { keyboardNavigation } from "@/components/net/focus"
+import { netPositions } from "@/data/net-position"
 import { UnderlineLink } from "@/components/ui/underline-link"
 import { zonePolygon } from "@/data/geometry"
 import { Game, ReportData, Rally, stamp, timeRange, slice, lower, hitCount } from "@/data/game"
@@ -30,6 +37,7 @@ import {
   pairSamples,
   presentationClock,
   teams,
+  valid,
   visibleFeet,
 } from "@/data/tracking"
 import { wristAt, type VideoTip } from "@/data/practice"
@@ -85,8 +93,10 @@ export function Player({
 }) {
   const data = m.report!,
     ref = useRef<HTMLVideoElement>(null)
+  const courtPose = useRef<number | undefined>(undefined)
   const [time, tick] = useState(-1),
     [show, overlay] = useState(true),
+    [spatial, setSpatial] = useState(false),
     [sharing, share] = useState<Rally | null>(null),
     [error, fail] = useState("")
   const [exporting, exportClip] = useState(false)
@@ -168,7 +178,7 @@ export function Player({
   useEffect(() => {
     setTeam(0)
     focus(undefined)
-  }, [data.me, data.mate, coaching])
+  }, [m.id, data.me, data.mate])
   useEffect(() => {
     repeatTo.current = null
     stop(false)
@@ -316,6 +326,10 @@ export function Player({
       if (v.currentTime >= to && !v.paused && !document.hidden) {
         v.pause()
         natural()
+        if (!full && only) {
+          seekFrame.current(Math.max(from, to - 1 / 60))
+          return
+        }
       }
       lastPosition.current = t
       if (v.paused) {
@@ -354,14 +368,12 @@ export function Player({
         retries++
         clearTimeout(retrySeek)
         retrySeek = window.setTimeout(() => {
-          if (
-            !stale &&
-            v.paused &&
-            !v.seeking &&
-            initialCue === cue &&
-            Math.abs(v.currentTime - seekOrigin) <= 0.045
-          )
-            v.currentTime = cue
+          if (stale || !v.paused || v.seeking || initialCue !== cue) return
+          // During a fast drag WebKit can acknowledge the previous seek and
+          // then report the requested time without another seeked event.
+          // Reconcile the paused frame even when no retry is needed.
+          if (Math.abs(v.currentTime - seekOrigin) <= 0.045) v.currentTime = cue
+          else seeked()
         }, 40)
         return
       }
@@ -440,7 +452,7 @@ export function Player({
       v.removeEventListener("ended", hide)
       document.removeEventListener("visibilitychange", leaving)
     }
-  }, [from, to, src, full, moment, stopAt, practice])
+  }, [from, to, src, full, only, moment, stopAt, practice])
   useEffect(() => watch(false), [index])
   const clock = time < 0 ? (position ?? from) : time
   useEffect(() => onFrame?.(time), [time, onFrame])
@@ -453,7 +465,17 @@ export function Player({
     const start = Math.max(0, data.rallies[index - 1]?.end ?? 0, from - 0.16)
     return start < interval.start ? { start, end: interval.end } : interval
   }, [interval, full, only, practice, data.rallies, index, from])
-  const current = live ? visibleFeet(tracks, time, live) : []
+  // A camera sample can straddle the last video frame. Permit the
+  // adjacent observation for display only, never for pair statistics.
+  // A warm-up or a manually emptied report can still contain tracked feet.
+  // Show observations there without inventing a rally or any pair statistics.
+  const displayWindow =
+    !only && !data.rallies.length && !practice
+      ? r
+      : live && only && !full && !practice
+        ? { start: live.start, end: Math.min(live.end + 0.16, data.rallies[index + 1]?.start ?? Infinity) }
+        : live
+  const current = displayWindow ? visibleFeet(tracks, time, displayWindow) : []
   const a = pair && current.find(({ foot }) => foot[1] === pair[0])
   const b = pair && current.find(({ foot }) => foot[1] === pair[1])
   const liveSamples = useMemo(
@@ -492,6 +514,7 @@ export function Player({
   const jump = (t: number) => seekTo(t + 0.004)
   const repeat = () => {
     if (!tip) return
+    setSpatial(false)
     guide(true)
     overlay(true)
     setUntouched(false)
@@ -502,9 +525,18 @@ export function Player({
     [only, data.events, r.start, r.end],
   )
   const mapped = useMemo(
-    () => full || slice(data.players, r.start, r.end).some((p) => p[4] != null && p[5] != null),
+    () => (full ? data.players : slice(data.players, r.start, r.end)).some(valid),
     [full, data.players, r.start, r.end],
   )
+  const hasCourt = !compact && !practice && size > 0 && mapped && data.players.length > 0
+  const scene = hasCourt && spatial
+  const selected = highlight ?? pair?.[0] ?? data.me ?? 0
+  const sampled = scene && displayWindow ? visibleFeet(tracks, time, displayWindow, "measurement") : []
+  function selectPlayer(id: number) {
+    focus(id)
+    const group = pairs.findIndex((ids) => ids.includes(id))
+    if (group !== -1) setTeam(group)
+  }
   const viewport = data.viewports?.find(([start, end]) => clock >= start && clock < end)
   const wrists = practice && show && time >= 0 ? wristAt(practice, time) : undefined
   const activeRatio = ratio * (viewport?.[2] ?? 1)
@@ -576,7 +608,7 @@ export function Player({
           </summary>
           <p>{tip.drill}</p>
         </details>
-        {stopped && (
+        {stopped && !scene && (
           <button
             className="inline guideToggle"
             aria-pressed={!!shownTip}
@@ -602,12 +634,37 @@ export function Player({
     >
       <div className="videoMain">
         <Playback
+          display={
+            hasCourt && (
+              <ToggleGroup
+                {...keyboardNavigation}
+                className="viewSwitch"
+                aria-label="Вид повтора"
+                value={[scene ? "court" : "video"]}
+                onValueChange={([v]) => {
+                  if (!v) return
+                  if (v === "court") {
+                    selectPlayer(selected)
+                    setUntouched(false)
+                  }
+                  setSpatial(v === "court")
+                }}
+              >
+                <Toggle value="video">
+                  <Video size={16} /> Видео
+                </Toggle>
+                <Toggle value="court">
+                  <Box size={16} /> 3D-корт
+                </Toggle>
+              </ToggleGroup>
+            )
+          }
           practice={!!practice}
           video={ref}
           silent={!!data.silent}
           index={index}
           time={clock}
-          markers={show}
+          markers={scene ? undefined : show}
           toggleMarkers={() => overlay(!show)}
           from={from}
           to={to}
@@ -617,7 +674,7 @@ export function Player({
           pos={pos}
           count={count}
           tipTimes={tipTimes}
-          showCue={untouched && !full && !moment}
+          showCue={!scene && untouched && !full && !moment && clock <= from + 0.12}
           onSeek={seekTo}
         >
           {(toggle, paused) => (
@@ -634,6 +691,8 @@ export function Player({
               <button
                 type="button"
                 className="screenAction"
+                tabIndex={scene ? -1 : undefined}
+                aria-hidden={scene || undefined}
                 aria-label={paused ? "Воспроизвести запись" : "Приостановить запись"}
                 onClick={toggle}
               >
@@ -655,7 +714,7 @@ export function Player({
                 />
               </button>
               <div className="observations" style={{ aspectRatio: ratio }}>
-                {show && (
+                {show && !scene && (
                   <Observations
                     current={current}
                     colors={colors}
@@ -671,7 +730,7 @@ export function Player({
                 {wrists && practice && !shownTip && <WristTrace frame={wrists} practice={practice} />}
               </div>
               {wrists && practice && <WristLevels frame={wrists} arm={practice.arm} />}
-              {show && showLine && portrait && pair && !practice && interval && (
+              {!scene && show && showLine && portrait && pair && !practice && interval && (
                 <PortraitDistance
                   key={index + "-" + team + "-" + interval.start}
                   label={
@@ -688,7 +747,19 @@ export function Player({
                   seek={jump}
                 />
               )}
-              {shownTip && (
+              {scene && (
+                <LiveCourt
+                  poseMemory={courtPose}
+                  players={netPositions(sampled, names, colors, selected)}
+                  selected={selected}
+                  names={names}
+                  colors={colors}
+                  onSelect={selectPlayer}
+                  onToggle={toggle}
+                  connection={link && showLine ? [link.a.foot[1], link.b.foot[1]] : undefined}
+                />
+              )}
+              {!scene && shownTip && (
                 <div className="guideTag">
                   <Route size="1em" />
                   <span>{shownTip.title}</span>
@@ -712,11 +783,13 @@ export function Player({
           {!compact && (
             <div className="row tools">
               {scoreEditor}
-              <label className="inline switch">
-                <input type="checkbox" checked={show} onChange={(e) => overlay(e.target.checked)} />
-                <Eye size={18} />
-                Метки{show && <Check size={14} strokeWidth={2.5} />}
-              </label>
+              {!scene && (
+                <label className="inline switch">
+                  <input type="checkbox" checked={show} onChange={(e) => overlay(e.target.checked)} />
+                  <Eye size={18} />
+                  Метки{show && <Check size={14} strokeWidth={2.5} />}
+                </label>
+              )}
               {only && (
                 <label className="inline switch">
                   <input type="checkbox" checked={full} onChange={(e) => watch(e.target.checked)} />
@@ -797,6 +870,7 @@ export function Player({
           )}
           {!compact && size > 0 && mapped && (
             <CourtPanel
+              spatial={scene}
               current={current}
               colors={colors}
               highlight={highlight}

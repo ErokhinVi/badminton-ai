@@ -1,168 +1,163 @@
 .report {
-  gap: 24px;
-}
-.scoreboard {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 20px;
-}
-.overview {
-  flex: 1 1 320px;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 14px 28px;
-  flex-wrap: wrap;
-}
-.overview > div {
+  --rail: clamp(312px, 31%, 410px);
+  --court-gap: clamp(20px, 4vw, 64px);
+  gap: clamp(16px, 2vw, 32px);
   min-width: 0;
 }
-.overview h1,
-.overview h2 {
-  font-size: clamp(28px, 2.4vw, 36px);
-  line-height: 1.15;
-  letter-spacing: -0.048em;
-  font-weight: 630;
-}
-.overview p {
-  display: flex;
-  align-items: center;
-  gap: 6px 16px;
-  flex-wrap: wrap;
-  margin-top: 7px;
-  font-size: 14px;
-}
-.overview p > svg {
-  margin-left: 9px;
-  flex-shrink: 0;
-}
-.demoLabel {
-  display: inline-flex;
-  vertical-align: middle;
-  margin: 0 0 3px 4px;
-  padding: 5px 10px;
-  font-size: 12px;
-  font-weight: 540;
-  color: var(--accent);
-  background: var(--tint);
-  border-radius: 8px;
-  letter-spacing: 0;
-}
-.score {
-  font-size: 23px;
-  font-weight: 650;
-  letter-spacing: -0.04em;
-  color: var(--accent);
-  white-space: nowrap;
-}
-
-.overview {
-  justify-content: space-between;
-}
-.gameScore {
-  display: grid;
-  grid-template-columns: auto auto;
-  align-items: center;
-  gap: 6px 20px;
-  font-variant-numeric: tabular-nums;
-}
-.gameScore small {
-  grid-column: 1/-1;
-  text-align: right;
-  font-size: 12px;
-}
+.scoreboard,
+.overview,
+.overview p,
+.gameScore,
 .scoreTotals,
 .scoreGames {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.overview {
+  flex: 1;
+  justify-content: space-between;
+  gap: 16px 32px;
+}
+.overview > div {
+  min-width: 0;
+  flex: 1 1 310px;
+}
+.overview h1,
+.overview h2 {
+  font-size: clamp(30px, 3.2vw, 48px);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  font-weight: 560;
+  overflow-wrap: anywhere;
+}
+.overview p {
+  margin-top: 8px;
+  gap: 4px 20px;
+  font-size: 14px;
+}
+.overview p > svg {
+  flex: none;
+}
+.demoLabel {
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0 0 0.3em 4px;
+  font-size: 14px;
+  font-weight: 480;
+  letter-spacing: normal;
+  color: var(--muted);
+}
+.gameScore {
+  max-width: 100%;
+  justify-content: flex-end;
+  gap: 4px 24px;
+  font-variant-numeric: tabular-nums;
+}
+.gameScore small {
+  flex: 1 0 100%;
+  text-align: right;
+  font-size: 13px;
+}
+.scoreTotals {
   gap: 12px;
 }
 .scoreTotals b {
   font-size: 15px;
-  font-weight: 550;
+  font-weight: 500;
 }
-.scoreTotals strong {
-  font-size: 24px;
+.scoreTotals strong,
+.scoreGames .score {
+  font-size: clamp(24px, 2vw, 28px);
+  font-weight: 560;
+  line-height: 1.1;
+  white-space: nowrap;
   letter-spacing: -0.04em;
+  word-spacing: -0.12em;
+}
+.scoreTotals strong,
+.scoreGames .score:only-child {
+  color: var(--text);
 }
 .scoreGames {
-  gap: 6px;
+  gap: 0 16px;
 }
 .scoreGames .score {
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  background: var(--layer);
-  padding: 8px 11px;
-  font-size: 16px;
-  min-height: 40px;
+  min-height: 44px;
+  font-size: clamp(18px, 1.65vw, 24px);
+  border-bottom: 1px solid var(--line);
 }
-.scoreGames .score:hover {
-  background: var(--tint);
+.scoreGames .score:only-child {
+  font-size: clamp(25px, 2.1vw, 28px);
 }
-.tabTarget {
-  scroll-margin-top: 12px;
+.scoreGames .score:is(:hover, :focus-visible) {
+  border-color: var(--accent);
 }
-.tabTarget {
+.tabTarget,
+.reportPane {
   position: relative;
+  min-width: 0;
+  scroll-margin-top: 16px;
 }
 .jumpAnchor {
   position: absolute;
-  top: 0;
-  left: 0;
+  inset: 0 auto auto 0;
   pointer-events: none;
 }
 .tabs {
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-radius: 16px;
-  background: var(--layer);
-  padding: 4px;
-  max-width: 100%;
-  width: 364px;
-  margin-bottom: 18px;
-}
-.tabs button {
-  position: relative;
   display: flex;
+  gap: clamp(16px, 2.5vw, 40px);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: clamp(20px, 2.4vw, 36px);
+}
+.tabs button,
+.queueMode button {
+  position: relative;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-weight: 550;
-  font-size: 15px;
-  min-height: 43px;
+  font-weight: 500;
+  min-height: 44px;
   color: var(--muted);
-  border-radius: 12px;
+}
+.tabs button {
+  min-height: 52px;
+  font-size: clamp(16px, 1.45vw, 20px);
+  letter-spacing: -0.025em;
 }
 .tabs button svg {
-  font-size: 19px;
+  font-size: 1.08em;
 }
-.tabs button[aria-pressed="true"] {
+.tabs button[aria-pressed="true"],
+.queueMode button[aria-pressed="true"] {
   color: var(--text);
 }
-.tabs button[aria-pressed="true"] svg {
+.tabs button[aria-pressed="true"] svg,
+.tabs button small,
+.queueMode button[aria-pressed="true"] small {
   color: var(--accent);
 }
-.tabs button small {
-  min-width: 18px;
-  font-size: 12px;
-  padding: 1px 5px;
-  color: var(--accent);
-  border-radius: 6px;
-  background: var(--tint);
+@media (hover: hover) {
+  .tabs button:hover,
+  .queueMode button:hover,
+  .tools .icon:not(:disabled):hover {
+    color: var(--accent);
+  }
+  .rallies button:not([aria-pressed="true"]):hover {
+    color: var(--accent);
+    background-color: var(--rise);
+  }
 }
-.tabThumb {
+.tabThumb,
+.queueThumb {
   position: absolute;
-  inset: 0;
-  border-radius: 12px;
-  background: var(--rise);
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--text) 6%, transparent),
-    0 3px 6px var(--shadow);
+  inset: auto 0 -1px;
+  height: 2px;
+  background: var(--accent);
 }
-
 .report :is(.tabs, .queueMode, .segmented, .mapFrame, .lossBreakdown, .rallies) button:active,
 .report .phase:active,
 .matchCard:active,
@@ -170,55 +165,67 @@
   scale: 1;
   transform: none;
 }
+
+/* The film stays first in the DOM, including the keyboard path to the transport. */
 .replay {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(340px, 31%, 408px);
-  grid-template-areas: "film list" "film map";
-  gap: 16px 22px;
-  align-items: start;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  grid-template-areas: "list film" "map film";
   grid-template-rows: auto 1fr;
+  gap: 24px var(--court-gap);
+  align-items: start;
   min-width: 0;
 }
 .replay > .stack:not(.playlist),
-.replay .player {
+.replay .player,
+.movieOptions {
   display: contents;
 }
 .replay > .stack > p {
-  grid-column: 1/-1;
-}
-.movieOptions,
-.studyPanel {
-  display: contents;
+  grid-column: 1 / -1;
 }
 .replay .videoMain {
   grid-area: film;
 }
-.replay .coordinates {
+.studyPanel {
   grid-area: map;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 24px;
+}
+.studyPanel:empty {
+  display: none;
 }
 .replay .playlist {
+  container: playlist / inline-size;
   grid-area: list;
   min-width: 0;
-  gap: 10px;
+  gap: 12px;
 }
 .videoMain {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  gap: 12px;
+  gap: 16px;
 }
 .tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px 8px;
   font-size: 14px;
 }
 .tools .icon {
-  border-color: var(--line);
-  font-size: 19px;
   color: var(--muted);
+  font-size: 19px;
+  border-radius: 50%;
 }
-
+/* Reserve the checked icon so the adjacent match toggle stays under the pointer. */
+.tools .switch:has(+ .switch):not(:has(:checked))::after {
+  content: "";
+  flex: none;
+  width: 14px;
+}
 .tools button.icon:first-of-type {
   margin-left: auto;
 }
@@ -229,46 +236,49 @@
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 40px;
+  gap: 8px;
+  min-height: 44px;
   cursor: pointer;
   color: var(--muted);
-  border-radius: 10px;
-  border: 1px solid var(--line);
+  transition: color var(--press), background-color var(--press);
 }
 .tools label.pointEdit {
   padding: 0 12px;
   font-size: 14px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--button);
 }
 .tools .pointEdit:hover,
 .queueHead .filter:is(:hover, .on) {
   background: var(--rise);
-  color: var(--text);
+  color: var(--accent);
 }
 .pointEdit select,
 .queueHead .filter select {
-  width: 100%;
-  height: 100%;
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   opacity: 0;
+  min-height: 0;
+  padding: 0;
   cursor: pointer;
 }
-.pointEdit:focus-within,
-.filter:focus-within {
+.pointEdit:has(:focus-visible),
+.filter:has(:focus-visible) {
   outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .pairWarning {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  padding: 10px 18px;
+  padding-block: 8px;
+  margin-bottom: 16px;
   gap: 4px 12px;
-  color: var(--text);
   font-size: 14px;
-  background: var(--tint);
-  border-radius: var(--button);
+  border-bottom: 1px solid var(--line);
 }
 .pairWarning button {
   color: var(--accent);
@@ -281,18 +291,17 @@
 }
 .videoMain details .pill {
   font-weight: 500;
-  min-height: 40px;
+  min-height: 44px;
 }
-.tools a[aria-busy="true"] {
+.tools a[aria-busy="true"],
+.tools label[aria-busy="true"] {
   color: var(--accent);
-  background: var(--rise);
   cursor: progress;
 }
 .exportStatus {
   color: var(--text);
-  padding: 10px 12px;
-  border-radius: var(--button);
-  background: var(--layer);
+  padding-block: 8px;
+  border-top: 1px solid var(--line);
 }
 
 .queueHead,
@@ -301,36 +310,29 @@
   display: flex;
   align-items: center;
   min-width: 0;
-  gap: 5px;
+  gap: 4px;
 }
 .queueHead h3 {
   margin-right: auto;
-  font-size: 17px;
+  font-size: 18px;
 }
 .pickedList {
   flex: 1;
   justify-content: space-between;
-  background: var(--tint);
-  padding-left: 12px;
-  border-radius: 12px;
-  line-height: 1.2;
-  font-size: 14px;
+  line-height: 1.3;
+  font-size: 15px;
+  overflow-wrap: anywhere;
 }
 .pickedList .mapReturn {
   display: flex;
   align-items: center;
   text-align: left;
-  min-height: 40px;
+  min-height: 44px;
   min-width: 0;
   gap: 8px;
   flex: 1;
-  color: inherit;
-  transition: color 0.18s ease;
 }
-.pickedList .mapReturn svg {
-  color: var(--accent);
-  flex: none;
-}
+.pickedList .mapReturn svg,
 .pickedList .mapReturn:is(:hover, :focus-visible) {
   color: var(--accent);
 }
@@ -339,62 +341,41 @@
 }
 .queueHead label.filter,
 .queueHead .icon {
-  min-width: 38px;
-  min-height: 40px;
-  height: 40px;
-  width: 38px;
-  font-size: 18px;
+  width: 44px;
+  height: 44px;
   flex: none;
+  border-radius: 50%;
+  font-size: 18px;
 }
-.queueHead label.filter {
-  border-color: transparent;
+.queueHead .icon {
+  border: 1px solid var(--line);
 }
 .queueMode {
-  border-radius: 13px;
-  background: var(--layer);
-  padding: 3px;
   flex: 1;
-  gap: 0;
+  gap: 20px;
 }
 .queueMode button {
-  justify-content: center;
-  border-radius: 10px;
-  flex: 1 1 auto;
-  min-height: 36px;
-  font-size: 14px;
-  font-weight: 520;
   gap: 6px;
-  color: var(--muted);
   white-space: nowrap;
-}
-.queueMode button[aria-pressed="true"] {
-  color: var(--text);
-}
-.queueMode button[aria-pressed="true"] small {
-  color: var(--accent);
+  font-size: 15px;
 }
 .queueMode small {
-  font-size: 12px;
-}
-.queueThumb {
-  background: var(--rise);
-  border-radius: 10px;
+  font-size: 13px;
 }
 .filterTag {
   color: var(--accent);
-  font-size: 13px;
-  min-height: 32px;
+  font-size: 14px;
+  min-height: 44px;
+  align-self: flex-start;
 }
 .rallies {
   display: flex;
   flex-direction: column;
   position: relative;
   overflow: auto;
-  gap: 6px;
-  padding: 1px 5px 1px 1px;
-  max-height: clamp(222px, 30vh, 330px);
+  max-height: clamp(216px, 31svh, 344px);
   scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
+  scrollbar-color: var(--control-line) transparent;
   overflow-anchor: none;
   overscroll-behavior: contain;
 }
@@ -405,74 +386,49 @@
   display: flex;
   align-items: center;
   text-align: left;
-  gap: 14px;
+  gap: 12px;
   flex: 0 0 auto;
   min-width: 0;
-  min-height: 72px;
-  padding: 10px 12px;
-  border-radius: 13px;
-  background: var(--layer);
-  border: 1px solid var(--separator);
+  min-height: 68px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
   scroll-snap-align: start;
-  scroll-margin-inline-start: 2px;
+  font-variant-numeric: tabular-nums;
 }
 .rallies button:focus-visible {
   outline-offset: -3px;
 }
 .rallies button[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--accent) 53%, var(--line));
-  background: var(--tint);
+  border-top-color: var(--accent);
+  color: var(--accent);
 }
 .rallyNumber {
   display: grid;
   place-items: center;
-  border-radius: 50%;
   font-size: 13px;
-  font-weight: 630;
+  font-weight: 510;
+  color: var(--muted);
   flex: none;
-  width: 31px;
-  height: 31px;
-  background: var(--rise);
+  min-width: 24px;
 }
 [aria-pressed="true"] > .rallyNumber {
-  background: var(--accent);
-  color: var(--on);
+  color: var(--accent);
 }
 .rallyTimes,
 .rallyResult {
   display: grid;
   gap: 4px;
+  min-width: 0;
 }
 .rallyTimes b {
-  font-weight: 560;
-  font-size: 14px;
+  font-weight: 500;
+  font-size: clamp(15px, 1.16vw, 17px);
   line-height: 1.25;
+  letter-spacing: -0.018em;
+  overflow-wrap: anywhere;
 }
-.rallyTimes small,
-.rallyResult small {
-  font-size: 12px;
-}
-.rallyResult {
-  text-align: right;
-  margin-left: auto;
-  font-size: 12px;
-}
-.won {
-  color: var(--won);
-}
-.lost {
-  color: var(--lost);
-}
-.rallies button:has(.won, .lost) {
-  gap: 9px;
-  padding-inline: 12px;
-}
-.rallies button:not([aria-pressed="true"]):hover {
-  background: var(--rise);
-}
-
 .rallyTimes small {
-  gap: 7px;
+  gap: 4px 8px;
   color: var(--muted);
   font-size: 12px;
   flex-wrap: wrap;
@@ -482,147 +438,97 @@
 }
 .rallyResult {
   flex: none;
+  text-align: right;
+  margin-left: auto;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .rallyResult > b {
-  font-size: 15px;
+  font-size: 18px;
+  font-weight: 570;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  word-spacing: -0.1em;
 }
 .rallyResult small {
-  font-size: 11px;
+  font-size: 12px;
 }
-.rallies button {
-  transition:
-    background 0.22s ease-out,
-    border-color 0.22s ease-out;
+.won {
+  color: var(--won);
 }
-.rallyNumber {
-  transition:
-    color 0.22s ease-out,
-    background 0.22s ease-out;
+.lost {
+  color: var(--lost);
 }
-.playlist .queueHead .icon {
-  border: 1px solid var(--line);
-}
-.reportPane {
-  min-width: 0;
-}
-@media (min-width: 720px) {
-  .replay:has(.movie.portrait):has(.coordinates, .coachAction, .wristChecks) {
-    grid-template-columns: minmax(0, 0.91fr) minmax(0, 1fr);
-    grid-template-areas: "film study" "list list";
-    grid-template-rows: auto auto;
-    gap: 14px;
+@container playlist (width < 348px) {
+  .queueMode {
+    gap: 12px;
   }
-  .replay:has(.movie.portrait) .studyPanel:not(:empty) {
-    grid-area: study;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    min-width: 0;
+  .queueMode button {
+    gap: 4px;
+    font-size: 14px;
   }
-  .studyPanel .coachAction {
-    grid-template-columns: minmax(0, 1fr);
-    padding: clamp(14px, 1.3vw, 20px);
-    gap: 10px;
-  }
-  .studyPanel .coachHead h3 {
-    font-size: clamp(20px, 1.55vw, 24px);
-  }
-  .studyPanel .coachAction p {
-    font-size: 15px;
-    line-height: 1.43;
-  }
-  .studyPanel .coachBtns {
-    grid-row: 3;
-    justify-content: space-between;
-  }
-  .studyPanel:has(.coachAction) .coordinates {
+  .rallies button {
     gap: 8px;
-    padding: 14px;
   }
-  .studyPanel:has(.coachAction) .courtPlane {
-    width: 100%;
-    max-width: 360px;
-    align-self: center;
+}
+@container playlist (width < 325px) {
+  .queueMode {
+    gap: 8px;
   }
-  .studyPanel:has(.coachAction) .distancePanel {
-    order: -1;
-    border-block: 0;
-    margin: 0;
-    padding: 0 0 8px;
-    border-bottom: 1px solid var(--line);
+  .queueMode button {
+    min-width: 44px;
+    font-size: 13px;
   }
-  .studyPanel:has(.coachAction) .distanceValue {
-    top: 5px;
+  .queueHead {
+    gap: 0;
+  }
+  .queueHead:has(.expandList) .queueMode button > span:last-child {
+    flex-direction: column;
+    gap: 0;
+  }
+}
+
+@media (min-width: 720px) {
+  .replay:has(.movie.portrait):has(.studyPanel:not(:empty)) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "map film" "list list";
+    grid-template-rows: auto auto;
+    gap: 24px;
   }
 }
 @media (min-width: 1090px) {
-  .replay:has(.movie.portrait):has(.coordinates, .coachAction, .wristChecks) {
-    grid-template-columns: minmax(298px, 0.94fr) minmax(322px, 1.05fr) minmax(310px, 0.95fr);
-    grid-template-areas: "film study list";
+  .replay:has(.movie.portrait):has(.studyPanel:not(:empty)) {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr) minmax(0, 1.05fr);
+    grid-template-areas: "list map film";
     grid-template-rows: auto;
+    gap: clamp(20px, 2vw, 36px);
   }
   .replay:has(.movie.portrait) .rallies {
-    max-height: clamp(405px, 73svh, 920px);
+    max-height: clamp(400px, 72svh, 920px);
   }
 }
 @media (min-width: 891px) and (max-width: 1089px) {
-  .replay:has(.movie.portrait) .rallies {
+  .report {
+    --court-gap: 24px;
+  }
+  .replay:has(.movie.portrait):has(.studyPanel:not(:empty)) .rallies {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .replay:has(.movie.portrait) .queueMode {
-    max-width: 340px;
-  }
-}
-@media (max-width: 719px) {
-  .replay:has(.movie.portrait):has(.coachAction) {
-    grid-template-areas: "film" "advice" "options" "list" "map";
-  }
-  .replay:has(.movie.portrait):has(.coachAction) .videoMain {
-    display: contents;
-  }
-  .replay:has(.movie.portrait) .playback {
-    grid-area: film;
-  }
-  .replay:has(.movie.portrait) .coachAction {
-    grid-area: advice;
-  }
-  .replay:has(.movie.portrait) .movieOptions {
-    grid-area: options;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .replay:has(.movie.portrait) .movieOptions:empty {
-    display: none;
-  }
-}
-@media (max-width: 1090px) {
-  .replay {
-    grid-template-columns: minmax(0, 1fr) 324px;
-    column-gap: 14px;
-  }
-  .queueMode button {
-    font-size: 13px;
-    gap: 4px;
-  }
-  .rallyTimes b {
-    font-size: 13px;
+    column-gap: 24px;
   }
 }
 @media (max-width: 890px) {
+  .report {
+    gap: 16px;
+  }
   .replay {
     grid-template-areas: "film" "list" "map";
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto;
-  }
-  .gameScore small {
-    text-align: left;
+    row-gap: 20px;
   }
   .queueMode {
-    max-width: 305px;
+    max-width: 310px;
   }
   .expandList {
     display: inline-flex;
@@ -630,10 +536,10 @@
   }
   .rallies {
     flex-direction: row;
-    gap: 9px;
+    gap: 16px;
     max-height: none;
     scroll-snap-type: x proximity;
-    padding: 2px 2px 8px;
+    padding-bottom: 8px;
     overscroll-behavior: auto;
   }
   .rallies button {
@@ -643,88 +549,63 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
     max-height: 394px;
+    row-gap: 0;
     scroll-snap-type: none;
   }
-  .report {
-    gap: 16px;
-  }
 }
-@media (max-width: 600px) {
+@media (max-width: 719px) {
+  .replay:has(.movie.portrait):has(.studyPanel .coachAction) {
+    grid-template-areas: "film" "advice" "list" "map";
+  }
+  .replay:has(.movie.portrait) .studyPanel:has(.coachAction) {
+    display: contents;
+  }
+  .studyPanel .coachAction {
+    grid-area: advice;
+  }
+  .studyPanel .coordinates {
+    grid-area: map;
+  }
   .overview {
     gap: 12px;
   }
-  .overview h1,
-  .overview h2 {
-    font-size: 25px;
-  }
-  .overview p {
-    font-size: 13px;
-  }
   .gameScore {
-    gap: 4px 12px;
-    display: flex;
-    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 4px 16px;
   }
   .gameScore small {
-    width: 100%;
+    text-align: left;
+  }
+  .overview p,
+  .gameScore small {
+    font-size: 13px;
   }
   .scoreGames .score {
-    font-size: 14px;
-    padding: 6px 9px;
-    min-height: 36px;
-  }
-  .scoreTotals strong {
     font-size: 18px;
   }
-  .scoreTotals {
-    gap: 7px;
+  .scoreTotals strong {
+    font-size: 24px;
   }
   .tabs {
-    width: 100%;
-    margin-bottom: 13px;
+    gap: 0;
+    margin-bottom: 16px;
   }
   .tabs button {
-    font-size: 14px;
+    flex: 1;
+    gap: 6px;
+    font-size: clamp(14px, 4vw, 16px);
+    min-height: 48px;
   }
   .tools {
-    gap: 5px;
+    gap: 4px;
   }
-  .tools label.pointEdit {
-    padding: 0 9px;
-    font-size: 12px;
-  }
+  .tools label.pointEdit,
   .tools .switch {
-    font-size: 12px;
-    gap: 5px;
+    padding-inline: 8px;
+    font-size: 13px;
+    gap: 4px;
   }
   .tools .icon {
-    font-size: 17px;
-    width: 38px;
-    height: 41px;
-    min-height: 41px;
-  }
-  .queueHead {
-    gap: 3px;
-  }
-  .queueHead .icon,
-  .queueHead label.filter {
-    min-width: 35px;
-    width: 35px;
-    min-height: 38px;
-    height: 38px;
-  }
-  .rallyResult small {
-    font-size: 11px;
-  }
-  .replay {
-    row-gap: 12px;
-  }
-}
-@media (max-width: 365px) {
-  .queueMode small {
-    display: none;
-  }
-  .queueMode button {
-    font-size: 12px;
+    font-size: 18px;
   }
 }

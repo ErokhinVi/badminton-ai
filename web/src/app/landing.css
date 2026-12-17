@@ -1,9 +1,8 @@
 .mast {
-  background: color-mix(in srgb, var(--layer) 32%, var(--bg));
-  border-bottom: 1px solid var(--separator);
+  background: var(--bg);
 }
 .mast > .row {
-  height: 76px;
+  height: clamp(4.5rem,10svh,6.25rem);
   gap: 14px;
 }
 .brandSlot {
@@ -34,10 +33,6 @@
   min-height: 0;
   pointer-events: none;
 }
-.brand.mainMark svg {
-  width: 1.55em;
-  height: 1.55em;
-}
 [data-entry] .logoPosition.entering {
   position: fixed;
   inset: 0;
@@ -67,7 +62,7 @@
 [data-entry] .logoBackdrop:hover {
   background: var(--bg);
 }
-.mast .shootLink {
+.mast .watchLink, .mast .shootLink {
   font-size: 15px;
   min-height: 44px;
   display: flex;
@@ -75,7 +70,7 @@
   margin-right: 12px;
   color: var(--muted);
 }
-.mast .shootLink:hover {
+.mast .watchLink:hover, .mast .shootLink:hover {
   color: var(--text);
 }
 .mast .btn {
@@ -87,7 +82,22 @@
 .mast .loginLink svg {
   display: none;
 }
+.mast .loginLink {
+  color: var(--text);
+  background: transparent;
+  border-color: transparent;
+}
+.mast .btn.startMatch {
+  background: var(--text);
+  color: var(--on);
+  font-weight: 540;
+  gap: .5rem;
+}
+.mast .btn.startMatch:hover {
+  background: var(--accent);
+}
 .example {
+  border-top: 1px solid var(--line);
   padding-block: clamp(24px, 2.1vw, 36px) clamp(44px, 5.5vw, 90px);
 }
 .exampleLoading {
@@ -137,35 +147,6 @@ footer.limit {
   border-top: 1px solid var(--line);
 }
 
-.auth {
-  min-height: 100dvh;
-  padding: 0 var(--pad);
-}
-.auth section {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-height: 100dvh;
-  padding: 20px 0;
-}
-.auth h1 {
-  font-size: clamp(35px, 3vw, 45px);
-  margin-bottom: 10px;
-  font-weight: 610;
-}
-.auth form {
-  width: min(410px, 100%);
-  margin: auto;
-  padding-block: 36px;
-}
-.auth input:not([type="checkbox"], [type="range"], [type="file"]) {
-  background: var(--layer);
-  min-height: 52px;
-}
-.auth form .btn {
-  min-height: 52px;
-  margin-top: 8px;
-}
 @media (max-width: 800px) {
   .mast .shootLink {
     display: none;
@@ -186,6 +167,7 @@ footer.limit {
   }
 }
 @media (max-width: 600px) {
+  .mast .watchLink { font-size: .875rem; margin-right: .25rem; }
   .mast > .row {
     gap: 3px;
   }
@@ -228,7 +210,8 @@ footer.limit {
     font-size: 17px;
   }
 }
-@media (max-width: 406px) {
+@media (max-width: 425px) {
+  .mast .watchLink { display: none; }
   .mast > .row {
     gap: 1px;
   }

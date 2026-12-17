@@ -19,7 +19,12 @@ export function Timeline({ practice, tipTimes, index, time, from, to, hits, rall
   const length = Math.max(0.001, to - from)
   const value = Math.max(from, Math.min(time, to))
   const fraction = (value - from) / length
-  const clock = (n: number) => (rallies ? stamp(n) : stamp(n) + "," + (Math.floor(n * 10) % 10))
+  const at = stamp(value) + "," + (Math.floor(value * 10) % 10)
+  const seconds = (n: number) => n.toFixed(1).replace(".", ",")
+  const elapsed = to - value <= 1 / 60 + 0.001 ? length : value - from
+  const label = rallies
+    ? stamp(value) + " из " + stamp(to)
+    : seconds(elapsed) + " из " + seconds(length) + " с"
   const lines = useMemo(
     () =>
       rallies
@@ -46,10 +51,8 @@ export function Timeline({ practice, tipTimes, index, time, from, to, hits, rall
   return (
     <div className="timeline">
       <div className="now" key={rallies ? -1 : index} aria-hidden="true">
-        <b>{rallies ? (practice ? "Запись" : "Матч") : "№ " + (index + 1)}</b>
-        <small>
-          {clock(value)} / {clock(to)}
-        </small>
+        <b>{rallies ? (practice ? "Запись" : "Матч") : (practice ? "Повтор " : "Розыгрыш ") + (index + 1)}</b>
+        <small>{label}</small>
       </div>
       <div className="timeRail" aria-hidden="true">
         {lines}
@@ -69,9 +72,12 @@ export function Timeline({ practice, tipTimes, index, time, from, to, hits, rall
               : "Время в матче"
             : (practice ? "Время в повторе № " : "Время в розыгрыше № ") + (index + 1)
         }
-        aria-valuetext={stamp(value) + "," + (Math.floor(value * 10) % 10)}
+        aria-valuetext={label}
+        title={"В записи " + at}
         value={value}
-        onChange={(e) => seek(Math.max(from, Math.min(+e.target.value, to - 1 / 60)))}
+        // "change" may follow "input" with React's previous controlled value
+        // before the decoder acknowledges the seek. Handle each gesture once.
+        onInput={(e) => seek(Math.max(from, Math.min(+e.currentTarget.value, to - 1 / 60)))}
       />
     </div>
   )

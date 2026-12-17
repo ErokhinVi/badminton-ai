@@ -2,13 +2,17 @@
 import { AnimatedBackground } from "@/components/ui/animated-background"
 import Link from "next/link"
 import { useLayoutEffect, useRef, ReactNode } from "react"
-import { Shuttlecock, X } from "lucide-react"
+import { X } from "lucide-react"
 import { t } from "@/data/ru"
 
 export function BrandMark({ name = t.brand }: { name?: ReactNode }) {
   return (
     <>
-      <Shuttlecock size="1.55em" strokeWidth={2.25} aria-hidden="true" />
+      <svg viewBox="0 0 40 40" width="1.18em" height="1.18em" aria-hidden="true">
+        <g transform="rotate(42 20 20)" fill="currentColor">
+          <path d="M8 7h6l3 16h-4zm8 0h8l-2 16h-4zm10 0h6l-5 16h-4zM13 25h14a7 7 0 1 1-14 0" />
+        </g>
+      </svg>
       <span>{name}</span>
     </>
   )

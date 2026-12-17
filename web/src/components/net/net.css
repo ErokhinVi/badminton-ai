@@ -1,0 +1,1003 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Сетка (by request)
+ * nav: replay toolbar · signature: one net turns into a court · states: paused, playing, scrubbing, missing data
+ * axes: blue/Onest/pistachio · posture: full field · surface: absolute · contrast: at least 5.54:1 on blue · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: H, move the mobile readout above the court */
+/* Potok / Сетка. Vectors in a 720 × 468 frame share a single camera. */
+:root {
+  --n-blue: #173dbe;
+  --n-ink: #102e91;
+  --n-white: #fff;
+  --n-mute: #d4e2ff;
+  --n-line: #ffffff47;
+  --n-default-key: #c6ff8c;
+  --n-key: var(--n-default-key);
+  --n-grid: #bbd0ff;
+  --n-floor: #2452ce;
+  --n-shade: #0c2777;
+  --n-ease: cubic-bezier(0.19, 0.87, 0.24, 1);
+}
+.nm-track,
+.nm-live {
+  color: var(--n-white);
+  background: var(--n-blue);
+  font-variant-numeric: tabular-nums;
+}
+.nm-track {
+  --n-gap: clamp(2rem, 7.7vw, 7.5rem);
+  --n-width: min(83.5rem, 100% - 2 * clamp(1rem, 5.75vw, 5.125rem));
+  --n-columns: minmax(0, 0.86fr) minmax(0, 2fr);
+  width: 100%;
+  position: relative;
+  text-align: left;
+}
+.nm-pin {
+  display: flex;
+  flex-direction: column;
+  min-height: min(100svh, 70rem);
+}
+.nm-desk {
+  display: grid;
+  width: var(--n-width);
+  margin-inline: auto;
+  flex: 1;
+  grid-template-columns: var(--n-columns);
+  grid-template-rows: 1fr auto;
+  gap: clamp(1rem, 3vh, 2.25rem) var(--n-gap);
+  align-items: center;
+  padding: 0.5rem 0 clamp(1.25rem, 3.8vh, 3rem);
+}
+.nm-desk :is(button, h1, h2) {
+  margin: 0;
+}
+.nm-desk button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  transition:
+    color 150ms,
+    background-color 150ms,
+    border-color 150ms,
+    transform 150ms var(--n-ease);
+  user-select: none;
+  touch-action: manipulation;
+}
+.nm-track :is(button, a, [tabindex], input):focus-visible,
+.nm-track [data-keyboard] button:focus {
+  outline: 2px solid var(--n-white);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--n-ink);
+}
+.nm-desk button:disabled {
+  color: color-mix(in srgb, var(--n-mute) 57%, var(--n-blue));
+  background-color: var(--n-blue);
+  cursor: not-allowed;
+}
+.nm-desk button:not(:disabled):active,
+.nm-live button:not(:disabled):active {
+  color: var(--n-key);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nm-switch button:active,
+  .nm-steps button:not(:disabled):active,
+  .nm-rate:active,
+  .nm-view-btn:active {
+    transform: scale(0.94);
+  }
+  .nm-list button:active {
+    background-color: var(--n-line);
+  }
+}
+.nm-steps .nm-go:not(:disabled):active {
+  color: var(--n-ink);
+  background: var(--n-key);
+}
+.nm-readout {
+  min-width: 0;
+}
+.nm-caption,
+.nm-clock,
+.nm-value {
+  white-space: nowrap;
+}
+.nm-stroke {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.7rem;
+  color: var(--n-mute);
+  font-size: clamp(0.875rem, 1.15vw, 1.125rem);
+  line-height: 1.4;
+  letter-spacing: -0.012em;
+}
+.nm-desk .nm-value {
+  display: flex;
+  align-items: baseline;
+  padding: 0;
+  gap: 0.09em;
+  font-size: clamp(4.5rem, min(8.7vw, 15vh), 8.5rem);
+  font-weight: 580;
+  font-variant-numeric: proportional-nums;
+  letter-spacing: -0.072em;
+  line-height: 1;
+  color: var(--n-key);
+  margin: 0.55rem 0 0.24rem -0.048em;
+  text-wrap: nowrap;
+}
+@keyframes nm-read {
+  from {
+    opacity: 0.48;
+    transform: translateY(0.065em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nm-digits {
+    animation: nm-read 0.17s var(--n-ease);
+  }
+}
+.nm-unit {
+  font-size: 0.395em;
+  font-weight: 490;
+  letter-spacing: -0.05em;
+}
+.nm-caption {
+  font-size: clamp(1.4rem, 2vw, 2rem);
+  letter-spacing: -0.045em;
+  line-height: 1.25;
+}
+.nm-list {
+  margin-top: clamp(1.5rem, 4.6vh, 3.25rem);
+  display: flex;
+  flex-direction: column;
+}
+.nm-list button {
+  justify-content: space-between;
+  min-height: clamp(2.5rem, 5.5vh, 3.25rem);
+  font-size: clamp(0.9375rem, 1.24vw, 1.125rem);
+  font-weight: 455;
+  line-height: 1.22;
+  letter-spacing: -0.025em;
+  border-top: 1px solid var(--n-line);
+  text-align: left;
+  gap: 0.5rem;
+}
+.nm-list button span:first-child {
+  overflow-wrap: anywhere;
+}
+.nm-list button span:last-child {
+  white-space: nowrap;
+  font-size: 0.9em;
+  letter-spacing: 0;
+}
+.nm-list button[aria-pressed="true"] {
+  border-color: var(--n-key);
+  color: var(--n-key);
+}
+.nm-list button[data-preview="true"] {
+  color: var(--n-white);
+  border-color: var(--n-white);
+}
+.nm-list button[data-preview="true"][aria-pressed="true"] {
+  color: var(--n-key);
+  border-color: var(--n-key);
+}
+.nm-chart {
+  min-width: 0;
+}
+.nm-match,
+.nm-legend,
+.nm-camera,
+.nm-switch,
+.nm-steps,
+.nm-playbar {
+  display: flex;
+  align-items: center;
+}
+.nm-match {
+  min-height: 2.75rem;
+  justify-content: flex-end;
+  gap: 1rem;
+  font-size: 0.9375rem;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.nm-match strong {
+  font-size: 1.3125rem;
+  letter-spacing: -0.026em;
+  font-weight: 575;
+}
+.nm-sample {
+  margin-right: auto;
+  font-size: 0.875rem;
+  color: var(--n-mute);
+}
+.nm-switch {
+  gap: 0.4rem;
+}
+.nm-switch button {
+  border-radius: 50%;
+  border: 1px solid var(--n-line);
+  min-height: 2.5rem;
+  width: 2.5rem;
+}
+.nm-figure {
+  margin: 0.5rem 0 0;
+}
+.nm-plot {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(61.5svh, 100svh - 18.75rem, 38rem);
+  min-height: min(16rem, 40svh);
+  overflow: visible;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  outline-offset: 0.25rem;
+  cursor: crosshair;
+}
+.nm-plot[data-hot="true"] {
+  cursor: pointer;
+}
+.nm-ground text {
+  font-size: 15px;
+  fill: var(--n-mute);
+  font-variant-numeric: tabular-nums;
+}
+.nm-grid path {
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-dasharray: 1 7;
+  stroke-linecap: round;
+  opacity: 0.42;
+}
+.nm-floor {
+  fill: var(--n-floor);
+}
+.nm-far {
+  fill: var(--n-ink);
+  opacity: 0.22;
+}
+.nm-weave {
+  fill: var(--n-blue);
+  fill-opacity: 0.38;
+  stroke: none;
+}
+.nm-fabric {
+  color: var(--n-white);
+}
+.nm-cast {
+  fill: var(--n-shade);
+  opacity: 0.42;
+}
+.nm-footprint,
+.nm-axis,
+.nm-played,
+.nm-unplayed {
+  fill: none;
+  stroke-linecap: round;
+}
+.nm-footprint {
+  stroke: var(--n-grid);
+  stroke-dasharray: 3 6;
+  stroke-width: 1.6;
+}
+.nm-axis {
+  stroke: var(--n-white);
+  stroke-dasharray: 2 6;
+  opacity: 0.62;
+}
+.nm-played {
+  stroke: var(--n-white);
+  stroke-width: 2.65;
+}
+.nm-unplayed {
+  stroke: var(--n-grid);
+  stroke-width: 1.85;
+  stroke-dasharray: 4 6;
+}
+.nm-ghost {
+  stroke: var(--n-grid);
+  stroke-width: 2;
+  fill: var(--n-blue);
+}
+.nm-measure {
+  color: var(--n-key);
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.25;
+}
+.nm-cross {
+  fill: var(--n-blue);
+}
+.nm-shuttle {
+  stroke: var(--n-white);
+  fill: none;
+}
+.nm-shuttle circle {
+  fill: var(--n-white);
+  stroke: var(--n-blue);
+}
+.nm-hover {
+  fill: none;
+  stroke: var(--n-white);
+  stroke-width: 1.5;
+}
+.nm-legend {
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  color: var(--n-mute);
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+.nm-camera {
+  gap: 1rem;
+}
+.nm-camera button {
+  gap: 0.4rem;
+  font-weight: 470;
+  white-space: nowrap;
+}
+.nm-camera button[aria-pressed="true"] {
+  color: var(--n-white);
+}
+.nm-camera button[aria-pressed="true"] svg {
+  color: var(--n-key);
+}
+.nm-hint {
+  text-align: right;
+}
+.nm-static,
+.nm-scroll > :last-child {
+  display: none;
+}
+.nm-foot {
+  grid-column: 1 / -1;
+  display: grid;
+  align-items: center;
+  grid-template-columns: var(--n-columns);
+  gap: var(--n-gap);
+  border-top: 1px solid var(--n-line);
+  padding-top: clamp(1rem, 2.5svh, 1.75rem);
+}
+.nm-foot h2 {
+  text-wrap: balance;
+  font-size: clamp(1.25rem, 1.7vw, 1.625rem);
+  font-weight: 505;
+  line-height: 1.18;
+  letter-spacing: -0.042em;
+  overflow-wrap: break-word;
+}
+.nm-playbar {
+  gap: clamp(0.625rem, 1.25vw, 1.25rem);
+}
+.nm-clock {
+  font-size: 0.9375rem;
+  letter-spacing: -0.012em;
+}
+.nm-clock span {
+  color: var(--n-mute);
+}
+.nm-steps,
+.nm-playbar {
+  line-height: 1;
+}
+.nm-steps button,
+.nm-playbar .nm-rate {
+  min-width: 2.625rem;
+  min-height: 2.75rem;
+  border-radius: 50%;
+}
+.nm-playbar .nm-rate {
+  font-size: 0.9375rem;
+  font-weight: 525;
+}
+.nm-steps .nm-go {
+  border-radius: 50%;
+  width: 2.75rem;
+  background: var(--n-white);
+  color: var(--n-ink);
+}
+.nm-go > svg.lucide-play {
+  transform: translateX(1px);
+}
+.nm-slider {
+  flex: 1;
+  min-width: 2.75rem;
+}
+.nm-seek {
+  height: 2.75rem;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.nm-line {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  background: var(--n-line);
+  border-radius: 2px;
+}
+.nm-past {
+  background: var(--n-white);
+  height: 100%;
+  border-radius: 2px;
+}
+.nm-tick {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 10px;
+  background: var(--n-white);
+  opacity: 0.7;
+}
+.nm-knob {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  border-radius: 50%;
+  background: var(--n-key);
+}
+.nm-knob:has(:focus-visible) {
+  outline: 2px solid var(--n-white);
+  outline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .nm-desk button:not(:disabled):hover {
+    color: var(--n-key);
+  }
+  .nm-switch button:hover {
+    border-color: var(--n-key);
+  }
+  .nm-steps .nm-go:not(:disabled):hover {
+    background: var(--n-key);
+    color: var(--n-ink);
+  }
+  .nm-list button:hover span:first-child {
+    transform: translateX(0.25rem);
+  }
+  .nm-list button span:first-child {
+    transition: transform 160ms var(--n-ease);
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 48.01rem) and (min-height: 38rem),
+  (prefers-reduced-motion: no-preference) and (min-width: 40rem) and (max-width: 48rem) and (max-aspect-ratio: 4/5) and (min-height: 60rem) {
+  .nm-track::after {
+    content: "";
+    display: block;
+    height: clamp(25rem, 78svh, 60rem);
+  }
+  .nm-pin {
+    position: sticky;
+    top: 0;
+  }
+}
+@media (max-width: 64rem) {
+  .nm-track {
+    --n-gap: 4.5vw;
+    --n-columns: minmax(0, 0.84fr) minmax(0, 1.68fr);
+  }
+  .nm-match {
+    gap: 0.625rem;
+  }
+  .nm-steps .nm-skip {
+    display: none;
+  }
+  .nm-playbar {
+    gap: 0.675rem;
+  }
+  .nm-legend {
+    font-size: 0.8125rem;
+  }
+  .nm-camera {
+    gap: 0.75rem;
+  }
+}
+@media (max-width: 48rem) {
+  .nm-pin {
+    min-height: auto;
+  }
+  .nm-desk {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding-block: 0.75rem 2rem;
+  }
+  .nm-chart,
+  .nm-readout {
+    display: contents;
+  }
+  .nm-match {
+    order: 0;
+    gap: 0.65rem;
+    font-size: 0.875rem;
+  }
+  .nm-match strong {
+    font-size: 1.125rem;
+  }
+  .nm-stroke {
+    order: 1;
+    margin-block: 1.15rem 0.125rem;
+  }
+  .nm-desk .nm-value {
+    order: 2;
+    margin-block: 0.32rem 0.15rem;
+    font-size: clamp(4.25rem, 14vw, 6.5rem);
+  }
+  .nm-caption {
+    order: 3;
+    font-size: 1.3rem;
+  }
+  .nm-figure {
+    order: 4;
+    width: min(100%, 32.5rem);
+    margin: 0.9rem auto 0.875rem;
+  }
+  .nm-plot {
+    max-height: none;
+    min-height: 0;
+  }
+  .nm-scroll > :first-child {
+    display: none;
+  }
+  .nm-scroll > :last-child {
+    display: inline;
+  }
+  .nm-legend {
+    margin-top: 0.25rem;
+    font-size: 0.8125rem;
+  }
+  .nm-hint {
+    max-width: 9.5rem;
+  }
+  .nm-ground text {
+    font-size: 22px;
+  }
+  .nm-foot {
+    order: 5;
+    grid-template-columns: 1fr;
+    gap: 0.45rem;
+  }
+  .nm-list {
+    order: 6;
+    margin-top: 1.5rem;
+  }
+  .nm-list button {
+    min-height: 2.875rem;
+  }
+  .nm-playbar {
+    gap: 0.75rem;
+  }
+  .nm-playbar .nm-skip {
+    display: inline-flex;
+    min-width: 2.25rem;
+  }
+  .nm-clock {
+    font-size: 0.875rem;
+  }
+}
+@media (max-width: 28rem) {
+  .nm-playbar .nm-skip {
+    display: none;
+  }
+  .nm-game,
+  .nm-clock span {
+    display: none;
+  }
+}
+@media (max-width: 23rem) {
+  .nm-match,
+  .nm-sample {
+    font-size: 0.8125rem;
+  }
+  .nm-camera button {
+    gap: 0.25rem;
+  }
+  .nm-hint {
+    max-width: 7.75rem;
+    font-size: 0.75rem;
+  }
+  .nm-playbar {
+    gap: 0.45rem;
+  }
+  .nm-camera {
+    gap: 0.625rem;
+  }
+}
+/* Keep the measurement in place across rallies with three to six strokes.
+   A portrait tablet has room for a full-width court below the readings. */
+@media (min-width: 48.01rem) {
+  .nm-list {
+    min-height: calc(6 * clamp(2.5rem, 5.5vh, 3.25rem));
+  }
+}
+@media (min-width: 48.01rem) and (height <= 40rem) {
+  .nm-desk {
+    padding-bottom: 0.5rem;
+  }
+}
+@media (min-width: 40rem) and (max-width: 75rem) and (max-aspect-ratio: 4/5) and (min-height: 60rem) {
+  .nm-pin {
+    min-height: min(100svh, 85rem);
+  }
+  .nm-desk {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    gap: clamp(0.625rem, 1.3svh, 1.5rem);
+    padding-block: 1.25svh 2.25svh;
+    --n-columns: minmax(0, 0.82fr) minmax(0, 1.6fr);
+    --n-gap: 4vw;
+    align-items: center;
+  }
+  .nm-readout {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 1fr auto 1fr;
+    column-gap: var(--n-gap);
+  }
+  .nm-stroke {
+    margin: 0;
+    align-self: end;
+    order: 0;
+    font-size: clamp(0.875rem, 1.9vw, 1.125rem);
+  }
+  .nm-desk .nm-value {
+    font-size: clamp(5rem, 13vw, 8.5rem);
+    margin-block: 0.5rem 0.3rem;
+    order: 0;
+  }
+  .nm-caption {
+    align-self: start;
+    order: 0;
+    font-size: clamp(1.375rem, 3vw, 2rem);
+  }
+  .nm-list {
+    grid-area: 1 / 2 / span 3;
+    margin-top: 0;
+    order: 0;
+    min-height: calc(6 * clamp(2.5rem, 4.1svh, 3.25rem));
+    justify-content: center;
+  }
+  .nm-list button {
+    min-height: clamp(2.5rem, 4.1svh, 3.25rem);
+  }
+  .nm-chart {
+    display: block;
+  }
+  .nm-figure {
+    width: 100%;
+    margin: 0.5rem 0 0;
+  }
+  .nm-plot {
+    max-height: min(43svh, 100svh - 37.5rem);
+  }
+  .nm-ground text {
+    font-size: 15px;
+  }
+  .nm-scroll > :first-child {
+    display: inline;
+  }
+  .nm-scroll > :last-child {
+    display: none;
+  }
+  .nm-hint {
+    max-width: none;
+  }
+  .nm-foot {
+    grid-template-columns: var(--n-columns);
+    gap: var(--n-gap);
+  }
+  .nm-steps .nm-skip {
+    display: inline-flex;
+  }
+  .nm-clock {
+    font-size: 0.9375rem;
+  }
+  .nm-playbar {
+    gap: 0.625rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nm-scroll {
+    display: none;
+  }
+  .nm-static {
+    display: inline;
+  }
+  .nm-track *,
+  .nm-track *::before,
+  .nm-track *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.nm-live {
+  container: nm-game / size;
+  width: 100%;
+  height: 100%;
+  line-height: 1.24;
+  text-align: left;
+  cursor: default;
+  --n-key: var(--accent, var(--n-default-key));
+}
+.nm-live-body {
+  display: grid;
+  height: 100%;
+  grid-template-columns: minmax(0, 0.29fr) minmax(0, 0.71fr);
+  align-items: center;
+  gap: 2cqw;
+  padding: 2cqh 1.8cqw;
+  border-block: 1px solid var(--n-line);
+}
+.nm-live-data {
+  min-width: 0;
+}
+.nm-live-person {
+  font-size: clamp(0.875rem, 2cqw, 1.25rem);
+  color: var(--n-mute);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.nm-live-number {
+  font-variant-numeric: tabular-nums;
+  color: var(--n-key);
+  letter-spacing: -0.055em;
+  font-size: min(8.7cqw, 16cqh, 8rem);
+  font-weight: 565;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.nm-live-number span {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.52em;
+  letter-spacing: -0.04em;
+  font-weight: 470;
+}
+.nm-live-label {
+  font-size: clamp(0.875rem, 2.4cqw, 1.5rem);
+  letter-spacing: -0.025em;
+}
+.nm-live-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 5cqh;
+}
+.nm-live-choice button,
+.nm-live-plot button {
+  display: inline-flex;
+  align-items: center;
+  border: none;
+  gap: 0.625rem;
+  background: transparent;
+  cursor: pointer;
+  min-height: clamp(2.375rem, 9cqh, 3.25rem);
+  font-weight: 460;
+  padding: 0;
+  color: inherit;
+  font-size: clamp(0.875rem, 1.75cqw, 1.125rem);
+}
+.nm-live-choice button {
+  min-width: 0;
+  border-radius: 0;
+  justify-content: flex-start;
+  border-top: 1px solid var(--n-line);
+  text-align: left;
+}
+.nm-live-choice button[aria-pressed="true"] {
+  border-color: var(--n-key);
+  color: var(--n-key);
+}
+.nm-live-choice button span:first-child {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 50%;
+  color: var(--n-ink);
+  font-size: 0.875rem;
+  font-weight: 620;
+}
+.nm-live-choice button span + span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.nm-live-plot {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+}
+.nm-live-plot > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.nm-live-plot .nm-view-btn {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 2.5rem;
+  min-height: 2.5rem;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--n-blue);
+}
+.nm-live-choice button:focus-visible,
+.nm-live-plot button:focus-visible {
+  outline: 2px solid var(--n-white);
+  outline-offset: -2px;
+}
+.nm-live button:hover {
+  color: var(--n-key);
+}
+.nm-player {
+  cursor: pointer;
+}
+.nm-player circle {
+  stroke: var(--n-ink);
+  stroke-width: 2;
+}
+.nm-player text {
+  font-size: 22px;
+  font-weight: 640;
+  fill: var(--n-ink);
+}
+.nm-pair-line {
+  stroke: var(--n-white);
+  stroke-width: 2.5;
+  stroke-dasharray: 6 6;
+  fill: none;
+}
+.nm-on-ground {
+  stroke: var(--n-key);
+  stroke-width: 3.5;
+  fill: var(--n-key);
+}
+@container nm-game (width < 36rem) or (height < 21rem) {
+  .nm-live-choice {
+    grid-template-columns: repeat(2, minmax(2rem, 2.5rem));
+    margin-top: 3cqh;
+  }
+  .nm-live-choice button {
+    border: 0;
+    min-height: 2.25rem;
+    justify-content: center;
+  }
+  .nm-live-choice button span + span {
+    display: none;
+  }
+  .nm-live-choice button[aria-pressed="true"] span:first-child {
+    outline: 1px solid var(--n-white);
+    outline-offset: 3px;
+  }
+  .nm-live-plot .nm-view-btn {
+    min-height: 2rem;
+    width: 2rem;
+  }
+  .nm-player circle {
+    r: 23px;
+  }
+  .nm-player text {
+    font-size: 30px;
+  }
+}
+@container nm-game ((width < 36rem) and (height >= 12rem)) or (aspect-ratio < 1 / 1) {
+  .nm-live-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 1cqh;
+    padding: 2cqh 0 1cqh;
+  }
+  .nm-live-data {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 0 clamp(0.375rem, 2cqw, 1rem);
+    padding-inline: 1cqw;
+  }
+  .nm-live-person,
+  .nm-live-label {
+    grid-column: 2;
+    font-size: clamp(0.75rem, 3.8cqw, 1rem);
+    line-height: 1.24;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    letter-spacing: -0.025em;
+  }
+  .nm-live-person {
+    align-self: end;
+  }
+  .nm-live-label {
+    align-self: start;
+  }
+  .nm-live-number {
+    font-size: 9.25cqw;
+    grid-area: 1 / 1 / 3 / 2;
+  }
+  .nm-live-choice {
+    grid-area: 1 / 3 / 3 / 4;
+    margin-top: 0;
+    grid-template-columns: repeat(4, clamp(2rem, 10cqw, 2.875rem));
+  }
+  .nm-live-choice button {
+    min-height: 2.5rem;
+  }
+  .nm-live-plot .nm-view-btn {
+    right: 0;
+    top: 0;
+  }
+}
+@container nm-game (aspect-ratio < 1 / 1) {
+  .nm-live-body {
+    padding: 4cqh 2cqw;
+    gap: 2cqh;
+  }
+  .nm-live-data {
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto auto;
+    padding: 0 3cqw;
+  }
+  .nm-live-person,
+  .nm-live-label {
+    grid-column: 1;
+    font-size: clamp(0.9375rem, 4cqw, 1.125rem);
+  }
+  .nm-live-number {
+    font-size: min(16cqw, 13cqh);
+    grid-area: 2 / 1;
+  }
+  .nm-live-choice {
+    grid-area: 1 / 2 / 4 / 3;
+    grid-template-columns: repeat(2, 2.875rem);
+  }
+  .nm-live-choice button {
+    border: 0;
+    justify-content: center;
+  }
+  .nm-live-choice button span + span {
+    display: none;
+  }
+  .nm-live-choice button[aria-pressed="true"] span:first-child {
+    outline: 1px solid var(--n-white);
+    outline-offset: 3px;
+  }
+  .nm-live-choice button {
+    min-height: 2.875rem;
+  }
+  .nm-live-plot .nm-view-btn {
+    min-height: 2.75rem;
+    width: 2.75rem;
+  }
+}
+/* Shallow landscape fullscreen. */
+@container nm-game (height < 12rem) {
+  .nm-live-person,
+  .nm-live-label {
+    font-size: 0.8125rem;
+  }
+  .nm-live-choice {
+    margin-top: 1cqh;
+  }
+  .nm-live-choice button {
+    min-height: 1.875rem;
+  }
+}

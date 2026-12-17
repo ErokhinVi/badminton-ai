@@ -1,0 +1,80 @@
+/* Hallmark · component: video and court switch · genre: modern-minimal · theme: Сетка (by request) · states: selected, hover, pressed, focus · contrast: 6.59:1 · v2.0.0 */
+.movie > .nm-live {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.movie .nm-live-plot > svg {
+  cursor: pointer;
+}
+.playback .viewSwitch {
+  display: flex;
+  align-items: center;
+  gap: 1.375rem;
+  padding-bottom: 0.5rem;
+  color: var(--muted);
+}
+.playback .viewSwitch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  padding: 0 0.25rem;
+  margin: 0;
+  font-size: 0.9375rem;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.playback .viewSwitch button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.playback .viewSwitch button:hover {
+  color: var(--accent);
+}
+.playback .viewSwitch button:active {
+  color: var(--text);
+  border-color: var(--text);
+}
+.playback.expanded:has(.viewSwitch) {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.playback.expanded .viewSwitch {
+  padding: 0.25rem 1rem;
+}
+.playback.expanded:has(.nm-live),
+.playback .screen:has(.nm-live) {
+  background: var(--bg);
+}
+.playback .screen:has(.nm-live) .buffering {
+  z-index: 2;
+}
+.playback .viewSwitch button:focus-visible,
+.playback .viewSwitch[data-keyboard] button:focus {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--on);
+}
+@media (max-height: 420px) {
+  .playback.expanded .viewSwitch {
+    padding-block: 0;
+  }
+  .playback.expanded .viewSwitch button {
+    min-height: 1.875rem;
+    font-size: 0.875rem;
+  }
+}
+
+/* The diagram keeps the same decoder while taking the available space.
+   In portrait fullscreen there is no need to letterbox it like the film. */
+.playback.expanded .movie:has(.nm-live) {
+  width: 100% !important;
+  height: 100%;
+  aspect-ratio: auto !important;
+}
+@container playback (width < 36rem) {
+  .playback:not(.expanded) .movie:has(.nm-live) {
+    width: 100% !important;
+    min-height: max(14.5rem, 76cqw);
+  }
+}

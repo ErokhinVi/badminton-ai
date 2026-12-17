@@ -382,7 +382,11 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
           {s.labelled > 0 && (
             <section className="gameScore" aria-label="Счет матча">
               <div className="scoreTotals">
-                <b>{data.me === null ? team : (outcome ?? "Счёт по геймам")}</b>
+                <b>
+                  {data.me === null
+                    ? team
+                    : (outcome ?? (s.scores.length === 1 ? "Гейм " + s.scores[0].game : "Счёт по геймам"))}
+                </b>
                 {s.games && outcome && <strong>{s.games.join(" : ")}</strong>}
               </div>
               <div className="scoreGames">
@@ -403,8 +407,15 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
                 ))}
               </div>
               <small>
-                {estimated ? "Примерный счёт по видео" : team + " слева"}
-                {s.labelled !== rows.length && " / учтено " + s.labelled + " из " + rows.length}
+                {s.labelled !== rows.length
+                  ? (estimated ? "По видео учтено " : "Учтено ") +
+                    s.labelled +
+                    " из " +
+                    rows.length +
+                    " розыгрышей"
+                  : estimated
+                    ? "Примерный счёт по видео"
+                    : team + " слева"}
               </small>
             </section>
           )}
@@ -572,17 +583,12 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
                           }}
                         >
                           <span className="rallyNumber" aria-hidden={i === current}>
-                            {i === current ? (
-                              <Play fill="currentColor" size={14} />
-                            ) : (
-                              String(i + 1).padStart(2, "0")
-                            )}
+                            {i === current ? <Play fill="currentColor" size={14} /> : i + 1}
                           </span>
                           <span className="rallyTimes">
                             <b>{title}</b>
                             <small className="metaRow">
                               {advice && <Lightbulb size={14} />}
-                              {i === current && <span>№ {i + 1}</span>}
                               <time>{stamp(r.start)}</time>
                               {s.scores.length > 1 && <span>Гейм {r.game}</span>}
                             </small>

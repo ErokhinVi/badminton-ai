@@ -3,7 +3,7 @@
   isolation: isolate;
 }
 .flightLine {
-  filter: drop-shadow(0 1px 1.5px var(--dark)) drop-shadow(0 0 3px var(--glow));
+  filter: drop-shadow(0 1px 1.5px var(--dark));
 }
 .ball,
 .foot {
@@ -19,8 +19,7 @@
   border: 2px solid var(--pin);
   box-shadow:
     0 0 0 1px var(--film-shadow),
-    inset 0 0 4px var(--film-shadow),
-    0 0 12px var(--glow-strong);
+    inset 0 0 0 1px var(--film-shadow);
 }
 .ball:before {
   content: "";
@@ -28,7 +27,7 @@
   height: 26%;
   border-radius: 50%;
   background: var(--bright);
-  box-shadow: 0 0 4px var(--pin);
+  box-shadow: 0 0 0 1px var(--film-shadow);
 }
 .ball.estimated {
   border-style: dashed;
@@ -50,15 +49,13 @@
   background: currentColor;
   border-radius: 50%;
   font-size: clamp(10px, 1.4cqw, 14px);
-  font-weight: 740;
+  font-weight: 620;
   font-style: normal;
   -webkit-text-fill-color: var(--dark);
   box-shadow: 0 1px 4px var(--film-shadow);
 }
 .foot.focused {
-  box-shadow:
-    0 0 0 4px var(--film-border),
-    0 0 14px currentColor;
+  box-shadow: 0 0 0 3px var(--film-border);
 }
 .measureLine {
   stroke: var(--bright);
@@ -72,14 +69,14 @@
   translate: -50% -150%;
   min-width: 44px;
   padding: 6px 9px;
-  border-radius: 8px;
+  border-radius: 4px;
   line-height: 1;
   font-size: clamp(11px, 1.6cqw, 16px);
   font-weight: 590;
   color: var(--bright);
   white-space: nowrap;
   background: var(--label-bg);
-  box-shadow: 0 3px 4px var(--shadow);
+  font-variant-numeric: tabular-nums;
 }
 .metricTag:after {
   content: "";
@@ -90,50 +87,58 @@
   height: 40%;
   background: var(--bright);
 }
+
+/* The readout has its own row so missing samples and long labels cannot collide. */
 .coordinates {
+  container: court / inline-size;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: var(--layer);
-  border-radius: var(--radius);
-  border: 1px solid var(--separator);
-  padding: clamp(15px, 1.35vw, 22px);
   gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 .courtTitle h3,
 .distancePanel h4 {
   display: flex;
   align-items: center;
-  gap: 9px;
-  font-size: 18px;
-  font-weight: 570;
+  gap: 8px;
+  font-size: 20px;
+  font-weight: 550;
 }
 .courtTitle h3 > svg {
   color: var(--accent);
 }
 .swapPair {
-  font-size: 13px;
-  min-height: 36px;
-  padding-inline: 12px;
-  border-radius: 11px;
-  font-weight: 520;
-  background: var(--rise);
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 44px;
+  color: var(--muted);
+}
+@media (hover: hover) {
+  .swapPair:hover,
+  .distancePanel .icon:hover {
+    color: var(--accent);
+    background-color: var(--rise);
+  }
 }
 .courtPlane {
-  border-radius: 13px;
   background: var(--wood);
   color: var(--chalk);
   overflow: hidden;
+  width: 100%;
+  max-width: 460px;
+  align-self: center;
 }
 .mini {
   width: 100%;
   display: block;
 }
 .courtPlane .row {
-  font-size: 11px;
-  opacity: 0.85;
-  padding: 0 4% 9px;
-  margin-top: -3px;
+  font-size: 12px;
+  color: var(--muted);
+  padding-inline: 4%;
+  margin-top: -4px;
 }
 .diagramMeasure {
   stroke: var(--bright);
@@ -144,17 +149,17 @@
 .coordinates .legend {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px 6px;
+  column-gap: 16px;
 }
 .coordinates .legend button {
   display: flex;
   align-items: center;
+  min-width: 0;
   gap: 8px;
-  min-height: 36px;
+  min-height: 44px;
   font-size: 14px;
   text-align: left;
-  padding: 6px 8px;
-  border-radius: 10px;
+  border-top: 1px solid var(--line);
 }
 .legend button span {
   white-space: nowrap;
@@ -171,48 +176,71 @@
   border-radius: 50%;
   flex: none;
 }
-.coordinates .legend button:is(:hover, [aria-pressed="true"]) {
-  background: var(--rise);
-  color: var(--text);
-}
 .coordinates .legend .absent {
   color: var(--muted);
 }
 .coordinates .legend .absent b {
-  opacity: 0.55;
+  opacity: 0.65;
+}
+.coordinates .legend button:is(:hover, [aria-pressed="true"]) {
+  border-top-color: var(--accent);
+  color: var(--accent);
 }
 .distancePanel {
-  border-top: 1px solid var(--line);
-  padding-top: 7px;
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  order: -1;
+  min-width: 0;
+}
+.distancePanel > .row {
+  display: contents;
 }
 .distancePanel h4 {
-  font-size: 14px;
+  grid-area: 2 / 1 / 3 / -1;
+  font-size: 15px;
   color: var(--muted);
-  gap: 7px;
   font-weight: 470;
+  margin-top: 4px;
 }
 .distancePanel .icon {
-  height: 36px;
-  min-height: 36px;
-  width: 36px;
-  font-size: 18px;
+  grid-area: 1 / 2;
+  width: 44px;
+  height: 44px;
+  font-size: 19px;
+  border-color: var(--line);
   color: var(--muted);
 }
 .distancePanel .icon[aria-pressed="true"] {
   color: var(--accent);
 }
 .distanceValue {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 2px 0 12px;
+  grid-area: 1 / 1;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 .distanceValue strong {
-  font-weight: 550;
-  font-size: clamp(26px, 2.15vw, 34px);
-  line-height: 1;
+  display: block;
+  font-weight: 570;
+  font-size: clamp(42px, 16cqw, 68px);
   letter-spacing: -0.04em;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.distanceValue strong span {
+  font-size: .52em;
+  font-weight: 470;
+}
+.coordinates[data-spatial="true"] .distanceValue strong {
+  color: var(--text);
+  font-size: clamp(30px, 9cqw, 34px);
+}
+.coordinates[data-spatial="true"] .distancePanel { order: 0; }
+.coordinates[data-spatial="true"] .courtTitle h3 { font-size: 17px; }
+.distancePanel .pairReplay {
+  grid-column: 1 / -1;
+  margin-top: 16px;
 }
 .guideTag {
   position: absolute;
@@ -220,20 +248,17 @@
   left: 12px;
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 9px 14px;
-  border-radius: 12px;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 4px;
   font-size: clamp(12px, 1.75cqw, 18px);
   line-height: 1.3;
   font-weight: 610;
   letter-spacing: -0.015em;
-  color: var(--dark);
+  color: var(--on);
   background: var(--pin);
-  animation: liftIn 0.35s var(--motion);
+  animation: fadeIn var(--press) ease-out;
   pointer-events: none;
-}
-
-.guideTag {
   max-width: calc(100% - 24px);
 }
 .guideTag small {
@@ -259,17 +284,18 @@
 }
 .distanceActions {
   max-width: 260px;
-  margin-top: 5px;
-  padding: 5px;
-  border-radius: 12px;
+  margin-top: 4px;
+  padding: 4px;
+  border-radius: var(--button);
   border: 1px solid var(--film-border);
   background: var(--label-bg);
 }
 .distanceActions .pairReplay {
-  gap: 5px;
+  gap: 4px;
 }
 .distanceActions .pairReplay button {
   padding: 8px;
+  border: 0;
   line-height: 1.25;
 }
 @container distance (width < 209px) {
@@ -280,8 +306,17 @@
     flex-direction: column;
   }
   .distanceActions .pairReplay button {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
+  }
+}
+@container distance (width < 168px) {
+  .distanceActions .pairReplay button {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .distanceOverlay .portraitDistance {
+    gap: 4px;
+    padding-inline: 4px;
   }
 }
 .portraitDistance {
@@ -289,12 +324,12 @@
   align-items: center;
   gap: 7px;
   color: var(--bright);
-  min-height: 38px;
+  min-height: 44px;
   white-space: nowrap;
   border: 1px solid var(--film-border);
   background: var(--label-bg);
-  padding: 7px 10px;
-  border-radius: 10px;
+  padding: 8px 10px;
+  border-radius: var(--button);
   font-size: 12px;
   font-weight: 510;
 }
@@ -308,7 +343,7 @@
 }
 .portraitDistance strong {
   font-variant-numeric: tabular-nums;
-  min-width: 45px;
+  width: 6ch;
   font-size: 14px;
   letter-spacing: -0.02em;
 }
@@ -342,7 +377,7 @@
   font-weight: 550;
   line-height: 1;
   background: var(--label-bg);
-  border-radius: 7px;
+  border-radius: 4px;
   padding: 4px 7px;
   white-space: nowrap;
   pointer-events: none;
@@ -352,58 +387,47 @@
 }
 .pairReplay {
   display: flex;
-  gap: 8px;
+  gap: 16px;
 }
 .pairReplay button {
   flex: 1;
   display: grid;
-  gap: 3px;
-  padding: 8px 10px;
+  gap: 4px;
+  min-height: 44px;
+  padding-block: 8px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   text-align: left;
-  background: var(--rise);
-  border-radius: 10px;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
 }
 .pairReplay b {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 15px;
+  gap: 8px;
+  font-size: 17px;
   color: var(--text);
-  font-weight: 560;
+  font-weight: 540;
+  white-space: nowrap;
 }
-.pairReplay button:hover b {
+.pairReplay button:is(:hover, :focus-visible) b,
+.pairReplay b svg {
   color: var(--accent);
-}
-.distanceValue {
-  position: absolute;
-  right: 53px;
-  top: 15px;
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-.distanceValue strong {
-  font-size: 20px;
-}
-.distancePanel > .row {
-  margin-bottom: 6px;
 }
 .coachAction {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px 14px;
-  border: 1px solid var(--separator);
-  padding: clamp(16px, 1.6vw, 23px);
-  border-radius: var(--radius);
-  background: var(--layer);
+  min-width: 0;
+  gap: 12px 16px;
+  padding-block: 4px 12px;
+  border-bottom: 1px solid var(--line);
 }
 .coachHead small,
 .coachBtns,
 .coachAction summary {
   display: flex;
-  gap: 7px;
+  gap: 8px;
   align-items: center;
 }
 .coachHead small {
@@ -421,7 +445,7 @@
   color: var(--muted);
 }
 .coachHead h3 {
-  font-size: clamp(21px, 1.8vw, 27px);
+  font-size: clamp(22px, 2vw, 30px);
   letter-spacing: -0.035em;
   font-weight: 590;
   line-height: 1.18;
@@ -443,31 +467,31 @@
   color: var(--muted);
 }
 .coachBtns {
-  gap: 14px;
+  gap: 16px;
+  flex-wrap: wrap;
   font-size: 14px;
 }
 .coachBtns .btn {
   font-size: 14px;
-  padding: 10px 15px;
-  min-height: 43px;
+  padding: 8px 16px;
+  min-height: 44px;
   white-space: nowrap;
 }
 .coachAction > .row {
-  border-top: 1px solid var(--line);
-  padding-top: 8px;
   align-items: start;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .coachAction details {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 120px;
 }
 .coachAction details p {
   margin: 5px 0;
 }
 .coachAction details summary,
 .guideToggle {
-  min-height: 32px;
+  min-height: 44px;
   font-size: 13px;
   font-weight: 510;
   color: var(--muted);
@@ -479,6 +503,19 @@
 .guideToggle {
   flex-shrink: 0;
 }
+.studyPanel .coachAction {
+  grid-template-columns: minmax(0, 1fr);
+}
+.studyPanel .coachHead h3 {
+  font-size: clamp(21px, 1.7vw, 26px);
+}
+.studyPanel .coachAction p {
+  font-size: 15px;
+}
+.studyPanel .coachBtns {
+  grid-row: 3;
+  justify-content: space-between;
+}
 @media (max-width: 1130px) {
   .coachAction {
     grid-template-columns: minmax(0, 1fr);
@@ -488,26 +525,33 @@
     justify-content: space-between;
   }
 }
-@media (max-width: 890px) and (min-width: 540px) {
-  .coordinates {
+@media (min-width: 580px) and (max-width: 890px) {
+  .replay:not(:has(.movie.portrait)) .coordinates:not([data-spatial="true"]) {
     display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    gap: 16px 24px;
     align-items: center;
   }
   .courtTitle {
-    grid-column: 1/-1;
+    grid-column: 1 / -1;
+  }
+  .distancePanel {
+    grid-column: 1;
+    grid-row: 2 / span 2;
   }
   .courtPlane {
-    grid-row: span 2;
+    grid-column: 2;
+  }
+  .coordinates .legend {
+    grid-column: 2;
+  }
+  .distanceValue strong {
+    font-size: 48px;
   }
 }
 @media (max-width: 630px) {
-  .coachAction {
-    padding: 15px;
-    gap: 10px;
-  }
   .coachAction p {
-    font-size: 14px;
+    font-size: 15px;
   }
   .guideTag {
     padding: 6px 9px;
@@ -525,10 +569,6 @@
   }
 }
 @media (max-width: 540px) {
-  .coordinates {
-    gap: 8px;
-    padding: 14px;
-  }
   .coordinates .legend button {
     font-size: 13px;
     gap: 6px;
@@ -562,10 +602,11 @@
 }
 .wristLevels div {
   padding: 6px 10px;
-  border-radius: 11px;
+  border-radius: 4px;
   background: var(--label-bg);
   display: grid;
-  min-width: 8.1em;
+  min-width: 0;
+  overflow-wrap: anywhere;
   gap: 2px;
 }
 .wristLevels small {
@@ -606,10 +647,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: var(--layer);
-  border: 1px solid var(--line);
-  padding: clamp(14px, 1.3vw, 20px);
-  border-radius: var(--radius);
+  font-variant-numeric: tabular-nums;
 }
 .practiceReport h3:not(.coachHead h3) {
   display: flex;
@@ -622,19 +660,20 @@
 }
 .practiceItems {
   display: grid;
-  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
   max-height: 62svh;
+  scrollbar-width: thin;
   overflow-y: auto;
 }
 .practiceItems button {
   display: flex;
   text-align: left;
-  padding: 13px;
-  border-radius: 13px;
-  transition: background var(--press) var(--motion);
+  padding-block: 12px;
+  min-height: 48px;
+  border-top: 1px solid var(--line);
 }
-.practiceItems button:hover {
-  background: var(--rise);
+.practiceItems button:focus-visible {
+  outline-offset: -3px;
 }
 .practiceItems button > span:last-child {
   display: grid;
@@ -644,14 +683,13 @@
   row-gap: 6px;
 }
 .repeatBg {
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  background: color-mix(in srgb, var(--accent) 8%, var(--layer));
-  border-radius: 13px;
+  border-top: 2px solid var(--accent);
 }
 .practiceItems button > span:last-child > span {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 4px 8px;
+  flex-wrap: wrap;
 }
 .practiceItems time {
   font-size: 12px;
@@ -695,17 +733,15 @@
 .wristChecks button[aria-pressed="true"] svg {
   color: var(--accent);
 }
-@media (min-width: 720px) and (max-width: 1089px) {
+@container playlist (width > 550px) {
   .practiceItems {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
   }
 }
 @media (max-width: 719px) {
-  .practiceReport .replay:has(.movie.portrait) {
-    grid-template-areas: "film" "advice" "list" "checkpoints" "options";
-  }
-  .practiceReport .videoMain {
-    display: contents;
+  .practiceReport .replay:has(.movie.portrait):has(.studyPanel .coachAction) {
+    grid-template-areas: "film" "advice" "list" "checkpoints" "map";
   }
   .wristChecks {
     grid-area: checkpoints;

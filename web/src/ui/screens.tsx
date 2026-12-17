@@ -1,5 +1,6 @@
 "use client"
 import Link from "next/link"
+import { Breakable } from "@/components/ui/breakable"
 import { AnimatedGroup } from "@/components/ui/animated-group"
 import { useSearchParams } from "next/navigation"
 import { useEffect, useState } from "react"
@@ -42,7 +43,7 @@ function Card({ m }: { m: Game }) {
             {matchInfo(m)}
           </small>
         )}
-        <h3>{matchTitle(m)}</h3>
+        <h3><Breakable text={matchTitle(m)} /></h3>
         {m.status === "ready" && s ? (
           <div className="summaryLine">
             {s.result && m.config?.me != null && (
@@ -345,8 +346,8 @@ export function Match() {
       ) : (
         <section className={"work enter" + (canChoose && workingView ? " hasFrame" : "")}>
           <div className="stack">
-            <h1>{game.title}</h1>
-            <small>{[stamp(game.duration), format(game)].filter(Boolean).join(" / ")}</small>
+            <h1><Breakable text={game.title} /></h1>
+            <small>{[stamp(game.duration), format(game)].filter(Boolean).join(" · ")}</small>
             <Job m={game} />
 
             {!workingView &&
