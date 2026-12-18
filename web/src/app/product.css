@@ -102,18 +102,33 @@
 }
 .auth form {
   width: min(100%, 27rem);
-  margin: auto;
-  padding-block: clamp(24px, 6vh, 68px);
+  /* Anchor the fields independently of late sign-in methods or alerts. */
+  margin: max(0px, 50dvh - 20rem) auto auto;
+  padding-block: clamp(24px, 6vh, 68px) 1rem;
   gap: 16px;
+}
+.auth[data-signup] form,
+.auth:target form[inert] {
+  margin-top: max(0px, 50dvh - 25.5rem);
 }
 .auth h1 {
   font-size: clamp(2.375rem, 9.5vw, 3.75rem);
   line-height: 1.08;
   margin-bottom: 12px;
 }
-.auth h1 > [aria-hidden] {
-  max-width: 100%;
-  white-space: pre-wrap;
+.auth:not(:target, [data-signup]) form[inert] [data-signup],
+.auth:is(:target, [data-signup]) form[inert] [data-signin] {
+  display: none;
+}
+.auth form p[data-signup] {
+  margin-top: -16px;
+  text-wrap: balance;
+}
+@media (max-height: 640px) {
+  .auth form {
+    padding-block: 16px;
+    gap: 12px;
+  }
 }
 .auth form label {
   color: var(--muted);

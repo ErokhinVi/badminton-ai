@@ -34,6 +34,15 @@ const { analyze, spatial, incident, pointLabel, shotBreakdown, onlyShots, lesson
   source("insights")
 )
 const { tactics } = await import(source("coaching"))
+const { bindShortWords } = await import(source("ru"))
+test("coaching typography keeps short words on the right line without changing the report", () => {
+  const cue = "В момент удара шагните к сетке и в центр. За 2 шага."
+  const text = bindShortWords(cue)
+  assert.equal(text, "В\u00a0момент удара шагните к\u00a0сетке и\u00a0в\u00a0центр. За\u00a02 шага.")
+  assert.equal(bindShortWords(text), text)
+  assert.equal(text.replaceAll("\u00a0", " "), cue)
+  assert.equal(bindShortWords("Счёт 2 : 1\nна\nкорте"), "Счёт 2 : 1\nна\nкорте")
+})
 const report = JSON.parse(readFileSync("public/analysis.json", "utf8")).report
 const pair = [report.me, report.mate]
 const window = { start: 0, end: 1 }
@@ -303,6 +312,30 @@ test("Each personal cue belongs to one named player, rally, frame and outcome", 
   assert.deepEqual(tactics(other, [other.me, other.mate], 4), [])
   const shifted = { ...report, rallies: report.rallies.map((r) => ({ ...r, start: r.end - 0.02 })) }
   assert.deepEqual(tactics(shifted, pair, 4), [])
+})
+
+test("The reviewed first step survives the near pair keeping serve, without a made-up fault", () => {
+  const tips = tactics(report, pair, 4)
+  const boxes = report.rallies.map(row => {
+    const serve = report.events.find(([time]) => time >= row.start && time < row.end)
+    assert.equal(serve[1], report.me)
+    assert.equal(row.serve && row.mine, true)
+    assert.equal(row.estimate.server, report.me)
+    assert.equal(row.estimate.win, row.win)
+    const feet = report.players.filter(p => p[1] === report.me && Math.abs(p[0] - serve[0]) < .066)
+    assert.ok(feet.length)
+    return Math.sign(feet[0][4] - .5)
+  })
+  assert.deepEqual(boxes, [-1, 1, -1])
+  assert.deepEqual(report.rallies.map(r => r.win), [true, true, null])
+  assert.equal(report.summary.won, 2)
+  assert.equal(report.summary.labelled, 2)
+  const result = analyze(report, tips)
+  assert.deepEqual(result.losses, [])
+  assert.equal(result.errors.size, 0)
+  assert.deepEqual(result.problems.map(p => [p.skill, p.ids]), [["step", [1]]])
+  assert.deepEqual(analyze(report, tips.map(t => ({ ...t, reviewed: false }))).problems, [])
+  assert.deepEqual(analyze(report, tips.map(t => ({ ...t, positive: true }))).problems, [])
 })
 
 test("Proximity by itself is never evidence for a defensive instruction", () => {

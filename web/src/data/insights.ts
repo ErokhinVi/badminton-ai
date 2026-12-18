@@ -117,8 +117,11 @@ export function analyze(data: ReportData, tips: Tactic[] = []) {
     // A movement pattern is useful regardless of outcome, but is not
     // evidence of who lost a point or what ended the exchange.
     const tip = byTip.get(i)
+    // A reviewed first-step drill can accompany a won or unscored rally.
+    // Keep it in practice without attributing a fault or inventing a loss.
+    const practice = tip?.reviewed && tip.mode === "step" && tip.skill === "step" && r.win !== false
     const movement = tip?.change !== undefined
-    if (movement && !tip.positive) {
+    if ((movement || practice) && !tip.positive) {
       const rows = bySkill.get(tip.skill) ?? []
       rows.push(i)
       bySkill.set(tip.skill, rows)

@@ -9,7 +9,7 @@ import { distance, playerAt, valid } from "@/data/tracking"
 import { onlyShots, shotBreakdown, spatial, type ErrorFrame } from "@/data/insights"
 import { countLabel } from "@/data/ru"
 import type { Filter, CourtControls } from "@/ui/stats"
-import { Select } from "@/ui/common"
+import { Select } from "@/ui/select"
 import { Player } from "@/ui/player"
 
 type Grid = ReturnType<typeof spatial>

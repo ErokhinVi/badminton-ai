@@ -1,0 +1,458 @@
+/* Potok cover. A plain three-section document first, enhanced in travel.ts. */
+.pc-track, .pc-guide, .auth {
+  --edge: max(clamp(1.25rem, 6.45vw, 8rem), (100vw - 106rem) * .5, env(safe-area-inset-left), env(safe-area-inset-right));
+}
+.pc-track, .auth {
+  --cap: max(clamp(1.5rem, 4.2svh, 3rem), env(safe-area-inset-top));
+}
+.pc-track, .pc-guide {
+  --field: #173dbe;
+  --mist: #e5eeff;
+  --grass: #c6ff8c;
+  --deep: #102e88;
+  --rise-time: 240ms cubic-bezier(.22, .76, .23, 1);
+  background: var(--field);
+  color: white;
+  font: 450 1rem/1.45 "Onest Variable", Onest, system-ui, sans-serif;
+  text-align: left;
+  letter-spacing: -.012em;
+  -webkit-font-smoothing: antialiased;
+  text-size-adjust: 100%;
+}
+.pc-track {
+  --pc-motion: 1;
+  --travel: 255svh;
+  --base: max(clamp(1.25rem, 3.7svh, 3rem), env(safe-area-inset-bottom));
+  position: relative;
+  isolation: isolate;
+}
+.pc-track *, .pc-guide * { box-sizing: border-box; }
+.pc-track :where(a, button), .pc-guide :where(a, button) {
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.pc-track :is(a, button):focus-visible, .pc-guide :is(a, button):focus-visible {
+  outline: 3px solid var(--grass);
+  outline-offset: 4px;
+}
+.pc-track svg, .pc-guide svg { display: block; flex: none; }
+.pc-track img { display: block; width: 100%; height: 100%; }
+.pc-track a:active { scale: none; }
+.pc-pin { position: relative; overflow: clip; }
+.pc-head {
+  position: absolute;
+  inset: var(--cap) var(--edge) auto;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+  font-size: 1rem;
+  line-height: 1;
+}
+.pc-sign, .pc-head nav, .pc-head nav > *, .pc-next, .pc-actions, .pc-actions a {
+  display: flex;
+  align-items: center;
+}
+/* Keep the mark on the same baseline without moving the login fields. */
+.auth .brand {
+  --mark-offset: calc(var(--cap) - max(16px, env(safe-area-inset-top)));
+  margin-block: var(--mark-offset) max(-1 * var(--mark-offset), 10px - min(6vh, 68px));
+  position: relative;
+  left: calc(var(--edge) - max(var(--pad), (100vw - var(--width)) * .5));
+}
+/* The short-screen form has only 16px of space above the title. */
+@media (max-height: 640px) {
+  .auth .brand { margin-bottom: max(-1 * var(--mark-offset), -6px); }
+}
+.pc-head .pc-sign, .auth .brand {
+  margin-left: -.1em;
+  font-size: clamp(1.45rem, 2.1vw, 2.25rem);
+  font-weight: 660;
+  letter-spacing: -.047em;
+  gap: .2em;
+  min-height: 44px;
+}
+.pc-sign svg, .auth .brand > svg { width: 1.04em; height: 1.04em; }
+.pc-head nav { gap: clamp(1.25rem, 2.6vw, 2.8rem); font-weight: 480; }
+.pc-head nav > * { min-height: 44px; }
+.pc-account {
+  background: transparent;
+  border: 1px solid #ffffff85;
+  border-radius: 2rem;
+  padding: .5rem 1.44rem;
+  transition: color var(--rise-time), background var(--rise-time), border-color var(--rise-time);
+}
+.pc-lead, .pc-analysis, .pc-training {
+  position: relative;
+  display: grid;
+  align-items: center;
+  justify-content: space-between;
+  grid-template-columns: minmax(0, .87fr) minmax(0, 1.13fr);
+  column-gap: 3vw;
+  min-height: min(57vw, 56rem);
+  padding: calc(var(--cap) + 4.75rem) var(--edge) calc(var(--base) + 4.5rem);
+}
+.pc-lead { grid-template-columns: 56% minmax(0, 1fr); min-height: 100svh; }
+.pc-analysis {
+  grid-template-columns: minmax(0, .79fr) minmax(0, 1.21fr);
+  column-gap: 1vw;
+  padding-right: max(1rem, var(--edge) - 5vw);
+}
+.pc-copy {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  width: fit-content;
+}
+.pc-copy h1, .pc-copy h2, .pc-copy p, .pc-guide h2, .pc-guide h3, .pc-guide p {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: initial;
+}
+.pc-copy h1, .pc-copy h2 {
+  font: 540 clamp(2.25rem, min(6.25vw, 11.3svh), 6.35rem)/1.02 "Onest Variable", Onest, system-ui, sans-serif;
+  letter-spacing: -.029em;
+}
+.pc-copy h1:focus { outline: none; }
+.pc-copy h2 {
+  font-size: clamp(2rem, min(5.45vw, 10.1svh), 5.85rem);
+  outline: none;
+}
+.pc-copy p {
+  margin-top: clamp(1.35rem, 3.65svh, 2.65rem);
+  color: var(--mist);
+  max-width: 22.5em;
+  text-wrap: balance;
+  font-size: clamp(1.07rem, 1.51vw, 1.56rem);
+  line-height: 1.38;
+  letter-spacing: -.016em;
+  font-weight: 400;
+}
+.pc-analysis p { max-width: 20em; }
+.pc-training p { max-width: 21em; }
+.pc-actions {
+  flex-wrap: wrap;
+  gap: .5rem clamp(1.3rem, 2.23vw, 2.25rem);
+  margin-top: clamp(1.85rem, 5svh, 3.6rem);
+  font-size: clamp(1rem, 1.2vw, 1.15rem);
+  line-height: 1.15;
+  font-weight: 510;
+}
+.pc-actions a {
+  min-height: 3.5rem;
+  gap: .33rem;
+  justify-content: center;
+  transition: color var(--rise-time), transform var(--rise-time), background-color var(--rise-time);
+}
+.pc-actions .pc-primary {
+  color: var(--deep);
+  font-weight: 570;
+  border-radius: 8rem;
+}
+.pc-primary > span {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  background: var(--grass);
+  border-radius: inherit;
+  padding: .8rem 1.91rem;
+  transition: background-color var(--rise-time), transform 200ms cubic-bezier(.27, .73, .16, 1);
+}
+.pc-actions .pc-primary:active > span { transform: scale(.98); }
+.pc-next {
+  position: absolute;
+  z-index: 3;
+  left: var(--edge);
+  bottom: var(--base);
+  min-height: 44px;
+  min-width: 44px;
+  gap: .65rem;
+  font-size: .94rem;
+  font-weight: 460;
+  color: var(--mist);
+  transition: color var(--rise-time);
+}
+.pc-next svg { margin-left: -.16em; }
+.pc-actions a svg, .pc-next svg { transition: transform var(--rise-time); }
+.pc-object { position: absolute; inset: 0; pointer-events: none; }
+.pc-art {
+  position: absolute;
+  display: block;
+  bottom: 0;
+  right: 0;
+  width: min(67vw, 96svh, max(50vw, 100vw - 17rem));
+  aspect-ratio: 1;
+}
+.pc-court, .pc-photo { position: relative; width: 100%; max-height: 100%; }
+.pc-court { width: 106%; aspect-ratio: 16/9; justify-self: end; }
+.pc-photo { aspect-ratio: 848/478; container-type: inline-size; }
+.pc-photo img { border-radius: min(20px, 1.3vw); }
+.pc-track [data-caption] img { opacity: 0; }
+.pc-track :is(.pc-court, .pc-photo)[data-caption]::after {
+  content: attr(data-caption) / "";
+  position: absolute;
+  inset: 0 12%;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--mist);
+}
+.pc-track .pc-photo[data-caption]::after { bottom: 30%; }
+@media (scripting: none) { .pc-track .pc-court { width: 100%; } }
+.pc-photo .pc-play {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  justify-content: flex-start;
+  align-items: flex-end;
+  border-radius: min(20px, 1.3vw);
+  padding: clamp(.85rem, 4cqw, 1.8rem);
+  white-space: nowrap;
+}
+.pc-canvas { display: none; }
+.pc-opening { display: contents; }
+/* A deep link can be resolved before the script loads. Reserve the same
+ * scroll distances as the camera in the first layout. Waiting for :target
+ * here would shift the layout when the browser resolves the fragment. */
+@media screen and (scripting: enabled) and (prefers-reduced-motion: no-preference) and (forced-colors: none) and (min-height: 521px) and (min-width: 316px) {
+  .landing .pc-track:not([data-motion]) .pc-pin {
+    display: grid;
+    grid-template-rows: auto minmax(calc(var(--travel) * (1 - var(--wide-stop))), auto) minmax(100svh, auto);
+    align-items: start;
+  }
+  /* While scripts load, confine the sticky hero to its own grid row.
+     It must leave the viewport before the second title can reach it. */
+  .landing .pc-track:not([data-ready]) .pc-opening {
+    display: block;
+    align-self: stretch;
+    min-height: calc(var(--travel) * var(--wide-stop));
+  }
+  .landing .pc-track:not([data-ready]) .pc-lead { position: sticky; top: 0; }
+  /* Keep the same reading position if a slow connection disables motion. */
+  .landing .pc-track:not([data-motion]) :is(.pc-analysis, .pc-training) {
+    min-height: 100svh;
+    align-content: center;
+    scroll-margin: 0;
+  }
+  /* Match the centre and the asymmetric vertical padding of each
+     mobile chapter without forcing its grid row past the viewport. */
+  @media (max-aspect-ratio: 11/10) {
+    .landing .pc-track:not([data-motion]) :is(.pc-analysis, .pc-training) {
+      grid-template-rows: auto auto;
+      padding-block: 1.2rem 3rem;
+    }
+    .landing .pc-track:not([data-motion]) .pc-analysis .pc-next { bottom: var(--base); }
+    .landing .pc-track:not([data-motion]) .pc-training { padding-block: 1.2rem .5rem; }
+  }
+}
+.pc-track[data-motion] { height: calc(100svh + var(--travel)); }
+.pc-track[data-motion] :is(.pc-analysis, .pc-training):not([data-visible]) { opacity: 0; }
+.pc-track[data-motion] .pc-pin {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+}
+.pc-track[data-motion] :is(.pc-lead, .pc-analysis, .pc-training) {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  pointer-events: none;
+}
+.pc-track[data-motion] .pc-head { opacity: var(--header, 1); pointer-events: none; }
+.pc-track[data-motion] :is(.pc-copy, .pc-next) { opacity: var(--shown, 0); }
+.pc-track[data-motion] .pc-copy { transform: translateY(var(--lift, 0)); }
+.pc-track[data-motion] .pc-analysis .pc-copy p,
+.pc-track[data-motion] .pc-analysis .pc-next span { opacity: var(--hint, 0); }
+.pc-track[data-motion] .pc-lead { --shown: 1; }
+.pc-track[data-motion] .pc-play { opacity: var(--play, 0); }
+.pc-track[data-motion] .pc-play:focus-visible { opacity: 1; }
+.pc-track[data-phase="0"]:not([data-nav-hidden]) .pc-head,
+.pc-track[data-phase="0"] .pc-lead :is(.pc-copy, .pc-next),
+.pc-track[data-phase="1"] .pc-analysis :is(.pc-copy, .pc-next),
+.pc-track[data-phase="2"] .pc-training .pc-copy,
+.pc-track[data-phase="2"][data-play] .pc-play { pointer-events: auto; }
+.pc-track[data-motion]:not([data-phase="1"]) .pc-court,
+.pc-track[data-motion]:not([data-phase="2"]) .pc-still { opacity: 0; }
+.pc-track[data-phase]:not([data-phase="0"]) .pc-art { visibility: hidden; }
+.pc-track[data-painted] .pc-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .pc-head a:hover, .pc-actions a:hover, .pc-next:hover { color: var(--grass); }
+  .pc-head .pc-account:hover { border-color: white; color: var(--deep); background-color: white; }
+  .pc-actions .pc-primary:hover { color: #0c2777; }
+  .pc-actions .pc-primary:hover > span { background-color: #daffb5; }
+  .pc-actions a:hover svg { transform: translate(2px, -2px); }
+  .pc-next:hover svg { transform: translateY(3px); }
+}
+
+@media (max-width: 1080px), (max-height: 700px) {
+  .pc-head nav { font-size: .93rem; }
+  .pc-copy p { margin-top: 1.25rem; max-width: min(21em, 39vw); }
+  .pc-actions { font-size: .955rem; margin-top: 1.65rem; gap: .25rem 1.1rem; }
+  .pc-actions a { min-height: 3.125rem; }
+  .pc-actions .pc-primary > span { padding-inline: 1.35rem; }
+  .pc-track, .auth { --cap: max(1.2rem, 3svh, env(safe-area-inset-top)); }
+}
+@media (aspect-ratio > 11/10) and (max-width: 925px) {
+  .pc-actions { font-size: .89rem; gap: .25rem .82rem; }
+  .pc-actions .pc-primary > span { padding-inline: .95rem; }
+  .pc-copy p { font-size: 1rem; }
+  .pc-analysis, .pc-training { column-gap: 2vw; grid-template-columns: 45% 53%; }
+}
+@media (aspect-ratio > 11/10) and (max-width: 730px) {
+  .pc-training .pc-actions { column-gap: .7rem; font-size: .875rem; }
+  .pc-training .pc-primary > span { padding-inline: .78rem; }
+  .pc-training .pc-actions a { gap: .15rem; }
+  .pc-training .pc-actions svg { width: 1rem; }
+}
+@media (max-aspect-ratio: 11/10) {
+  .pc-track, .pc-guide, .auth { --edge: max(clamp(1.25rem, 5.65vw, 4rem), env(safe-area-inset-left), env(safe-area-inset-right)); }
+  .pc-track, .auth { --cap: max(clamp(1rem, 2.9svh, 2rem), env(safe-area-inset-top)); }
+  .pc-track {
+    --base: max(2rem, 5.4svh, env(safe-area-inset-bottom));
+  }
+  .pc-lead, .pc-analysis, .pc-training {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    align-items: start;
+    justify-content: stretch;
+    padding: calc(var(--cap) + 44px + clamp(1.3rem, 5.3svh, 4.2rem)) var(--edge) 0;
+    grid-template-rows: auto 1fr;
+    min-height: auto;
+  }
+  .pc-lead { min-height: 100svh; }
+  .pc-analysis, .pc-training { padding: clamp(2rem, 7svh, 5rem) var(--edge); row-gap: min(2rem, 4svh); }
+  .pc-analysis { padding-bottom: clamp(4.75rem, 16svh, 7rem); }
+  .pc-analysis .pc-next { bottom: 1.75rem; }
+  .pc-object {
+    position: relative;
+    --hero-floor: min(82vw, 36svh);
+    min-height: var(--hero-floor);
+    align-self: stretch;
+    margin-inline: calc(-1 * var(--edge));
+    container-type: size;
+  }
+  .pc-track[data-motion] .pc-object { --hero-floor: 0px; }
+  .pc-art {
+    /* In intrinsic grid tracks cqh can resolve to zero while the container still has its minimum size. */
+    --room: max(100cqh, var(--hero-floor));
+    /* At its highest point a feather reaches 7.8% from the top of
+       the square. Reserve the rest below the two actions. */
+    --side: min(119vw, (var(--room) - 16px) / .934);
+    width: var(--side);
+    right: min(0px, (100vw - var(--side)) * .76);
+  }
+  .pc-copy h1 { font-size: clamp(2rem, min(12vw, 8.5svh), 5rem); }
+  .pc-copy h2 { font-size: clamp(2rem, min(11.9vw, 8svh), 4.75rem); }
+  .pc-copy p { max-width: 23em; font-size: clamp(1rem, min(4.53vw, 3.35svh), 1.38rem); margin-top: clamp(.98rem, 2.15svh, 1.35rem); }
+  .pc-actions { font-size: clamp(.905rem, 3.89vw, 1.1rem); margin-top: clamp(1.2rem, 3svh, 2.2rem); gap: .4rem 1.28rem; }
+  .pc-actions .pc-primary > span { padding-inline: 1.25rem; }
+  .pc-actions a { min-height: 3.07rem; }
+  .pc-head nav { font-size: clamp(.875rem, 2.8vw, 1rem); gap: 1.2rem; letter-spacing: -.018em; }
+  .pc-account { padding-inline: 1.1rem; }
+  .pc-court, .pc-photo { align-self: center; justify-self: center; }
+  .pc-court { width: min(121%, 107vw, 85svh); }
+  .pc-photo { width: min(100%, clamp(75svh, 100svh - 10rem, 81svh)); }
+  .pc-photo img { border-radius: min(20px, 2.45vw); }
+  .pc-next span { display: none; }
+  .pc-analysis .pc-next span { display: inline; opacity: var(--hint, 1); }
+  .pc-track[data-motion] :is(.pc-analysis, .pc-training) { align-content: center; padding-block: 4.7rem 6.5rem; grid-template-rows: auto auto; }
+  .pc-track[data-motion] .pc-analysis .pc-next { bottom: var(--base); }
+  .pc-track[data-motion] .pc-training { padding-bottom: 4rem; }
+}
+@media (max-aspect-ratio: 11/10) and (min-width: 630px) {
+  .pc-lead { padding-top: calc(var(--cap) + 44px + 3.25svh); }
+  .pc-art { --side: min(112vw, (var(--room) - 18px) / .934); }
+  .pc-actions { font-size: 1.12rem; margin-top: 1.75rem; gap: .5rem 1.65rem; }
+  .pc-actions a { min-height: 3.44rem; }
+  .pc-actions .pc-primary > span { padding-inline: 1.7rem; }
+}
+@media (max-aspect-ratio: 2/5) {
+  .pc-art { right: min(0px, (100vw - var(--side)) * .96); }
+}
+@media (max-width: 390px) {
+  .pc-actions { gap: .35rem 1rem; font-size: .9rem; }
+  .pc-actions a { gap: .2rem; }
+  .pc-actions a svg { width: 1rem; }
+  .pc-actions .pc-primary > span { padding-inline: 1rem; }
+  .pc-head nav { gap: .82rem; }
+  .pc-account { padding-inline: .91rem; }
+  .pc-head .pc-sign, .auth .brand { font-size: 1.32rem; }
+}
+@media (max-width: 350px) {
+  .pc-head nav { font-size: .82rem; gap: .6rem; }
+  .pc-account { padding-inline: .7rem; }
+  .pc-actions { font-size: .875rem; gap: .25rem .74rem; }
+  .pc-actions .pc-primary > span { padding-inline: .79rem; }
+  .pc-actions a svg { width: .9rem; }
+  .pc-head .pc-sign, .auth .brand { font-size: 1.2rem; }
+}
+@media (max-height: 520px), (max-width: 315px), (prefers-reduced-motion: reduce), (forced-colors: active), print {
+  .pc-track { --pc-motion: 0; }
+}
+@media (max-height: 520px) and (aspect-ratio > 11/10) {
+  .pc-track, .auth { --cap: max(10px, env(safe-area-inset-top)); }
+  .pc-copy h1 { font-size: clamp(1.8rem, min(6.1vw, 14.2svh), 3.3rem); }
+  .pc-lead { padding-block: clamp(calc(var(--cap) + 52px), 22svh, 4.5rem) 1.5rem; }
+  .pc-analysis, .pc-training { min-height: 100svh; padding-block: 1.5rem; }
+  .pc-copy p, .pc-actions { margin-top: 1rem; }
+  .pc-next { display: none; }
+  /* Leave the arrow clear when both actions first fit on one line. */
+  .pc-art { width: min(61vw, 87svh, max(55vw, 100vw - 14.75rem)); }
+}
+@media (aspect-ratio > 11/10) and (max-width: 660px) {
+  .pc-lead { grid-template-columns: 60% minmax(0, 1fr); }
+  .pc-training { grid-template-columns: 54% 44%; }
+  .pc-copy p { max-width: 100%; }
+  .pc-actions { font-size: .875rem; gap: .35rem .7rem; }
+  .pc-actions a { min-height: 44px; }
+  .pc-actions .pc-primary > span { padding-inline: .75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pc-track *, .pc-guide * { transition: none !important; transform: none !important; }
+}
+@media (forced-colors: active) {
+  .pc-track .pc-primary, .pc-actions a, .pc-account { border: 1px solid ButtonText; }
+}
+
+/* A wide, shallow window can leave less height than the width-driven
+   court needs. Keep the existing vertical centre and fit both views. */
+@media screen and (min-height: 521px) and (min-aspect-ratio: 19/10) {
+  .pc-track, .pc-guide, .pc-tail > footer, .auth {
+    --edge: max(clamp(1.25rem, 6.45vw, 8rem), (100vw - min(106rem, 214svh)) * .5, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+  main.landing .pc-tail > footer.limit, .pc-tail > footer { margin-inline: var(--edge); }
+  /* Reserve the same space for the header and next link. Count the
+     link in the measured content so enlarged text can use the fallback. */
+  .pc-track[data-motion] .pc-lead {
+    --lead-space: clamp(3rem, 72px, 4.5rem);
+    padding-block: calc(var(--cap) + var(--lead-space) + .25rem) 0;
+  }
+  .pc-track[data-motion] .pc-lead .pc-copy { padding-bottom: calc(var(--base) + var(--lead-space)); }
+  .pc-analysis, .pc-training {
+    min-height: 100svh;
+    padding-block: calc(var(--cap) + .25rem) var(--base);
+  }
+  .pc-court { width: min(106%, 147svh); }
+  .pc-copy h1 { font-size: clamp(2.25rem, clamp(11.3svh, 4.7vw, 13svh), 6.35rem); }
+}

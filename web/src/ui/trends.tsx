@@ -8,7 +8,7 @@ import { dateLabel, matchURL, pct, today, type Game } from "@/data/game"
 import { personalErrors, phases, winCount } from "@/data/progress"
 import { points } from "@/data/ru"
 import { useApp } from "./shell"
-import { Select } from "./common"
+import { Select } from "./select"
 
 function LossHistory({ games }: { games: Game[] }) {
   const [picked, set] = useState("")

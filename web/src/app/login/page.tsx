@@ -1,7 +1,6 @@
 "use client"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import Script from "next/script"
-import { TextEffect } from "@/components/ui/text-effect"
 import { Brand } from "@/ui/common"
 import { Info } from "@/ui/info"
 import { api } from "@/data/api"
@@ -49,19 +48,29 @@ function Google({ client, fail }: { client: string; fail: (s: string) => void })
   )
 }
 export default function Login() {
-  const [reg, register] = useState(false),
+  const [reg, register] = useState<boolean>(),
     [busy, set] = useState(false),
     [error, fail] = useState("")
   const [options, enable] = useState<Options>(),
     [code, mode] = useState(false),
     [sent, to] = useState("")
   const codeField = useRef<HTMLInputElement>(null)
+  const form = useRef<HTMLFormElement>(null)
+  const viaKey = useRef(false)
+  useLayoutEffect(() => {
+    // After a keyboard switch the next Tab would skip the entire new form.
+    if (!viaKey.current) return
+    viaKey.current = false
+    form.current?.querySelector("input")?.focus()
+  }, [reg, code])
   useEffect(() => {
     // Move focus only after the user requested a one-time code.
     if (sent) codeField.current?.focus()
   }, [sent])
-  useEffect(() => {
+  useLayoutEffect(() => {
     register(location.hash === "#new")
+  }, [])
+  useEffect(() => {
     api<boolean>("/session")
       .then((ok) => {
         if (ok) location.replace("/app/")
@@ -71,7 +80,17 @@ export default function Login() {
       .then(enable)
       .catch(() => {})
   }, [])
-  function toggle(next: boolean, byCode = false) {
+  function label(signUp: string, signIn: string) {
+    if (reg !== undefined) return reg ? signUp : signIn
+    return (
+      <>
+        <span data-signup>{signUp}</span>
+        <span data-signin>{signIn}</span>
+      </>
+    )
+  }
+  function toggle(keyboard: boolean, next: boolean, byCode = false) {
+    viaKey.current = keyboard
     register(next)
     fail("")
     mode(byCode)
@@ -79,11 +98,19 @@ export default function Login() {
     history.replaceState(null, "", next ? "/login/#new" : "/login/")
   }
   return (
-    <main className="auth">
+    <main id="new" className="auth" data-signup={reg || undefined} suppressHydrationWarning>
+      {/* Static HTML cannot see the fragment. Chromium may paint before :target matches. */}
+      <script>{'if(location.hash==="#new")document.currentScript.parentElement.dataset.signup=""'}</script>
       <section>
         <Brand />
+        <noscript>
+          <p>Для входа и регистрации включите JavaScript и обновите страницу.</p>
+        </noscript>
         <form
+          ref={form}
           className="stack"
+          method="post"
+          inert={reg === undefined}
           onSubmit={async (e) => {
             e.preventDefault()
             set(true)
@@ -105,14 +132,15 @@ export default function Login() {
             }
           }}
         >
-          <TextEffect as="h1" preset="slide">
-            {code ? "Вход по коду" : reg ? "Регистрация" : "Вход"}
-          </TextEffect>
-          {reg && (
-            <label>
-              Имя
-              <input required maxLength={40} autoComplete="name" name="name" />
-            </label>
+          <h1>{code ? "Вход по коду" : label("Регистрация", "Вход")}</h1>
+          {reg !== false && (
+            <>
+              <p data-signup>После регистрации можно загрузить видео матча.</p>
+              <label data-signup>
+                Имя
+                <input required maxLength={40} autoComplete="name" name="name" />
+              </label>
+            </>
           )}
           <label>
             Почта
@@ -143,15 +171,15 @@ export default function Login() {
                 minLength={8}
                 maxLength={256}
                 type="password"
-                autoComplete={reg ? "new-password" : "current-password"}
+                autoComplete={reg === undefined ? "off" : reg ? "new-password" : "current-password"}
                 name="password"
               />
-              {reg && <small>Минимум 8 символов</small>}
+              {reg !== false && <small data-signup>Минимум 8 символов</small>}
             </label>
           )}
           {error && <p role="alert">{error}</p>}
           <button disabled={busy} className="btn gold">
-            {busy ? "Проверяем…" : code && !sent ? "Получить код" : reg ? "Создать аккаунт" : "Войти"}
+            {busy ? "Проверяем…" : code && !sent ? "Получить код" : label("Создать аккаунт", "Войти")}
             <LogIn size="1em" />
           </button>
           {sent && (
@@ -167,12 +195,12 @@ export default function Login() {
             </button>
           )}
           {!code && (
-            <button disabled={busy} type="button" className="txt" onClick={() => toggle(!reg)}>
-              {reg ? "Уже есть аккаунт" : "Создать аккаунт"}
+            <button disabled={busy} type="button" className="txt" onClick={(event) => toggle(event.detail === 0, !reg)}>
+              {label("Уже есть аккаунт", "Создать аккаунт")}
             </button>
           )}
           {options?.emailCode && (
-            <button type="button" disabled={busy} onClick={() => toggle(false, !code)}>
+            <button type="button" disabled={busy} onClick={(event) => toggle(event.detail === 0, false, !code)}>
               {code ? "Войти с паролем" : "Войти по коду из письма"}
             </button>
           )}

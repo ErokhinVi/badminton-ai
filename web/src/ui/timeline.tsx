@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useMemo, useRef } from "react"
 import { Rally, ReportData, stamp } from "@/data/game"
 
 type Props = {
@@ -11,11 +11,18 @@ type Props = {
   hits: ReportData["events"]
   rallies?: Rally[]
   seek: (t: number) => void
+  preview?: (t: number) => void
 }
 
 // Expand a rally to the full seek bar for frame-level scrubbing. In the full
 // recording, show the measured intervals and the current position.
-export function Timeline({ practice, tipTimes, index, time, from, to, hits, rallies, seek }: Props) {
+export function Timeline({ practice, tipTimes, index, time, from, to, hits, rallies, seek, preview }: Props) {
+  const drag = useRef<{ time?: number } | null>(null)
+  function finish() {
+    const target = drag.current?.time
+    drag.current = null
+    if (target !== undefined) seek(target)
+  }
   const length = Math.max(0.001, to - from)
   const value = Math.max(from, Math.min(time, to))
   const fraction = (value - from) / length
@@ -77,7 +84,23 @@ export function Timeline({ practice, tipTimes, index, time, from, to, hits, rall
         value={value}
         // "change" may follow "input" with React's previous controlled value
         // before the decoder acknowledges the seek. Handle each gesture once.
-        onInput={(e) => seek(Math.max(from, Math.min(+e.currentTarget.value, to - 1 / 60)))}
+        onPointerDown={(e) => {
+          if (preview && e.isPrimary && e.button === 0) drag.current = {}
+        }}
+        onPointerUp={finish}
+        onPointerCancel={finish}
+        onLostPointerCapture={finish}
+        onBlur={() => {
+          // WebKit can blur a focused range between pointerdown and the first input.
+          if (drag.current?.time !== undefined) finish()
+        }}
+        onInput={(e) => {
+          const t = Math.max(from, Math.min(+e.currentTarget.value, to - 1 / 60))
+          if (preview && drag.current) {
+            drag.current.time = t
+            preview(t)
+          } else seek(t)
+        }}
       />
     </div>
   )

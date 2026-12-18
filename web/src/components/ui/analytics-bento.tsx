@@ -9,7 +9,7 @@ import { pct, stamp, type Game } from "@/data/game"
 import { number, type Pair } from "@/data/tracking"
 import { type analyze, spatial, lessonCourt } from "@/data/insights"
 import type { CourtControls, Filter } from "@/ui/stats"
-import { points } from "@/data/ru"
+import { bindShortWords, points } from "@/data/ru"
 import { CourtMap } from "./court-map"
 import { RallyTable } from "./rally-table"
 
@@ -108,8 +108,8 @@ function Lessons({
                 {points(ids.length)}
               </button>
             </div>
-            {pattern && <span className="lossPattern">{pattern}</span>}
-            <p>{action}</p>
+            {pattern && <span className="lossPattern">{bindShortWords(pattern)}</span>}
+            <p>{bindShortWords(action)}</p>
           </div>
           <div className="lessonLinks">
             {examples.map((t) => (
@@ -133,7 +133,7 @@ function Lessons({
           {i === 0 && (
             <div className="drill">
               <Dumbbell size={18} />
-              <span>{tip.drill}</span>
+              <span>{bindShortWords(tip.drill)}</span>
             </div>
           )}
         </article>
@@ -152,7 +152,7 @@ function Lessons({
           <CircleCheck size={19} />
           <span>
             <b>{alt.title}</b>
-            <small>{alt.fact}</small>
+            <small>{bindShortWords(alt.fact)}</small>
           </span>
           <Play size={16} fill="currentColor" />
         </button>

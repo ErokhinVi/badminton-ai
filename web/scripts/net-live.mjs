@@ -110,6 +110,18 @@ async function replay(width, height, touch) {
 
     // The second player has no observation near 4.2s. Scrubbing must clear stale measurements.
     await seek.scrollIntoViewIfNeeded()
+    // Read the native range request before React writes the decoded position back.
+    // The same pointer coordinate can round to adjacent frames on narrow screens.
+    const request = await seek.evaluateHandle((input) => {
+      const state = { time: NaN }
+      input.addEventListener("input", () => { state.time = input.valueAsNumber }, true)
+      return state
+    })
+    const thumbCenter = () => player.locator(".timeRail em").evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      return box.x + box.width / 2
+    })
+    const beforeGap = await thumbCenter()
     const box = await seek.boundingBox()
     const y = box.y + box.height / 2
     await page.mouse.move(box.x + box.width * 0.25, y)
@@ -126,6 +138,28 @@ async function replay(width, height, touch) {
     assert.ok(Math.abs(railTime - atGap) < 0.02, "Scrubbing must settle at the displayed video frame")
     assert.equal(await dots.count(), 3)
     assert.equal(await court.locator('.nm-player[data-player="1"]').count(), 0)
+    const forwardTarget = await request.evaluate((state) => state.time)
+    assert.ok(Math.abs(atGap - forwardTarget) < 0.02, "Forward scrub must reach the requested frame")
+
+    // Drag back to a known observation. The missing player and distance must return.
+    await seek.focus()
+    await page.mouse.move(await thumbCenter(), y)
+    await page.mouse.down()
+    await page.mouse.move(beforeGap, y, { steps: 9 })
+    // While held, the court follows the pointer without seeking the hidden video.
+    await distance(1, "2,8м")
+    await dots.nth(3).waitFor()
+    assert.ok(Math.abs((await time()) - atGap) < 0.001, "Only release should seek the hidden movie")
+    await page.mouse.up()
+    await settled()
+    const restoredTime = await time()
+    const reverseTarget = await request.evaluate((state) => state.time)
+    await distance(1, "2,8м")
+    await dots.nth(3).waitFor()
+    assert.equal(await court.locator('.nm-player[data-player="1"]').count(), 1)
+    assert.ok(Math.abs(restoredTime - reverseTarget) < 0.02, "Reverse scrub must reach the requested frame")
+    assert.ok(Math.abs(Number(await seek.inputValue()) - restoredTime) < 0.02, "Reverse scrub must keep both clocks aligned")
+    await request.dispose()
     await seek.press("Home")
     await settled()
     await distance(1, "3,4м")

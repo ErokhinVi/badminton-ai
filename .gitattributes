@@ -4,3 +4,4 @@
 deployment/Caddyfile text eol=lf
 *.mp4 binary
 *.webp binary
+web/public/cover/**/*.bin binary

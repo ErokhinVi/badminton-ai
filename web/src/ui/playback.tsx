@@ -44,6 +44,7 @@ type Props = {
   tipTimes?: number[]
   showCue: boolean
   onSeek: (time: number) => void
+  preview?: (time: number) => void
   markers?: boolean
   toggleMarkers: () => void
 }
@@ -120,6 +121,7 @@ export function Playback({
   tipTimes,
   showCue,
   onSeek,
+  preview,
   rallies,
   move,
   pos,
@@ -282,6 +284,7 @@ export function Playback({
             hits={hits}
             rallies={rallies}
             seek={seek}
+            preview={preview}
           />
           {big && markers !== undefined && (
             <button

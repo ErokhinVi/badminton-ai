@@ -26,8 +26,9 @@ import { Edit, Player } from "./player"
 import { pointLabel } from "@/data/insights"
 import { matchSelection } from "@/data/progress"
 const sections = ["#example", "#stats"]
+const exampleLinks = [...sections, "#analysis", "#advice", "#episode-2"]
 type Selection = { ids: number[]; label: string; slug?: string; source?: "court" }
-type Position = { t: number; zone?: number; play?: boolean }
+type Position = { t: number; zone?: number; play?: boolean; resumeAt?: number }
 
 function ScoreEditor({
   row,
@@ -114,8 +115,12 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
   const conflict = useMemo(() => !pair && conflictingPartner(data, count), [pair, data, count])
   const tips = useMemo(() => tactics(data, pair, count), [data, pair, count])
   const byIndex = useMemo(() => new Map(tips.map((t) => [t.index, t])), [tips])
-  const [tab, show] = useState(0),
-    [filter, narrow] = useState(0),
+  const [visit, restart] = useState(0)
+  const [adviceEntry, setAdviceEntry] = useState(false)
+  const [tab, show] = useState(() =>
+    example && typeof location !== "undefined" && location.hash === "#stats" ? 1 : 0,
+  )
+  const [filter, narrow] = useState(0),
     [id, pick] = useState(-1)
   const [selection, select] = useState<Selection | null>(null)
   const [editing, edit] = useState<{ add: boolean; r: Rally; src: string } | null>(null)
@@ -131,7 +136,13 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
   const focused = coached && hasTips && !selection
   function set(i: number) {
     show(i)
-    if (i === 1) seek((prev) => (prev?.play ? { ...prev, play: false } : prev))
+    if (i === 1) {
+      // Snapshot the lesson before unmounting. A stats selection or a fresh link replaces this moment.
+      const video = adviceEntry ? target.current?.querySelector<HTMLVideoElement>(".replay video") : null
+      if (video?.readyState && !video.error && row && video.currentTime >= row.start && video.currentTime < row.end)
+        seek({ ...moment, t: moment?.t ?? row.start, play: false, resumeAt: video.currentTime })
+      else seek((prev) => (prev?.play ? { ...prev, play: false } : prev))
+    }
     if (example) {
       if (location.hash !== sections[i]) history.replaceState(history.state, "", sections[i])
     } else if (i === 1 || location.hash === "#stats") {
@@ -142,40 +153,71 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
     requestAnimationFrame(() => {
       const box = target.current
       if (!box) return
-      if (box.getBoundingClientRect().top < 0 || box.getBoundingClientRect().top > window.innerHeight * 0.28)
+      const heading = example ? box.querySelector<HTMLElement>(".textOnly .coachHead h3") : null
+      if (playlist.current?.contains(document.activeElement)) heading?.focus({ preventScroll: true })
+      if (heading || box.getBoundingClientRect().top < 0 || box.getBoundingClientRect().top > window.innerHeight * 0.28)
         box.scrollIntoView({
           block: "start",
           behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
         })
     })
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!example) return
-    const handle = () => {
-      const i = location.hash === "#advice" ? 0 : sections.indexOf(location.hash)
-      if (i < 0) return
-      show(i)
-      if (location.hash === "#advice") {
-        limit(true)
+    let frame = 0
+    const handle = (event?: HashChangeEvent) => {
+      const hash = location.hash
+      cancelAnimationFrame(frame)
+      if (!exampleLinks.includes(hash)) return
+      if (hash === "#stats") {
+        show(1)
+        seek((prev) => prev && { ...prev, play: false, resumeAt: undefined })
+      } else {
+        // A public link starts a fresh replay, even after switching to the whole match or 3D.
+        // In-report selections use replaceState, so they keep their current playback and filters.
+        if (event) restart((n) => n + 1)
+        // Land on the existing coaching pause so Play continues through the end.
+        const second = hash === "#episode-2" && rows[1]
+        const cue = second ? byIndex.get(1) : undefined
+        show(0)
+        limit(!second || !!cue)
         select(null)
         narrow(0)
-        pick(-1)
+        pick(second ? 1 : -1)
+        seek(cue ? { t: cue.time, play: false } : undefined)
       }
-      if (location.hash !== "#example")
-        requestAnimationFrame(() => target.current?.scrollIntoView({ block: "start" }))
+      setAdviceEntry(hash === "#episode-2")
+      if (hash !== "#example")
+        frame = requestAnimationFrame(() => target.current?.scrollIntoView({ block: "start" }))
     }
     handle()
     window.addEventListener("hashchange", handle)
-    return () => window.removeEventListener("hashchange", handle)
-  }, [example])
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener("hashchange", handle)
+    }
+  }, [example, rows, byIndex])
   useEffect(() => {
+    if (example) return
     select(null)
     seek(undefined)
     pick(-1)
     setCourt(initialCourt)
     narrow(0)
     limit(true)
-  }, [data.me, data.mate])
+  }, [example, data.me, data.mate])
+  useEffect(() => {
+    if (!example) return
+    const panel = target.current
+    return () => {
+      // Player pauses on unmount. Release any outstanding media requests as well.
+      if (!panel || panel.isConnected) return
+      panel.querySelectorAll("video").forEach((video) => {
+        video.removeAttribute("src")
+        video.load()
+      })
+    }
+  }, [example])
   useEffect(() => {
     if (example) return
     const handle = () => {
@@ -241,7 +283,8 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
     limit(coach)
     select(null)
     narrow(0)
-    seek(undefined)
+    // Changing only the list must not restart the paused example.
+    if (!adviceEntry || current !== id || (coach && !tip)) seek(undefined)
   }
   function backToCourt() {
     set(1)
@@ -380,12 +423,14 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
             </p>
           </div>
           {s.labelled > 0 && (
-            <section className="gameScore" aria-label="Счет матча">
+            <section className="gameScore" aria-label={example ? "Очки в отрывке" : "Счет матча"}>
               <div className="scoreTotals">
                 <b>
-                  {data.me === null
-                    ? team
-                    : (outcome ?? (s.scores.length === 1 ? "Гейм " + s.scores[0].game : "Счёт по геймам"))}
+                  {example
+                    ? "Очки в отрывке"
+                    : data.me === null
+                      ? team
+                      : (outcome ?? (s.scores.length === 1 ? "Гейм " + s.scores[0].game : "Счёт по геймам"))}
                 </b>
                 {s.games && outcome && <strong>{s.games.join(" : ")}</strong>}
               </div>
@@ -394,11 +439,11 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
                   <button
                     key={g.game}
                     className="score"
-                    aria-label={"Гейм " + g.game + ", " + g.score.join(" : ")}
+                    aria-label={(example ? "Очки в отрывке" : "Гейм " + g.game) + ", " + g.score.join(" : ")}
                     onClick={() =>
                       open(
                         rows.flatMap((r, i) => (r.game === g.game ? [i] : [])),
-                        "Гейм " + g.game,
+                        example ? "Розыгрыши в отрывке" : "Гейм " + g.game,
                       )
                     }
                   >
@@ -421,7 +466,7 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
           )}
         </div>
       </div>
-      <div className="tabTarget" ref={target} id={example ? "analysis" : undefined}>
+      <div className="tabTarget" ref={target} id={example ? "analysis" : undefined} data-advice-entry={adviceEntry || undefined}>
         {example && (
           <>
             <span className="jumpAnchor" id="stats" />
@@ -460,6 +505,7 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
               <div className="replay">
                 <div className="stack">
                   <Player
+                    key={visit}
                     m={m}
                     r={playing}
                     index={current}
@@ -577,9 +623,10 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
                         <button
                           key={i}
                           aria-pressed={i === current}
-                          onClick={() => {
+                          onClick={(event) => {
                             choose(i)
-                            if (matchMedia("(max-width:890px)").matches) reveal()
+                            const fromAdvice = event.detail > 0 && adviceEntry
+                            if (fromAdvice || matchMedia("(max-width:890px)").matches) reveal()
                           }}
                         >
                           <span className="rallyNumber" aria-hidden={i === current}>
@@ -666,22 +713,5 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
         />
       )}
     </div>
-  )
-}
-export function Example() {
-  const [game, set] = useState<Game>(),
-    [error, fail] = useState(false)
-  useEffect(() => {
-    fetch("/analysis.json")
-      .then((r) => r.json())
-      .then(set)
-      .catch(() => fail(true))
-  }, [])
-  return game ? (
-    <Report m={game} example />
-  ) : (
-    <p role="status" className={error ? "" : "exampleLoading"}>
-      {error ? "Не удалось открыть пример" : "Загружаем разбор…"}
-    </p>
   )
 }

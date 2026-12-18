@@ -1,256 +1,99 @@
+.landing {
+  --bar: calc(clamp(60px, 8svh, 80px) + env(safe-area-inset-top, 0px));
+}
 .mast {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   background: var(--bg);
 }
 .mast > .row {
-  height: clamp(4.5rem,10svh,6.25rem);
-  gap: 14px;
+  min-height: var(--bar);
+  border-bottom: 1px solid var(--line);
+  gap: clamp(.3rem, 2vw, 2rem);
+  flex-wrap: wrap;
+  padding-top: env(safe-area-inset-top, 0px);
 }
-.brandSlot {
-  margin-right: auto;
-  line-height: 1;
-  font-size: inherit;
-}
-.logoPosition {
-  display: flex;
-  align-items: center;
+.mast .pc-back, .mast .loginLink {
   min-height: 44px;
-  width: max-content;
-  position: relative;
-}
-[data-entry] .logoPosition {
-  z-index: 45;
-}
-.logoPosition:hover {
-  color: var(--text);
-}
-.logoBackdrop {
-  display: none;
-}
-.mainMark {
-  --base-color: var(--text);
-  --base-gradient-color: var(--accent);
-  gap: 0.21em;
-  min-height: 0;
-  pointer-events: none;
-}
-[data-entry] .logoPosition.entering {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  justify-content: center;
-  pointer-events: none;
-}
-[data-entry] .entering .mainMark {
-  font-size: clamp(36px, min(11vw, 14dvh), 100px);
-  font-weight: 680;
-}
-[data-entry] .logoBackdrop {
-  position: fixed;
-  display: block;
-  inset: 0;
-  width: 100%;
-  height: 100dvh;
-  background: var(--bg);
-  z-index: 40;
-  cursor: pointer;
-  border: none;
-  padding: 0;
-  margin: 0;
-  border-radius: 0;
-  scale: none;
-}
-[data-entry] .logoBackdrop:hover {
-  background: var(--bg);
-}
-.mast .watchLink, .mast .shootLink {
-  font-size: 15px;
-  min-height: 44px;
-  display: flex;
+  min-width: 44px;
+  display: inline-flex;
   align-items: center;
-  margin-right: 12px;
-  color: var(--muted);
+  font-size: .97rem;
+  font-weight: 480;
+  gap: .55rem;
 }
-.mast .watchLink:hover, .mast .shootLink:hover {
-  color: var(--text);
-}
-.mast .btn {
-  border-radius: 24px;
-  padding-inline: 20px;
-  font-size: 15px;
+.mast .pc-back { margin-right: auto; }
+.mast .loginLink { justify-content: center; }
+.mast .loginLink svg { display: none; }
+.mast .startMatch {
+  border-radius: 2rem;
+  padding: .5rem 1.25rem;
+  min-height: 44px;
+  font-size: .97rem;
   white-space: nowrap;
-}
-.mast .loginLink svg {
-  display: none;
-}
-.mast .loginLink {
-  color: var(--text);
-  background: transparent;
-  border-color: transparent;
-}
-.mast .btn.startMatch {
-  background: var(--text);
-  color: var(--on);
   font-weight: 540;
-  gap: .5rem;
-}
-.mast .btn.startMatch:hover {
   background: var(--accent);
+  color: var(--on);
+}
+.mast .startMatch:hover { background: #d3ffa7; }
+.example, .example :is(.tabTarget, .jumpAnchor, .reportPane, button, input, [tabindex]),
+.landing footer :is(a, button) {
+  scroll-margin-top: calc(var(--bar) + 10px);
 }
 .example {
-  border-top: 1px solid var(--line);
   padding-block: clamp(24px, 2.1vw, 36px) clamp(44px, 5.5vw, 90px);
 }
 .exampleLoading {
-  min-height: 86svh;
-}
-.help {
-  border-top: 1px solid var(--line);
   display: grid;
-  grid-template-columns: 35% minmax(0, 1fr);
-  padding-block: clamp(32px, 4.2vw, 72px);
+  align-content: center;
+  min-height: calc(100svh - var(--bar));
 }
-.help h2 {
-  padding-top: 10px;
+@media (prefers-reduced-motion: no-preference) {
+  .exampleLoading { animation: sample-arrival 200ms ease-out 380ms backwards; }
+  .example .report { animation: sample-arrival 255ms ease-out; }
+  @keyframes sample-arrival { from { opacity: 0; } }
 }
-.help details {
-  border-bottom: 1px solid var(--line);
-}
-.help details:last-child {
-  border-bottom: 0;
-}
-.help summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  font-weight: 530;
-  letter-spacing: -0.018em;
-  font-size: 18px;
-  padding: 19px 0;
-}
-.help summary:hover {
-  color: var(--accent);
-}
-.help summary svg {
-  transition: transform 250ms var(--motion);
-  color: var(--muted);
-}
-.help details[open] svg {
-  transform: rotate(45deg);
-}
-.help p {
-  max-width: 60ch;
-  padding-bottom: 14px;
-}
-footer.limit {
-  padding: 24px 0 34px;
-  border-top: 1px solid var(--line);
+@media (max-height: 355px) {
+  .mast { position: static; }
+  /* Keep the link under the pointer when a press moves keyboard focus. */
+  .mast:has(:focus-visible, :active), .mast:hover:focus-within { position: sticky; }
+  .mast :focus-visible { outline-offset: 0; }
+  .landing { --bar: 50px; }
 }
 
-@media (max-width: 800px) {
-  .mast .shootLink {
-    display: none;
-  }
-  .mast > .row {
-    height: 68px;
-    gap: 8px;
-  }
-  .mast .btn {
-    padding-inline: 16px;
-  }
-  .help {
-    grid-template-columns: 100%;
-    gap: 12px;
-  }
-  .help summary {
-    font-size: 16px;
-  }
+footer.limit noscript { max-width: 46rem; line-height: 1.5; }
+footer.limit noscript a { text-decoration: underline; text-underline-offset: .15em; }
+footer.limit {
+  padding: 1.5rem 0 max(2rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
+.landing:has(.pc-track) footer.limit {
+  width: auto;
+  margin-inline: max(clamp(1.25rem, 6.45vw, 8rem), (100vw - 106rem) * .5);
 }
 @media (max-width: 600px) {
-  .mast .watchLink { font-size: .875rem; margin-right: .25rem; }
-  .mast > .row {
-    gap: 3px;
-  }
-  .mast .btn {
-    font-size: 14px;
-    padding-inline: 14px;
-  }
-  .mast .loginLink {
-    padding: 0;
-    width: 44px;
-    justify-content: center;
-    flex: none;
-    border-color: transparent;
-  }
-  .mast .loginLink svg {
-    display: block;
-  }
-  .mast .loginLink span {
-    display: none;
-  }
-  .example {
-    padding-block: 18px 38px;
-  }
-  [data-entry] .entering .mainMark {
-    font-size: min(10vw, 15dvh);
-  }
+  .mast .loginLink span { display: none; }
+  .mast .loginLink svg { display: block; }
+  .mast .pc-back { font-size: .91rem; gap: .3rem; }
+  .mast .startMatch { font-size: .9rem; padding-inline: .87rem; }
+  .example { padding-block: 18px 38px; }
 }
-@media (max-width: 475px) {
-  .mast .startMatch svg {
-    display: none;
-  }
-  .mast .startMatch {
-    font-size: 13px;
-    padding: 0 12px;
-  }
-  .mast .loginLink {
-    margin-right: 4px;
-  }
-  .mast .mainMark {
-    font-size: 17px;
-  }
+@media (max-width: 355px) {
+  .mast .pc-back, .mast .startMatch { font-size: .84rem; }
+  .mast .startMatch { padding-inline: .68rem; }
+  .mast .pc-back svg { width: 16px; }
+  .mast > .row { gap: .125rem; }
 }
-@media (max-width: 425px) {
-  .mast .watchLink { display: none; }
-  .mast > .row {
-    gap: 1px;
-  }
-  .mast .mainMark {
-    font-size: 16px;
-  }
-  .mast .startMatch {
-    padding: 0 10px;
-  }
-  .mast .loginLink {
-    width: 39px;
-  }
-}
-@media (max-width: 375px) {
-  .mast .matchWord {
-    display: none;
-  }
-}
-@media (max-width: 365px) {
-  .mast .mainMark {
-    font-size: 15px;
-  }
-  .mast .btn {
-    font-size: 12px;
-  }
-  .mast .loginLink {
-    width: 34px;
-  }
-  .mast .startMatch {
-    padding: 0 8px;
-  }
-}
-@media (max-width: 314px) {
-  .mast .mainMark {
-    font-size: 14px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-entry] .logoBackdrop {
-    display: none;
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing[data-advice-transfer] .example .report { opacity: 0; animation: none; }
+  :root:has(.landing[data-advice-transfer])::view-transition-group(root),
+  ::view-transition-group(pc-advice) { animation-duration: 175ms; }
+  ::view-transition-group(pc-advice) { z-index: 20; }
+  .pc-actions .pc-detail:active {
+    color: var(--grass);
+    transform: scale(.97);
+    transition: color 100ms ease-out, transform 100ms ease-out;
   }
 }

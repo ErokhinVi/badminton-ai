@@ -4,10 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "npm run build && npm run preview",
-    "build": "next build --webpack",
+    "build": "next build --webpack && node scripts/static-paths.mjs",
     "typecheck": "tsc --noEmit",
     "preview": "node scripts/preview.mjs",
-    "postbuild": "node scripts/static-paths.mjs",
     "test": "node scripts/smoke.mjs",
     "test:transfer": "node scripts/transfer.mjs",
     "test:poor-angle": "node scripts/poor-angle.mjs",
@@ -15,7 +14,7 @@
     "test:interface": "node scripts/interface.mjs && npm run test:motion",
     "test:motion": "node scripts/net-motion.mjs && node scripts/net-live.mjs",
     "test:review": "node scripts/review.mjs",
-    "test:unit": "node scripts/game.test.mjs && node --test scripts/tracking.test.mjs scripts/score-audit.test.mjs scripts/net-position.test.mjs scripts/net-geometry.test.mjs"
+    "test:unit": "node scripts/game.test.mjs && node --test scripts/tracking.test.mjs scripts/score-audit.test.mjs scripts/net-position.test.mjs scripts/net-geometry.test.mjs scripts/cover-cache.test.mjs scripts/cover-geometry.test.mjs scripts/cover-timing.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

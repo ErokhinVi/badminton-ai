@@ -1,5 +1,5 @@
 "use client"
-import { useEffect, useMemo, useRef, useState, type ReactNode, type MouseEvent } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type MouseEvent } from "react"
 import {
   Box,
   Video,
@@ -23,6 +23,7 @@ import { LiveCourt } from "@/components/net/live-court"
 import { keyboardNavigation } from "@/components/net/focus"
 import { netPositions } from "@/data/net-position"
 import { UnderlineLink } from "@/components/ui/underline-link"
+import { bindShortWords } from "@/data/ru"
 import { zonePolygon } from "@/data/geometry"
 import { Game, ReportData, Rally, stamp, timeRange, slice, lower, hitCount } from "@/data/game"
 import { Modal } from "./common"
@@ -87,7 +88,7 @@ export function Player({
   count: number
   go: (step: number) => void
   compareReceive?: (index: number) => void
-  moment?: { t: number; zone?: number; play?: boolean }
+  moment?: { t: number; zone?: number; play?: boolean; resumeAt?: number }
   example: boolean
   edit?: () => void
 }) {
@@ -142,6 +143,14 @@ export function Player({
   const [ratio, measure] = useState(data.practice ? 9 / 16 : 16 / 9),
     [full, watch] = useState(false)
   const [visible, load] = useState(!example)
+  // Only the two public entry points have matching stills. Never carry
+  // a sample frame into a personal match or a user-initiated seek.
+  const [poster] = useState(() => {
+    if (!example || compact || typeof location === "undefined" || location.hash === "#stats") return
+    if (moment?.resumeAt !== undefined)
+      return tip?.index === 1 && Math.abs(moment.resumeAt - tip.time) < 0.023 ? "/cover/reply.webp" : undefined
+    return location.hash === "#episode-2" ? "/cover/reply.webp" : "/cover/serve.webp"
+  })
   useEffect(() => {
     if (visible) return
     const observer = new IntersectionObserver(
@@ -174,7 +183,7 @@ export function Player({
   const [showLine, drawLine] = useState(true)
   const [suggest, guide] = useState(true)
   const repeatTo = useRef<number | null>(null)
-  const seekFrame = useRef<(target: number, playUntil?: number) => void>(() => {})
+  const seekFrame = useRef<(target: number, playUntil?: number, preview?: boolean) => void>(() => {})
   useEffect(() => {
     setTeam(0)
     focus(undefined)
@@ -207,13 +216,29 @@ export function Player({
     lastPosition = useRef(-1),
     running = useRef(false)
   const [reconnecting, connecting] = useState(false)
+  const retry = useRef<HTMLButtonElement>(null)
+  const focusPlay = useRef(false)
+  useLayoutEffect(() => {
+    if (error || !focusPlay.current) return
+    focusPlay.current = false
+    ref.current?.closest(".playback")?.querySelector<HTMLButtonElement>(".startPlay")?.focus()
+  }, [error])
+  function playable() {
+    if (example && error) {
+      connecting(false)
+      focusPlay.current = retry.current === document.activeElement
+    }
+    fail("")
+  }
   async function recover(force = false) {
     if (fetching.current) return
     if (example) {
-      if (force) {
-        fail("")
-        ref.current?.load()
-      } else fail("Не удалось открыть пример.")
+      // Keep the readable advice and the focused retry button until the
+      // decoder can actually play. A second failure should change neither.
+      connecting(force)
+      resume.current = false
+      if (force) ref.current?.load()
+      else fail("Видео не загрузилось.")
       return
     }
     // Some native media stacks fetch byte ranges without the browser's cookie.
@@ -265,9 +290,13 @@ export function Player({
       // A phone can defer metadata until the user's first tap. Keep that
       // explicit play request when the first frame arrives.
       if (!event || resume.current) v.pause()
+      // A paused decoder position already includes the offset used when seeking to a cue.
+      const at = moment?.resumeAt ?? moment?.t
       const cue =
         restore.current ??
-        (moment && moment.t >= from && moment.t < to ? Math.min(moment.t + 0.004, to - 0.0001) : from)
+        (at !== undefined && at >= from && at < to
+          ? Math.min(moment?.resumeAt ?? at + 0.004, to - 0.0001)
+          : from)
       if ((!full || restore.current !== null) && Math.abs(v.currentTime - cue) > 0.0001) {
         seekOrigin = v.currentTime
         initialCue = cue
@@ -284,7 +313,9 @@ export function Player({
     }
     if (v.readyState) reset()
     v.addEventListener("loadedmetadata", reset)
+    let previewing = false
     const play = () => {
+      previewing = false
       if (v.currentTime >= to - 0.02 || v.currentTime < from - 0.001) v.currentTime = from
       stop(false)
       if (stopAt !== undefined && v.currentTime < stopAt - 0.026) {
@@ -294,6 +325,7 @@ export function Player({
     }
     const display = presentationClock()
     const seeking = () => {
+      if (previewing) return
       display.reset()
       const near = Math.abs(lastPosition.current - v.currentTime) < 0.2
       if (!v.error) lastPosition.current = v.currentTime
@@ -305,7 +337,7 @@ export function Player({
     let frame = 0,
       stale = false
     function update(t: number) {
-      if (stale) return
+      if (stale || previewing) return
       if (
         repeatTo.current !== null &&
         !v.paused &&
@@ -350,6 +382,13 @@ export function Player({
     const fallback = () => {
       if (!v.seeking) update(v.currentTime)
     }
+    // WebKit can acknowledge a penultimate seek, then advance the paused
+    // media clock with only timeupdate. Keep the rail and the court on
+    // that final clock without changing a pending cue or resuming playback.
+    const pausedFrame = () => {
+      if (!v.paused || v.seeking || v.ended || v.error || v.readyState < 2) return
+      if (initialCue === null || Math.abs(v.currentTime - initialCue) < 0.001) update(v.currentTime)
+    }
     const seeked = () => {
       if (v.seeking || stale) return
       const cue = initialCue
@@ -389,13 +428,23 @@ export function Player({
         })
       }
     }
-    seekFrame.current = (target, until) => {
+    seekFrame.current = (target, until, preview = false) => {
       clearTimeout(retrySeek)
       v.pause()
       natural()
       repeatTo.current = null
       retries = 0
       playAfterSeek = until
+      // The court covers the movie while dragging. Preview each observation
+      // directly and seek the decoder only once when the pointer is released.
+      // Rapid overlapping seeks can leave WebKit displaying an older frame.
+      previewing = preview
+      if (preview) {
+        initialCue = null
+        lastPosition.current = target
+        tick(target)
+        return
+      }
       seekOrigin = v.currentTime
       initialCue = Math.max(from, Math.min(to - 0.001, target))
       if (!v.seeking && Math.abs(v.currentTime - initialCue) < 0.001) seeked()
@@ -429,6 +478,7 @@ export function Player({
     v.addEventListener("play", start)
     start()
     v.addEventListener("seeked", seeked)
+    v.addEventListener("timeupdate", pausedFrame)
     v.addEventListener("loadeddata", fallback)
     v.addEventListener("pause", fallback)
     v.addEventListener("seeking", seeking)
@@ -444,6 +494,7 @@ export function Player({
       cancelAnimationFrame(frame)
       v.removeEventListener("loadedmetadata", reset)
       v.removeEventListener("seeked", seeked)
+      v.removeEventListener("timeupdate", pausedFrame)
       clearTimeout(retrySeek)
       v.removeEventListener("loadeddata", fallback)
       v.removeEventListener("pause", fallback)
@@ -556,11 +607,11 @@ export function Player({
             {stamp(tip.time)},{Math.floor(tip.time * 10) % 10}
           </time>
         </small>
-        <h3>{tip.title}</h3>
+        <h3 tabIndex={example && error ? -1 : undefined}>{tip.title}</h3>
       </div>
       <div className="coachBtns">
         {stopped && (
-          <button className="inline" onClick={repeat} aria-label="Повторить с подводкой">
+          <button className="inline" onClick={repeat} aria-label="Повтор с подводкой">
             <RotateCcw size={17} />
             Повтор
           </button>
@@ -579,7 +630,7 @@ export function Player({
       </div>
       <p>
         <span>
-          {tip.fact}
+          {bindShortWords(tip.fact)}
           {earlier !== undefined && compareReceive && (
             <>
               {" В "}
@@ -599,14 +650,14 @@ export function Player({
             </>
           )}
         </span>{" "}
-        {tip.action}
+        {bindShortWords(tip.action)}
       </p>
       <div className="row spread">
         <details>
           <summary>
             <Dumbbell size={16} /> На тренировке
           </summary>
-          <p>{tip.drill}</p>
+          <p>{bindShortWords(tip.drill)}</p>
         </details>
         {stopped && !scene && (
           <button
@@ -627,6 +678,7 @@ export function Player({
     <section
       className={
         "player" +
+        (example && error ? " textOnly" : "") +
         (mapped && size > 0 && !compact ? " withCourt" : "") +
         (coaching ? " coaching" : "") +
         (compact ? " compactPlayer" : "")
@@ -676,6 +728,7 @@ export function Player({
           tipTimes={tipTimes}
           showCue={!scene && untouched && !full && !moment && clock <= from + 0.12}
           onSeek={seekTo}
+          preview={scene ? (t) => seekFrame.current(t, undefined, true) : undefined}
         >
           {(toggle, paused) => (
             <div
@@ -700,6 +753,7 @@ export function Player({
                   ref={ref}
                   aria-label={practice ? "Запись тренировки" : "Запись матча"}
                   playsInline
+                  poster={poster}
                   src={src}
                   preload={visible ? "metadata" : "none"}
                   onPlay={() => {
@@ -710,7 +764,7 @@ export function Player({
                     if (!e.currentTarget.error) running.current = false
                   }}
                   onError={() => recover()}
-                  onCanPlay={() => fail("")}
+                  onCanPlay={playable}
                 />
               </button>
               <div className="observations" style={{ aspectRatio: ratio }}>
@@ -763,7 +817,7 @@ export function Player({
                 <div className="guideTag">
                   <Route size="1em" />
                   <span>{shownTip.title}</span>
-                  {portrait && <small>{shownTip.action}</small>}
+                  {portrait && <small>{bindShortWords(shownTip.action)}</small>}
                 </div>
               )}
             </div>
@@ -775,8 +829,13 @@ export function Player({
           {error && (
             <p role="alert">
               {error}{" "}
-              <button className="inline txt" onClick={() => recover(true)}>
-                Повторить
+              <button
+                ref={retry}
+                className="inline txt"
+                aria-busy={example && reconnecting || undefined}
+                onClick={() => recover(true)}
+              >
+                {example && reconnecting ? "Открываем запись…" : "Повторить"}
               </button>
             </p>
           )}

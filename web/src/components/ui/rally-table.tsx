@@ -3,7 +3,7 @@ import { useState } from "react"
 import { Play } from "lucide-react"
 import { AnimatedNumber } from "@/components/ui/animated-number"
 import { TransitionPanel } from "@/components/ui/transition-panel"
-import { Select } from "@/ui/common"
+import { Select } from "@/ui/select"
 import type { Filter } from "@/ui/stats"
 type Group = { label: string; ids: number[] }
 
