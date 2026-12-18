@@ -5,7 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 
 import { motion, useReducedMotion } from "motion/react"
 import { MapIcon, Eye, EyeOff, Repeat2, Ruler, Play, ChevronUp, ChevronDown } from "lucide-react"
 import { stamp, type XY } from "@/data/game"
-import { meters, valid, type Flight, type Pair, type PairPoint, type Track } from "@/data/tracking"
+import { meters, number, valid, type Flight, type Pair, type PairPoint, type Track } from "@/data/tracking"
 import type { VideoTip } from "@/data/practice"
 
 const dot = ([x, y]: XY): CSSProperties => ({ left: x * 100 + "%", top: y * 100 + "%" })
@@ -387,6 +387,7 @@ export function PortraitDistance({
 }
 
 export function CourtPanel({
+  spatial,
   current,
   colors,
   highlight,
@@ -403,6 +404,7 @@ export function CourtPanel({
   toggleLine,
 }: MarkProps & {
   selected?: number
+  spatial: boolean
   names: string[]
   pairs: Pair[]
   team: number
@@ -422,11 +424,12 @@ export function CourtPanel({
         : pair
           ? "Пара " + (pair[0] + 1) + " + " + (pair[1] + 1)
           : ""
+  if (spatial && !pair) return null
   return (
-    <aside className="coordinates">
+    <aside className="coordinates" data-spatial={spatial}>
       <div className="row spread courtTitle">
         <h3>
-          <MapIcon size={20} /> Корт
+          <MapIcon size={20} /> {spatial ? "Игроки" : "Корт"}
         </h3>
         {pairs.length > 1 && (
           <button className="swapPair inline" onClick={switchTeam} aria-label={"Сменить пару. " + name}>
@@ -435,38 +438,42 @@ export function CourtPanel({
           </button>
         )}
       </div>
-      <div className="courtPlane">
-        <CourtDiagram
-          current={current}
-          colors={colors}
-          highlight={highlight}
-          selected={selected}
-          link={showLine ? link : undefined}
-        />
-        <div className="row spread">
-          <span>Дальняя</span>
-          <span>Ближняя</span>
-        </div>
-      </div>
-      <div className="legend" role="group" aria-label="Выделить игрока">
-        {[...(pair ?? []), ...names.map((_, i) => i).filter((i) => !pair?.includes(i))].map((i) => (
-          <button
-            key={i}
-            aria-pressed={i === highlight}
-            onClick={() => focus(i === highlight ? undefined : i)}
-            title={names[i]}
-            className={!current.some((p) => p.foot[1] === i) ? "absent" : ""}
-          >
-            <b style={{ background: colors[i] }}>{i + 1}</b>
-            <span>{names[i]}</span>
-          </button>
-        ))}
-      </div>
+      {!spatial && (
+        <>
+          <div className="courtPlane">
+            <CourtDiagram
+              current={current}
+              colors={colors}
+              highlight={highlight}
+              selected={selected}
+              link={showLine ? link : undefined}
+            />
+            <div className="row spread">
+              <span>Дальняя</span>
+              <span>Ближняя</span>
+            </div>
+          </div>
+          <div className="legend" role="group" aria-label="Выделить игрока">
+            {[...(pair ?? []), ...names.map((_, i) => i).filter((i) => !pair?.includes(i))].map((i) => (
+              <button
+                key={i}
+                aria-pressed={i === highlight}
+                onClick={() => focus(i === highlight ? undefined : i)}
+                title={names[i]}
+                className={!current.some((p) => p.foot[1] === i) ? "absent" : ""}
+              >
+                <b style={{ background: colors[i] }}>{i + 1}</b>
+                <span>{names[i]}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {pair && (
         <div className="distancePanel">
           <div className="row spread">
             <h4>
-              <Ruler size={19} /> {team === 0 && names.includes("Я") ? "Между вами" : "Дистанция"}
+              <Ruler size={19} /> {team === 0 && names.includes("Я") ? "Между вами" : "Между игроками"}
             </h4>
             <button
               className="icon"
@@ -481,7 +488,16 @@ export function CourtPanel({
             </button>
           </div>
           <div className="distanceValue" aria-live="off">
-            <strong>{link ? meters(link.meters) : "–"}</strong>
+            <strong>
+              {link ? (
+                <>
+                  {number(link.meters)}
+                  <span> м</span>
+                </>
+              ) : (
+                "–"
+              )}
+            </strong>
           </div>
           <PairReplay samples={samples} seek={seek} />
         </div>

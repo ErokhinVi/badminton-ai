@@ -1,0 +1,254 @@
+.pc-tail {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  min-height: 100dvh;
+}
+.pc-guide {
+  container: stance / inline-size;
+  position: relative;
+  --guide-title: clamp(1.9rem, 3.36vw, 3.62rem);
+  --guide-top: clamp(2.25rem, 12svh, 8rem);
+  --guide-gap: 4vw;
+  --finder: 28rem;
+  --finder-gap: 2rem;
+  flex: 1 0 auto;
+  scroll-margin-block: 0;
+  align-content: start;
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  column-gap: var(--guide-gap);
+  padding: var(--guide-top) var(--edge) clamp(2.5rem, 8svh, 6rem);
+  outline: none;
+  border-top: 1px solid #ffffff50;
+}
+.pc-guide h2 {
+  font-size: var(--guide-title);
+  font-weight: 535;
+  letter-spacing: -.03em;
+  line-height: 1.08;
+}
+.pc-guide h3 { font: inherit; letter-spacing: inherit; }
+.pc-answers { margin-top: -.85rem; }
+.pc-guide details summary.pc-question { display: list-item; cursor: pointer; }
+.pc-item + .pc-item { border-top: 1px solid #ffffff50; }
+.pc-item .pc-question {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  border: none;
+  border-radius: 0;
+  background: none;
+  padding: 1.48rem 0;
+  width: 100%;
+  gap: 1.25rem;
+  font-size: clamp(1.12rem, 1.58vw, 1.62rem);
+  line-height: 1.24;
+  letter-spacing: -.02em;
+  font-weight: 505;
+  transition: color var(--rise-time);
+}
+.pc-question svg { transition: transform var(--rise-time); }
+.pc-question[data-panel-open] svg { transform: rotate(45deg); }
+.pc-answer {
+  overflow: hidden;
+  height: var(--accordion-panel-height);
+  transition: height 320ms cubic-bezier(.27, .73, .16, 1), opacity var(--rise-time);
+}
+.pc-answer:is([data-starting-style], [data-ending-style]) { height: 0; opacity: 0; }
+.pc-guide .pc-answer p {
+  max-width: 37em;
+  padding: 0 1.6rem 1.8rem 0;
+  color: var(--mist);
+  line-height: 1.5;
+  font-weight: 400;
+  font-size: clamp(1rem, 1.25vw, 1.18rem);
+  text-wrap: pretty;
+}
+/* A landscape viewfinder. The four corners describe the visible frame. */
+.pc-plate {
+  width: min(100%, var(--finder));
+  margin: .125rem auto 1.25rem;
+}
+.pc-glass {
+  position: relative;
+  aspect-ratio: 16 / 9;
+}
+.pc-glass :is(canvas, img) {
+  display: block;
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+}
+.pc-glass img { background-size: 100% 100%; }
+.pc-glass img + img { opacity: 0; background-color: var(--field); }
+.pc-glass[data-view="side"] img + img { opacity: 1; }
+.pc-glass[data-view="turning"] img, .pc-glass canvas { visibility: hidden; }
+.pc-glass[data-view="turning"] canvas { visibility: visible; }
+@media (prefers-reduced-motion: no-preference) {
+  .pc-glass[data-blend] img + img { transition: opacity 140ms cubic-bezier(.34, 0, .24, 1); }
+}
+.pc-glass::before, .pc-glass::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  z-index: 1;
+  pointer-events: none;
+  height: .9rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px;
+  opacity: .52;
+  border-radius: 0 0 .475rem .475rem;
+  mask: linear-gradient(to right, #000 .9rem, transparent .9rem, transparent calc(100% - .9rem), #000 calc(100% - .9rem));
+  bottom: 0;
+}
+.pc-glass::before {
+  top: 0;
+  border-width: 1.5px 1.5px 0;
+  border-radius: .475rem .475rem 0 0;
+}
+.pc-side {
+  margin: .675rem 0 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .75rem 2rem;
+  padding-inline: 5px;
+}
+.pc-question, .pc-side [role="radio"] { scroll-margin-block: .5rem; }
+.pc-side [role="radio"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: max(44px, 2.75rem);
+  min-width: max(44px, 3rem);
+  position: relative;
+  text-align: center;
+  line-height: 1.33;
+  font-weight: 475;
+  font-size: clamp(.94rem, 1.12vw, 1.05rem);
+  color: var(--mist);
+  cursor: pointer;
+  transition: color var(--rise-time);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.pc-side [role="radio"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-bottom: 2px solid currentColor;
+  border-radius: 2px;
+  scale: 0 1;
+  transform-origin: left center;
+  transition: scale 270ms cubic-bezier(.27, .73, .16, 1);
+}
+.pc-side [role="radio"]:first-of-type::after { transform-origin: right center; }
+.pc-side [aria-checked="true"] { color: var(--grass); }
+.pc-side [aria-checked="true"]::after { scale: 1; transition-delay: 80ms; }
+.pc-side [role="radio"]:focus-visible {
+  outline: 2px solid var(--grass);
+  outline-offset: 3px;
+}
+@media (min-width: 851px), (min-width: 740px) and (max-height: 520px) {
+  /* Let the title size its own row, including wrapped or enlarged text.
+     The controls stay inside the answer in reading and tab order. */
+  .pc-guide { grid-template-rows: max-content 1fr; }
+  @container stance (min-width: 39rem) {
+    .pc-guide h2 { font-size: min(var(--guide-title), (100cqw - var(--guide-gap)) * .046); }
+    .pc-guide > :is(.pc-answers, noscript) { grid-area: 1 / 2 / 3; }
+    .pc-guide::after {
+      grid-area: 2 / 1;
+      display: block;
+      width: min(100%, var(--finder));
+      margin-block: var(--finder-gap) 3.6rem;
+      aspect-ratio: 16 / 9;
+      content: "";
+    }
+    .pc-plate {
+      position: absolute;
+      margin: 0;
+      grid-area: 2 / 1;
+      left: 0;
+      top: var(--finder-gap);
+      width: min((100cqw - var(--guide-gap)) * .4, var(--finder));
+    }
+  }
+}
+@container stance (width < 18rem) {
+  .pc-side { gap: .75rem; }
+}
+@media (forced-colors: active) {
+  /* The WebP silhouettes include a blue matte. Keep only the illustration
+     on its original backing, leaving all text and controls in system colors. */
+  .pc-glass {
+    forced-color-adjust: none;
+    color: white;
+    background: var(--field);
+    border-radius: .475rem;
+  }
+}
+@media (hover: hover) {
+  .pc-side [role="radio"]:hover,
+  .pc-question:hover { color: var(--grass); }
+}
+@media (max-width: 850px) and (min-height: 521px), (max-width: 739px) {
+  .pc-guide { grid-template-columns: 100%; --guide-top: clamp(2rem, 7svh, 4rem); gap: 1.5rem; }
+  .pc-item .pc-question { padding-block: 1.2rem; }
+  .pc-guide .pc-answer p { padding: 0 0 1.4rem; }
+}
+@media (max-width: 600px), (max-width: 739px) and (max-height: 520px) {
+  .pc-guide {
+    --guide-top: clamp(2rem, 5.4svh, 3.5rem);
+    gap: 1.15rem;
+    padding-bottom: clamp(1.5rem, 3svh, 2.25rem);
+  }
+  .pc-item .pc-question { padding-block: 1rem; text-wrap: balance; }
+  .pc-guide .pc-answer p { padding-bottom: 1rem; }
+  .pc-plate { margin: 0 auto 1rem; }
+  .pc-side { margin-top: .45rem; }
+}
+@media (min-width: 601px) and (max-width: 850px) and (orientation: portrait) {
+  .pc-guide { --finder: min(33rem, 55svh); }
+}
+@media (min-width: 601px) and (max-width: 739px) and (max-height: 520px) {
+  .pc-guide { --guide-top: .875rem; gap: .625rem; --finder: min(24rem, 76svh); }
+  .pc-item .pc-question { padding-block: .75rem; }
+  .pc-guide .pc-answer p { padding-bottom: .625rem; }
+}
+@media (min-width: 851px) and (max-height: 650px), (min-width: 740px) and (max-height: 520px) {
+  .pc-guide { --guide-top: clamp(1.8rem, 6.6svh, 3rem); --finder-gap: 1.5rem; padding-bottom: 1.5rem; }
+  .pc-item .pc-question { padding-block: 1.04rem; }
+}
+@media (min-width: 740px) and (max-width: 850px) and (max-height: 520px) {
+  .pc-item .pc-question { padding-block: .9rem; }
+  .pc-guide .pc-answer p { padding: 0 0 1.2rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:has(.landing, .pc-tail)::view-transition-group(root) {
+    animation-duration: 310ms;
+    animation-timing-function: cubic-bezier(.36, 0, .23, 1);
+  }
+  /* Move both snapshots together so each line stays in register. */
+  :root[data-pc-carry]::view-transition { background: #173dbe; }
+  :root[data-pc-carry]::view-transition-old(root),
+  :root[data-pc-carry]::view-transition-new(root) {
+    animation: pc-carry-out 340ms cubic-bezier(.27, 0, .23, 1) both;
+    mix-blend-mode: plus-lighter;
+  }
+  :root[data-pc-carry]::view-transition-new(root) { animation-name: pc-carry-in; }
+  @keyframes pc-carry-out {
+    to { opacity: 0; transform: translateY(calc(-1 * var(--pc-carry))); }
+  }
+  @keyframes pc-carry-in {
+    from { opacity: 0; transform: translateY(var(--pc-carry)); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pc-side [role="radio"]::after { transition: none; }
+  .pc-question[data-panel-open] svg { transform: rotate(45deg) !important; }
+}

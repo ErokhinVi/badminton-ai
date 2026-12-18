@@ -1,7 +1,9 @@
 "use client"
 import { useState, useRef } from "react"
 import { Camera, LogOut, Trash, Check } from "lucide-react"
-import { Modal, Select } from "./common"
+import { Breakable } from "@/components/ui/breakable"
+import { Modal } from "./common"
+import { Select } from "./select"
 import { Info } from "./info"
 import { t } from "@/data/ru"
 import { useApp } from "./shell"
@@ -70,7 +72,7 @@ export function Profile() {
           </button>
           <div>
             <h3>{user.name.trim()}</h3>
-            <small>{user.email}</small>
+            <small><Breakable text={user.email} /></small>
           </div>
         </div>
         <div className="stack profileFields">

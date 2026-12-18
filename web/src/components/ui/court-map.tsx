@@ -9,7 +9,7 @@ import { distance, playerAt, valid } from "@/data/tracking"
 import { onlyShots, shotBreakdown, spatial, type ErrorFrame } from "@/data/insights"
 import { countLabel } from "@/data/ru"
 import type { Filter, CourtControls } from "@/ui/stats"
-import { Select } from "@/ui/common"
+import { Select } from "@/ui/select"
 import { Player } from "@/ui/player"
 
 type Grid = ReturnType<typeof spatial>
@@ -351,7 +351,7 @@ export function CourtMap({
                 <small>
                   {filter
                     ? filter.label +
-                      " / " +
+                      " · " +
                       countLabel(choices.length, "ошибка", "ошибки", "ошибок") +
                       " " +
                       (role === 0 ? "у вас" : "у напарника")
@@ -378,7 +378,7 @@ export function CourtMap({
                   <ChevronLeft />
                 </button>
                 <span>
-                  {pos + 1} / {choices.length}
+                  {pos + 1} из {choices.length}
                 </span>
                 <button
                   className="icon"
@@ -413,7 +413,7 @@ export function CourtMap({
                 onClick={() =>
                   open(
                     choices,
-                    filter ? filter.label + " / " + title.toLocaleLowerCase() : title,
+                    filter ? filter.label + " · " + title.toLocaleLowerCase() : title,
                     view,
                     error?.coached ? undefined : moment,
                     "court",

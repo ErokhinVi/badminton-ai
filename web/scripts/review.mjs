@@ -28,7 +28,7 @@ async function seek(t) {
 }
 async function pointAdvice(t, mode, second = false) {
   const title = await ui(".coachHead h3").innerText()
-  const shoot = btn(second ? "Повторить с подводкой" : "Смотреть совет")
+  const shoot = btn(second ? "Повтор с подводкой" : "Смотреть совет")
   await shoot.click()
   await page.waitForFunction((t) => {
     const v = document.querySelector(".movie video")

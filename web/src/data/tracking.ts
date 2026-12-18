@@ -129,21 +129,32 @@ function soften(track: Foot[], i: number, r: Window): Foot {
   return copy
 }
 
-export function playerAt(track: Foot[], t: number, r: Window): Track | undefined {
+type Sampling = "visual" | "measurement"
+
+export function playerAt(track: Foot[], t: number, r: Window, mode: Sampling = "visual"): Track | undefined {
   if (t < r.start || t >= r.end) return
   const j = lower(track, t)
   const a = track[j - 1],
     b = track[j]
+  // Light smoothing stabilises a marker over the video, but must never
+  // displace a recorded court measurement. Allow the same 6 ms seek
+  // tolerance as distanceAt, limited to this rally.
+  if (mode === "measurement") {
+    const near = !a || (b && b[0] - t < t - a[0]) ? b : a
+    if (near && near[0] >= r.start && near[0] < r.end && Math.abs(near[0] - t) < 0.006)
+      return { foot: near, opacity: 1 }
+  }
   if (!peers(a, b, r)) {
     const da = a && a[0] >= r.start ? t - a[0] : Infinity
     const db = b && b[0] < r.end ? b[0] - t : Infinity
     const ahead = db < da
     const fade = ahead ? db / 0.125 : da / 0.185
     if (fade >= 1) return
-    return { foot: soften(track, ahead ? j : j - 1, r), opacity: 1 - fade ** 2 }
+    const i = ahead ? j : j - 1
+    return { foot: mode === "measurement" ? track[i] : soften(track, i, r), opacity: 1 - fade ** 2 }
   }
-  const first = soften(track, j - 1, r),
-    last = soften(track, j, r)
+  const first = mode === "measurement" ? a : soften(track, j - 1, r),
+    last = mode === "measurement" ? b : soften(track, j, r)
   const left = peers(track[j - 2], a, r) ? track[j - 2] : undefined
   const right = peers(b, track[j + 1], r) ? track[j + 1] : undefined
   const f = (t - a[0]) / (b[0] - a[0])
@@ -156,8 +167,8 @@ export function playerAt(track: Foot[], t: number, r: Window): Track | undefined
   return { foot: p, opacity: 1 }
 }
 
-export function visibleFeet(tracks: Foot[][], t: number, r: Window) {
-  return tracks.map((track) => playerAt(track, t, r)).filter((p): p is Track => !!p)
+export function visibleFeet(tracks: Foot[][], t: number, r: Window, mode: Sampling = "visual") {
+  return tracks.map((track) => playerAt(track, t, r, mode)).filter((p): p is Track => !!p)
 }
 
 // Pin the readout to measured values at each sample. Smoothing a player's

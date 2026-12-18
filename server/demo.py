@@ -10,41 +10,50 @@ PUBLIC = Path(__file__).resolve().parents[1] / "web/public"
 
 
 def review_example(report):
-    """The public sample is an edit. A serve after a cut cannot score the previous rally."""
+    """Editorial decisions for this licensed sample only, not a general scoring rule.
+
+    The same player serves from alternating boxes at 0.43, 17.90 and
+    34.73 s. Both intervals between rallies are continuous. We know the
+    serving pair won those two points, but not the score before the clip.
+    """
     report.pop("advice", None)
     report.pop("scoreTeam", None)
     report.update(me=3, mate=2)
     for row in report["rallies"]:
         row.pop("estimate", None)
+        row.pop("review", None)
         row.update(serve=None, mine=None, win=None, game=1)
     examples = [
         (
             3.8,
-            None,
+            True,
             dict(
                 skill="attack",
                 mode="shot",
                 positive=True,
-                title="Удар в свободный угол",
-                fact="Соперники встали друг за другом. У дальней боковой открыто место.",
-                action="Покажите прямой удар и сыграйте по диагонали в свободную часть корта.",
+                title="Подготовка к удару сверху",
+                fact="Вы отошли в глубину и подняли ракетку. У ближней боковой линии есть место.",
+                action="Из этой стойки попробуйте сыграть по диагонали в отмеченную зону.",
                 drill="Попросите напарника поднять волан в задний угол. Чередуйте прямой удар и диагональ из одной стойки.",
                 shuttle=[0.701, 0.153],
                 **{"from": [0.701, 0.153]},
-                to=[0.339, 0.438],
-                via=[0.51, 0.14],
+                # A suggested destination, not an observed landing. Project
+                # (0.14, 0.28) on the far side through the 3.8 s floor map.
+                to=[0.142, 0.662],
+                via=[0.43, 0.14],
             ),
         ),
         (
+            # A step drill is useful even though the pair won the rally.
             21.2,
-            False,
+            True,
             dict(
                 skill="step",
                 mode="step",
                 title="Первый шаг к сетке",
-                fact="После удара сверху вы остались сзади. Короткий ответ упал перед вами.",
-                action="На касании соперницы сделайте разножку и сразу оттолкнитесь вперед. Ракетку держите перед собой.",
-                drill="Попросите напарника чередовать короткий ответ и подъем. Начинайте первый шаг на выходе волана с ракетки.",
+                fact="Вы с напарником остались в глубине корта.",
+                action="В момент удара соперницы сделайте разножку. На короткий ответ шагните к сетке, держа ракетку перед собой.",
+                drill="Пусть напарник чередует короткие удары и подъёмы к задней линии. Сделайте первый шаг, как только увидите, куда летит волан.",
                 shuttle=[0.185, 0.366],
                 **{"from": [0.61, 0.699]},
                 to=[0.491, 0.678],
@@ -61,11 +70,17 @@ def review_example(report):
                 "side": [2, 3],
                 "outcome": won,
                 "player": 3,
-                "reason": "winner" if won is False else "unclear",
+                "reason": "unclear",
                 "cue": dict(time=time, player=3, **cue),
             },
         )
         row["estimate"] = {"win": won, "serve": True, "server": 3, "game": 1, "source": "review"}
+    # There is no subsequent serve to confirm the third outcome.
+    # Keep this rally in the server filter and out of the score.
+    last = next((r for r in report["rallies"] if r["start"] <= 34.733 < r["end"]), None)
+    if last is not None and "review" not in last:
+        last.update(serve=True, mine=True)
+        last["estimate"] = {"win": None, "serve": True, "server": 3, "game": 1, "source": "review"}
     report["summary"] = summarize(report)
 
 

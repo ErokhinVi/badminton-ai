@@ -27,6 +27,7 @@ import { Rally, ReportData } from "@/data/game"
 import { Timeline } from "./timeline"
 
 type Props = {
+  display?: ReactNode
   practice?: boolean
   video: RefObject<HTMLVideoElement | null>
   children: (toggle: () => void, paused: boolean) => ReactNode
@@ -43,7 +44,8 @@ type Props = {
   tipTimes?: number[]
   showCue: boolean
   onSeek: (time: number) => void
-  markers: boolean
+  preview?: (time: number) => void
+  markers?: boolean
   toggleMarkers: () => void
 }
 
@@ -107,6 +109,7 @@ function useTheater() {
 }
 
 export function Playback({
+  display,
   practice,
   video,
   children,
@@ -118,6 +121,7 @@ export function Playback({
   tipTimes,
   showCue,
   onSeek,
+  preview,
   rallies,
   move,
   pos,
@@ -194,6 +198,7 @@ export function Playback({
     }
     if (e.altKey || e.ctrlKey || e.metaKey || !(e.target instanceof HTMLElement)) return
     if (e.target.closest("input,select")) return
+    if (e.target.closest(".viewSwitch") && e.key.startsWith("Arrow")) return
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
       const step = e.key === "ArrowRight" ? 1 : -1
       if (e.shiftKey) {
@@ -201,7 +206,7 @@ export function Playback({
       } else seek(video.current!.currentTime + (rallies ? 5 : 1 / 30) * step)
     } else if (e.code === "KeyF") resize()
     else if (!silent && e.code === "KeyM") sound()
-    else if (e.code === "KeyO") toggleMarkers()
+    else if (e.code === "KeyO" && markers !== undefined) toggleMarkers()
     else if (e.code === "KeyK") toggle()
     else return
     e.preventDefault()
@@ -218,6 +223,7 @@ export function Playback({
       aria-modal={big || undefined}
       aria-label={practice ? "Просмотр тренировки" : "Просмотр матча"}
     >
+      {display}
       <div className="screen">
         {children(toggle, paused)}
         {showCue && !big && (
@@ -278,8 +284,9 @@ export function Playback({
             hits={hits}
             rallies={rallies}
             seek={seek}
+            preview={preview}
           />
-          {big && (
+          {big && markers !== undefined && (
             <button
               className="icon markerToggle"
               title="Метки (O)"

@@ -1,0 +1,88 @@
+/* Both the application and the read-only example keep a film and its
+   coaching pause together. Compact views skip one or both tab rows. */
+@media (min-width: 720px) and (max-height: 820px) {
+  :root { --episode-skip: calc(53px + clamp(20px, 2.4vw, 36px)); }
+}
+@media (max-width: 719px) and (max-height: 779px) {
+  :root { --episode-skip: 65px; }
+}
+@media (max-width: 559px) and (max-height: 679px) {
+  :root { --episode-skip: 117px; }
+  .example .tabTarget[data-advice-entry]:has(.textOnly) { --episode-skip: 65px; }
+}
+/* A short wide view has room for both tab rows once the advice
+   moves beside the video. The same offset drives the studio transition. */
+@media (560px <= width <= 1089px) and (max-height: calc(50vw + 400px)) and (min-height: 620px) {
+  :root { --episode-skip: 0px; }
+}
+.example .tabTarget[data-advice-entry]:has(.replay) {
+  scroll-margin-top: calc(var(--bar) + 10px - var(--episode-skip, 0px));
+}
+@media (max-width: 719px), (max-width: 890px) and (max-height: calc(50vw + 400px)) {
+  .example [data-advice-entry] .replay .coachHead small { display: none; }
+  .example [data-advice-entry] .replay .coachHead h3 { margin-top: 0; }
+  .example [data-advice-entry] .replay .videoMain { gap: 12px; }
+  .example [data-advice-entry] .replay .playback:not(.expanded) .guideTag { display: none; }
+}
+@media (560px <= width <= 890px) and (max-height: calc(50vw + 400px)) {
+  /* Keep the same left-to-right reading order as the desktop layout.
+     Match the 312px rail and 24px gutter where the two sizes meet. */
+  .example [data-advice-entry] .replay .player:not(.textOnly) .videoMain {
+    display: grid;
+    grid-template-columns: clamp(220px, 30% + 76px, 312px) minmax(0, 1fr);
+    gap: 0 24px;
+    align-items: start;
+  }
+  .example [data-advice-entry] .replay .player:not(.textOnly) .playback {
+    grid-area: 1 / 2;
+  }
+  .example [data-advice-entry] .replay .player:not(.textOnly) .movieOptions {
+    display: grid;
+    grid-column: 2;
+    gap: 12px;
+  }
+  .example [data-advice-entry] .replay .playback:not(.expanded) { display: block; }
+}
+/* In the public lesson the advice leads the side column. */
+@media (min-width: 891px) {
+  .example [data-advice-entry] .replay:has(.player:not(.textOnly):where(.coaching, .withCourt) .videoMain) {
+    grid-template-areas: "advice film" "list film" "map tools";
+    grid-template-rows: minmax(20rem, auto) auto 1fr;
+  }
+  .example [data-advice-entry] .replay .player:not(.textOnly):where(.coaching, .withCourt) .videoMain {
+    display: contents;
+    & > .playback { grid-area: film; }
+    & > .playback:not(.expanded) { display: block; }
+    & > .movieOptions { grid-area: tools; display: grid; gap: 12px; }
+    & > .coachAction { grid-area: advice; grid-template-columns: minmax(0, 1fr); }
+    & .coachBtns { grid-row: 3; justify-content: space-between; }
+    & .coachHead time, & .playback:not(.expanded) .guideTag { display: none; }
+  }
+}
+
+/* An uncoached rally uses the existing court in the advice slot. */
+@media (min-width: 891px) {
+  .example [data-advice-entry] .replay:has(.player:not(.textOnly, .coaching) .coordinates) {
+    grid-template-areas: "title film" "plane film" "keys film" "list film" "map tools";
+    grid-template-rows: minmax(44px, auto) minmax(11rem, auto) minmax(88px, auto) auto 1fr;
+    row-gap: 12px;
+    & .studyPanel, & .coordinates { display: contents; }
+    & .courtTitle { grid-area: title; }
+    & .courtPlane { grid-area: plane; max-width: 20rem; justify-self: center; }
+    & .legend { grid-area: keys; }
+    & .distancePanel { grid-area: map; }
+    & .coordinates[data-spatial="true"] .distancePanel { grid-area: plane; align-self: center; }
+  }
+}
+
+/* Let the ruler follow the measured court instead of jumping to its new height. */
+@media (prefers-reduced-motion: no-preference) {
+  @container playback (width < 36rem) {
+    .example [data-advice-entry] .replay .playback:not(.expanded) .movie {
+      transition: min-height 260ms cubic-bezier(.32,.08,.28,1);
+    }
+    .example [data-advice-entry] .replay .playback:not(.expanded) .movie:not(:has(.nm-live)) {
+      min-height: min(76dvh, calc(100cqw / var(--active-ratio)));
+    }
+  }
+}

@@ -15,31 +15,34 @@
   --color-border: var(--line);
   --color-ring: var(--accent);
 }
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 ::selection {
   color: var(--on);
   background: var(--accent);
 }
+html,
+body {
+  overflow-x: clip;
+}
 html {
-  scrollbar-color: var(--line) transparent;
+  background: var(--bg);
+  color: var(--text);
+  font: 100%/1.48 var(--font);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  text-size-adjust: 100%;
+  accent-color: var(--accent);
+  scrollbar-color: var(--control-line) transparent;
   scrollbar-width: thin;
 }
-:where(button, input, select, a, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-:where(button, a, summary) {
-  touch-action: manipulation;
-}
-:where(button, a):active {
-  scale: 0.98;
-}
-@media (prefers-reduced-motion: reduce) {
-  :where(button, a):active {
-    scale: none;
-  }
-}
-* {
-  box-sizing: border-box;
+html:has(dialog[open]) {
+  overflow-y: hidden;
+  scrollbar-gutter: stable;
 }
 body,
 h1,
@@ -49,65 +52,6 @@ h4,
 p,
 form {
   margin: 0;
-}
-html,
-body {
-  overflow-x: clip;
-}
-html {
-  background: var(--bg);
-  color: var(--text);
-  font: 16px/1.48 var(--font);
-  font-variant-numeric: tabular-nums;
-  -webkit-font-smoothing: antialiased;
-  text-size-adjust: 100%;
-  accent-color: var(--accent);
-}
-body {
-  min-width: 300px;
-}
-html:has(dialog[open]) {
-  overflow-y: hidden;
-  scrollbar-gutter: stable;
-}
-a,
-button,
-input,
-select {
-  font: inherit;
-  color: inherit;
-}
-a,
-button {
-  cursor: pointer;
-  text-decoration: none;
-  transition:
-    background-color 0.15s,
-    color 0.15s,
-    border-color 0.15s;
-  touch-action: manipulation;
-}
-button {
-  border: none;
-  background: none;
-  padding: 0;
-}
-button:disabled {
-  cursor: default;
-}
-button:not(:disabled):hover,
-a:hover,
-.txt,
-.accent {
-  color: var(--accent);
-}
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-select:focus-visible,
-summary:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
 }
 svg {
   flex: none;
@@ -122,31 +66,34 @@ h2,
 h3,
 .brand {
   min-width: 0;
-  font-weight: 600;
+  font-weight: 560;
   line-height: 1.12;
   text-wrap: balance;
-  letter-spacing: -0.036em;
+  letter-spacing: -0.035em;
 }
 h1 {
-  font-weight: 630;
-  font-size: clamp(30px, 3.2vw, 46px);
+  font-size: clamp(2rem, 3.65vw, 3.375rem);
+  font-weight: 590;
+  letter-spacing: -0.04em;
 }
 h2 {
-  font-size: clamp(26px, 2.4vw, 36px);
+  font-size: clamp(1.5rem, 2.4vw, 2.25rem);
 }
 h3 {
-  font-size: clamp(18px, 1.55vw, 22px);
+  font-size: clamp(1.125rem, 1.6vw, 1.5rem);
 }
 b,
 strong {
-  font-weight: 600;
+  font-weight: 590;
 }
 h1,
 h2,
 h3,
+h4,
 p,
 small,
 .legend span,
+[role="status"],
 [role="alert"] {
   overflow-wrap: anywhere;
 }
@@ -156,14 +103,70 @@ small,
   color: var(--muted);
 }
 small {
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.42;
 }
+a,
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+a,
+button,
+summary {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  text-underline-offset: 0.22em;
+  transition:
+    background-color var(--press),
+    border-color var(--press),
+    color var(--press),
+    transform var(--press) var(--motion);
+}
+a {
+  text-decoration: none;
+}
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+button:disabled {
+  cursor: not-allowed;
+  color: var(--muted);
+}
+:where(button, a, input, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+:where(button, a, input, select, summary, [tabindex]) {
+  scroll-margin-block: 16px;
+}
+.txt,
+.accent {
+  color: var(--accent);
+}
 .danger,
-[role="alert"],
-button.danger:not(:disabled):hover {
+[role="alert"] {
   color: var(--bad);
 }
+@media (hover: hover) {
+  :where(button:not(:disabled), a, summary):hover {
+    color: var(--accent);
+  }
+  .txt:not(:disabled):hover,
+  .danger:not(:disabled):hover {
+    text-decoration: underline;
+  }
+  .danger:not(:disabled):hover {
+    color: var(--bad);
+  }
+}
+
+/* Общие размеры страницы, строки и наборы полей. */
 .limit {
   width: min(var(--width), 100% - var(--pad) * 2);
   margin-inline: auto;
@@ -187,12 +190,23 @@ button.danger:not(:disabled):hover {
   min-height: 44px;
 }
 .brand {
-  font-size: 21px;
+  font-size: clamp(1.25rem, 1.85vw, 1.625rem);
   letter-spacing: -0.05em;
-  white-space: nowrap;
-  font-weight: 720;
   line-height: 1;
-  gap: 5px;
+  white-space: nowrap;
+  font-weight: 710;
+  gap: 4px;
+  color: var(--text);
+}
+.brand > svg {
+  width: 1.18em;
+  height: 1.18em;
+  transition: transform 200ms var(--motion);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .brand:hover > svg {
+    transform: translate(1px, -2px) rotate(9deg);
+  }
 }
 .metaRow {
   display: inline-flex;
@@ -203,13 +217,6 @@ button.danger:not(:disabled):hover {
   margin-inline-start: 0.35em;
   color: var(--muted);
   font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.brand:hover {
-  color: var(--text);
-}
-.brand svg {
-  color: var(--accent);
 }
 .spread {
   justify-content: space-between;
@@ -237,46 +244,68 @@ label:not(.row, .inline) {
   justify-content: center;
   min-height: 100dvh;
 }
+
+/* Кнопки сохраняют размер при смене состояния. */
 .btn,
 .icon,
 .pill {
   min-height: 44px;
-  font-weight: 550;
+  font-weight: 530;
   justify-content: center;
-  padding: 0 18px;
-  border: 1px solid var(--line);
+  padding: 8px 18px;
+  border: 1px solid var(--control-line);
   border-radius: var(--button);
-  line-height: 1.2;
-}
-.btn:not(:disabled):hover,
-.icon:not(:disabled):hover,
-.pill:not(:disabled):hover {
-  background: var(--rise);
-  color: var(--text);
+  line-height: 1.25;
 }
 .icon {
   width: 44px;
   padding: 0;
   flex: none;
   border-color: transparent;
+  border-radius: 50%;
   font-size: 21px;
+}
+.options {
+  gap: 6px;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: 14px;
+  font-size: 0.875rem;
+  color: var(--muted);
 }
 .btn.gold,
 .pill[aria-pressed="true"] {
   background: var(--accent);
   color: var(--on);
-  border: 1px solid transparent;
+  border-color: transparent;
+  font-weight: 590;
 }
-.btn.gold:not(:disabled):hover,
-.pill[aria-pressed="true"]:not(:disabled):hover {
-  color: var(--on);
-  background: color-mix(in srgb, var(--accent), var(--text) 20%);
+.btn.danger {
+  border-color: var(--bad);
 }
-.btn:disabled {
-  cursor: not-allowed;
+@media (hover: hover) {
+  :where(.btn, .icon, .pill):not(:disabled):hover {
+    background: var(--rise);
+    color: var(--text);
+  }
+  .btn.gold:not(:disabled):hover,
+  .pill[aria-pressed="true"]:not(:disabled):hover {
+    color: var(--on);
+    background: color-mix(in srgb, var(--accent), var(--text) 20%);
+  }
+}
+.btn:disabled,
+.pill:disabled {
   border-color: var(--line);
   background: var(--rise);
   color: var(--muted);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(.btn, .icon, .portraits button, .switch):not(:disabled):active:not(:focus-visible) {
+    transform: scale(0.975);
+  }
 }
 .swappingIcon,
 .swappingIcon > span {
@@ -299,32 +328,27 @@ label:not(.row, .inline) {
   border-radius: inherit;
   background: var(--selection, var(--accent));
 }
-.options {
-  gap: 6px;
-}
-.pill {
-  display: inline-flex;
-  align-items: center;
-  font-size: 14px;
-  padding: 0 14px;
-  min-height: 44px;
-  color: var(--muted);
-}
 label:not(.row, .inline) {
-  gap: 7px;
-  font-size: 15px;
-  font-weight: 540;
+  gap: 8px;
+  font-size: 0.9375rem;
+  font-weight: 510;
 }
 input:not([type="checkbox"], [type="range"], [type="file"]),
 select {
   border-radius: var(--button);
   background: var(--bg);
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   padding: 11px 14px;
   width: 100%;
   min-width: 0;
-  font-size: 16px;
+  min-height: 48px;
+  font-size: 1rem;
   color: var(--text);
+  caret-color: var(--accent);
+}
+input::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 input[type="checkbox"] {
   flex: none;
@@ -337,186 +361,129 @@ input[type="range"] {
   margin: 0;
   cursor: pointer;
   min-height: 44px;
+  min-width: 0;
 }
 progress {
   width: 100%;
-  height: 10px;
+  height: 8px;
 }
+details summary {
+  min-height: 44px;
+  padding-block: 10px;
+}
+details p {
+  margin-bottom: 12px;
+}
+.notice,
+.quiet {
+  border-block: 1px solid var(--line);
+  padding-block: 16px;
+}
+.infoLinks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  min-width: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.infoLinks :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Модальные окна и мобильная шторка используют одну и ту же форму. */
 dialog {
-  background: var(--layer);
+  background: var(--bg);
   color: var(--text);
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   border-radius: var(--radius);
   width: min(530px, 96vw);
-  box-shadow: 0 12px 64px var(--shadow);
   padding: 0;
   max-height: 95dvh;
   overscroll-behavior: contain;
 }
 dialog::backdrop {
   background: var(--shade);
-  backdrop-filter: blur(8px);
 }
 dialog:has(.canvas) {
   width: min(960px, 97vw);
 }
+dialog:has(.identification) {
+  width: min(720px, 96vw);
+}
 .sheet {
-  padding: clamp(20px, 3vw, 36px);
+  padding: clamp(24px, 3vw, 36px);
   position: relative;
   gap: 16px;
 }
 .sheet:has(.canvas) {
   padding: 20px;
-  gap: 10px;
+  gap: 12px;
+}
+.sheet h2,
+.sheet > h3 {
+  padding-right: 36px;
 }
 .sheet h2 {
-  padding-right: 36px;
-  font-size: 26px;
+  font-size: clamp(1.4rem, 2vw, 1.75rem);
   display: flex;
   align-items: center;
+  min-height: 32px;
+}
+.sheet :is(p, small) {
+  text-wrap: pretty;
 }
 .sheet .close {
   position: absolute;
-  right: 10px;
-  top: 10px;
+  right: 12px;
+  top: 12px;
+  z-index: 5;
 }
 .sheet a:not(.btn) {
   text-decoration: underline;
+  overflow-wrap: anywhere;
 }
 .sheet > button:not(.icon),
-.sheet form > button {
+.sheet form > button,
+.sheet :is(label, .inline) {
   min-height: 44px;
 }
-details summary {
+.sheet > .inline {
+  justify-content: center;
+}
+.sheet form label.inline {
   cursor: pointer;
-  padding: 10px 0;
 }
-details p {
-  margin-bottom: 10px;
-}
-.notice,
-.quiet {
-  padding: 16px 20px;
-  background: var(--rise);
-  border-radius: var(--button);
-}
-@media (max-width: 770px) {
-  .brand {
-    font-size: 18px;
-    gap: 4px;
-  }
-  .brand svg {
-    width: 27px;
-  }
-  .row {
-    gap: 8px;
-  }
-  .cols:not(.sheet .cols) {
-    grid-template-columns: 1fr;
-  }
-  .btn {
-    font-size: 15px;
-    padding-inline: 14px;
-  }
-  .sheet:has(.canvas) {
-    padding: 16px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    transition: none !important;
-    animation: none !important;
-    scroll-behavior: auto !important;
-  }
+.grip {
+  display: none;
 }
 
-/* Short transitions leave the video timeline untouched. */
-:where(button, a, summary, label, .btn, .icon, .pill) {
-  -webkit-tap-highlight-color: transparent;
-}
-button,
-a {
-  transition:
-    background-color 160ms,
-    color 160ms,
-    border-color 160ms,
-    transform var(--press) var(--motion);
-}
-:where(.btn, .icon, .pill, .portraits button, .switch):not(:disabled):active {
-  transform: scale(0.969, 0.95);
-}
-:where(.pill, .btn, .icon) > svg,
-.brand > svg {
-  transition: transform 230ms var(--motion);
-}
-.btn:not(:disabled):active > svg {
-  transform: translateY(1px) scale(0.93);
-}
-@media (hover: hover) {
-  .brand:hover > svg {
-    animation: arc 275ms var(--motion);
-  }
-  .btn.gold:not(:disabled):hover > svg {
-    transform: translateY(-2px);
-  }
-}
-@keyframes arc {
-  0%,
-  100% {
-    transform: none;
-  }
-  18% {
-    transform: translate(-1px, 1px) rotate(-7deg) scale(1.04, 0.95);
-  }
-  60% {
-    transform: translate(3px, -4px) rotate(16deg) scale(0.97, 1.04);
-  }
-  87% {
-    transform: translate(1px, 0) rotate(4deg);
-  }
-}
 @keyframes liftIn {
   from {
     opacity: 0;
-    transform: translateY(7px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+    transform: translateY(5px);
   }
 }
 @keyframes fadeIn {
   from {
     opacity: 0;
   }
-  to {
-    opacity: 1;
-  }
 }
 @keyframes sheetIn {
-  0% {
+  from {
     opacity: 0;
-    transform: translateY(14px) scale(0.98);
-  }
-  78% {
-    opacity: 1;
-    transform: translateY(-1px) scale(1);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
+    transform: translateY(12px) scale(0.985);
   }
 }
 @keyframes drawerIn {
   from {
+    transform: translateY(32px);
     opacity: 0;
-    transform: translateY(36px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
   }
 }
 .enter,
@@ -526,11 +493,8 @@ a {
 .help details[open] p {
   animation: liftIn var(--reveal) var(--motion);
 }
-.btn.gold {
-  font-weight: 600;
-}
 dialog[open] {
-  animation: sheetIn 240ms var(--motion);
+  animation: sheetIn var(--reveal) var(--motion);
 }
 dialog[open]::backdrop {
   animation: fadeIn 165ms ease-out;
@@ -541,28 +505,23 @@ dialog[open][data-dismissing] {
 dialog[open][data-dismissing]::backdrop {
   animation: fadeIn 145ms ease-out reverse both;
 }
-dialog .sheet > .close {
-  z-index: 5;
-}
-.grip {
-  display: none;
-}
-button[aria-label],
-input[type="range"] {
-  scroll-margin-block: 14px 92px;
-}
-dialog:has(.identification) {
-  width: min(720px, 96vw);
-}
-dialog h3 {
-  padding-right: 36px;
-}
-dialog .sheet :is(p, small) {
-  text-wrap: pretty;
-}
-dialog button:disabled {
-  cursor: not-allowed;
-  color: var(--muted);
+@media (max-width: 770px) {
+  .row {
+    gap: 8px;
+  }
+  .cols:not(.sheet .cols) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .btn {
+    font-size: 0.9375rem;
+    padding-inline: 14px;
+  }
+  .sheet:has(.canvas) {
+    padding: 16px;
+  }
+  .workspace :where(button, a, input, select, summary, [tabindex]) {
+    scroll-margin-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
 }
 @media (max-width: 640px) {
   dialog[open],
@@ -574,16 +533,14 @@ dialog button:disabled {
     width: 100%;
     max-width: none;
     max-height: calc(100dvh - max(12px, env(safe-area-inset-top)));
-    border-radius: 22px 22px 0 0;
+    border-radius: var(--radius) var(--radius) 0 0;
     border-width: 1px 0 0;
     animation-name: drawerIn;
+    transition: translate 200ms var(--motion);
   }
   dialog .sheet,
   dialog .sheet:has(.canvas) {
     padding: 28px var(--pad) calc(max(20px, env(safe-area-inset-bottom)) + 6px);
-  }
-  dialog[open] {
-    transition: translate 200ms var(--motion);
   }
   dialog.dragging {
     transition: none;
@@ -600,7 +557,7 @@ dialog button:disabled {
   }
   .grip::before {
     content: "";
-    background: var(--line);
+    background: var(--control-line);
     width: 40px;
     height: 4px;
     position: absolute;
@@ -608,52 +565,31 @@ dialog button:disabled {
     left: calc(50% - 20px);
     border-radius: 4px;
   }
-  .sheet h2 {
-    font-size: 23px;
-  }
   .sheet .close {
     top: 18px;
     right: 8px;
   }
-  dialog .sheet:has(.canvas) .close {
-    top: 21px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
   dialog[open]::backdrop {
-    animation: none;
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
   }
   .btn,
-  .icon,
-  .pill,
-  .portraits button,
-  .switch,
-  .brand > svg,
-  .btn > svg {
-    transform: none !important;
+  .pill[aria-pressed="true"] {
+    border-color: ButtonText;
   }
-}
-
-.infoLinks {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0 20px;
-  min-width: 0;
-  font-size: 14px;
-  color: var(--muted);
-}
-.infoLinks :is(button, a) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  overflow-wrap: anywhere;
-  color: inherit;
-}
-.infoLinks :is(button, a):hover {
-  color: var(--accent);
-}
-.auth .infoLinks {
-  width: min(420px, 100%);
+  [aria-pressed="true"],
+  [aria-current] {
+    text-decoration: underline;
+  }
 }
