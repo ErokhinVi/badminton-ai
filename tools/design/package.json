@@ -1,0 +1,8 @@
+{
+  "name": "potok-design-catalog",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "shadcn": "4.24.1"
+  }
+}
