@@ -241,7 +241,7 @@
 .timeRail {
   height: 4px;
   position: relative;
-  background: var(--dash);
+  background: color-mix(in srgb, var(--text) 24%, transparent);
   border-radius: 2px;
   pointer-events: none;
 }
@@ -273,12 +273,14 @@
 .timeRail .tipTime {
   width: 9px;
   height: 9px;
-  background: var(--peach);
+  background: var(--rust);
+  box-shadow: 0 0 0 1px var(--bg);
   translate: -50% -2.5px;
   rotate: 45deg;
   border-radius: 1px;
   z-index: 1;
 }
+.expanded .timeRail .tipTime { background: var(--peach); }
 .timeRail .fullMoment {
   width: 6px;
   height: 6px;

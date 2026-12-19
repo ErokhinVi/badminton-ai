@@ -1,0 +1,102 @@
+/* Both compositions share the equipment, camera and the club inks.
+   The light leaves with the tubes, before the court fills the frame. */
+.pc-atmosphere {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100svh;
+  pointer-events: none;
+  opacity: var(--studio, 1);
+  isolation: isolate;
+  overflow: clip;
+}
+.pc-atmosphere .pc-stripes {
+  stroke-width: 1.15;
+  color: var(--studio-stripe);
+  mask-image: radial-gradient(ellipse 52% 81% at 88% 83%, black, transparent 92%);
+}
+.pc-sun {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: 64% center;
+  mask-image: linear-gradient(110deg, #0001, #0004 27%, #000b 65%, black);
+}
+.landing [data-composition] .pc-lead h1 {
+  font-size: clamp(2.25rem, min(7.08vw, 12.35svh), 8rem);
+  line-height: .986;
+  letter-spacing: -.023em;
+  font-weight: 612;
+}
+.landing [data-composition] .pc-lead h1 > span:last-child {
+  letter-spacing: -.04em;
+}
+@media (aspect-ratio > 11/10) {
+  .landing [data-composition] .pc-lead { grid-template-columns: minmax(0, 59%) 1fr; }
+  /* At tablet widths the back tube drops onto the end of the headline.
+     Leave the wide composition untouched and keep the first still aligned. */
+  .landing [data-composition="light"] .pc-art:not(.pc-lens) {
+    --clearance: clamp(0px, 42svh - 26.5vw, 8.5vw);
+    right: calc(-.5 * var(--clearance));
+    width: min(94svh, 62vw - .65 * var(--clearance));
+  }
+  .landing [data-composition="shadow"] .pc-lead h1 {
+    font-size: clamp(2rem, min(9.3vw, 14.45svh), 9rem);
+    line-height: .89;
+    font-weight: 644;
+  }
+  .landing [data-composition="shadow"] .pc-lead h1 > span:first-child {
+    display: block;
+    max-width: 4.1em;
+  }
+  .landing [data-composition="shadow"] .pc-lead h1 br { display: none; }
+  .landing [data-composition="shadow"] .pc-lead h1 > span:last-child {
+    display: block;
+    margin-top: .13em;
+    font-size: .682em;
+    line-height: 1;
+    font-weight: 556;
+  }
+  .landing [data-composition="shadow"] .pc-lead .pc-copy > p {
+    margin-top: clamp(1.25rem, 3.6svh, 2.5rem);
+    font-size: clamp(1rem, 1.36vw, 1.4rem);
+  }
+  .landing [data-composition="shadow"] .pc-lead .pc-actions {
+    margin-top: clamp(1.25rem, 4.45svh, 3.125rem);
+  }
+  .landing [data-composition="shadow"] .pc-art:not(.pc-lens) {
+    width: min(67vw, 96svh);
+  }
+  /* Clear the near post as the camera moves from the product to the game. */
+  [data-composition="light"][data-motion] .pc-lead h1 {
+    transform-origin: left bottom;
+    transform: scale(calc(.88 + var(--studio, 1) * .12));
+  }
+}
+@media (max-aspect-ratio: 11/10) {
+  .landing [data-composition] .pc-lead h1 {
+    font-size: clamp(1.9rem, min(12.54vw, 8.6svh), 5.5rem);
+    line-height: 1;
+  }
+  .landing [data-composition="shadow"] .pc-lead h1 {
+    font-size: clamp(1.9rem, min(13.4vw, 9.5svh), 6.25rem);
+    font-weight: 655;
+    line-height: .93;
+  }
+  .landing [data-composition="shadow"] .pc-lead h1 > span:last-child {
+    font-size: .855em;
+    font-weight: 550;
+  }
+  .pc-sun {
+    background-position: 77% center;
+    mask-image: linear-gradient(164deg, #0000 5%, #0003 29%, #000c 73%);
+  }
+  .pc-atmosphere .pc-stripes {
+    mask-image: radial-gradient(ellipse 85% 50% at 84% 90%, black, transparent);
+  }
+}
+@media (max-height: 520px) and (aspect-ratio > 11/10) {
+  .landing [data-composition] .pc-lead h1 { font-size: clamp(1.8rem, min(6.6vw, 12.3svh), 3.8rem); }
+}
+@media (forced-colors: active), print {
+  .pc-atmosphere { display: none; }
+}

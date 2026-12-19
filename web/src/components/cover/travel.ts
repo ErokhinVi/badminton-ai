@@ -1,12 +1,13 @@
 import {
-  cameraStep, captions, chapter, clamp, COUNT, ease, ENTRY, follow, frameAt, inkStart, manualFrame,
-  PACK, presentation, readingPoint, scrub, shot, wideStop, type Spring,
+  cameraStep, captions, chapter, clamp, ease, flightTime, follow, presentation, readingPoint, shot,
+  studioFlight, wideStop, type Spring,
 } from "./direction"
+import type { Edition } from "./editions"
 import { canFade, fade, restoring } from "./passage"
-import { FrameCache } from "./frame-cache"
+import { projector } from "./projector"
+import type { Pen } from "./brush"
 import { CourtReel } from "./court-reel"
-import { FlightSketch } from "./quill"
-import { firstView, macroMix, paint, releaseLayers, type Box, type Stage } from "./paint"
+import { firstView, paint, releaseLayers, type Box, type Stage } from "./paint"
 
 export type Travel = {
   go: (p: number, anchor?: HTMLElement | null, instant?: boolean) => void
@@ -39,7 +40,9 @@ function staticJump(el: HTMLElement, p: number, focus?: HTMLElement | null) {
 
 /** The sticky stage enhances three ordinary sections. The document remains
  * scrollable by browser controls, keyboard and touch, in both directions. */
-export function travel(root: HTMLElement, assets: string, initial?: number): Travel {
+export function travel(root: HTMLElement, assets: string, initial?: number, edition: Edition = "blue",
+  first = assets + "/f1/" + edition): Travel {
+  const studio = edition !== "blue"
   const find = <T extends HTMLElement>(name: string) => root.querySelector<T>(".pc-" + name)!
   const pin = find("pin")
   const guide = location.hash === "#help" ? document.getElementById("help") : null
@@ -48,29 +51,27 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
   const review = head.querySelector("[data-review]")
   const film = find("photo")
   const art = find("art")
+  // An alternate first scene reserves the same lens without loading or
+  // drawing the default equipment a second time during the handoff.
+  const pack = find("start")
+  let equipment: HTMLImageElement | undefined
+  let pendingGear: HTMLImageElement | undefined
+  let gearSize = 0
   const court = find("court")
-  const start = find<HTMLImageElement>("start")
   const photo = find<HTMLImageElement>("still")
-  const plate = find<HTMLImageElement>("still-court")
-  const canvas = find<HTMLCanvasElement>("canvas")
+  const surface = find("surface")
   const media = window.matchMedia(policy)
   const info = (navigator as Navigator & { connection?: Signal }).connection
   const allowed = !(info?.saveData || /2g/.test(info?.effectiveType || ""))
   const layers = ["lead", "analysis", "training"].map((key) => find(key))
   const headings = layers.map(layer => layer.querySelector<HTMLElement>("h1,h2")!)
-  const ctx = canvas.getContext("2d", { alpha: false })
-  const settled = new Image()
+  let ctx: Pen | null = null
   let alive = true
   let leaving = false
   let moving = false
   let mounted = false
   let carrying = false
   let inView = false
-  const sketch = new FlightSketch()
-  let scratch: CanvasRenderingContext2D | undefined
-  let departure: HTMLCanvasElement | undefined
-  let fromFrame: number | undefined
-  let previousMix = 1
   let clock = 0
   let ticket = 0
   let measure = true
@@ -84,93 +85,80 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
   let stackStarts: number[] = []
   let cursor: Spring = { value: 0, speed: 0 }
   let reading: Spring | undefined
-  let header: Cue | undefined
   let description: Cue | undefined
   let replay: Cue | undefined
   let goal: number | undefined
   let intro = 0
-  let waiting = 0
-  let entryBegan = false
-  let buffering = false
-  let deadline = Infinity
-  let deferred = false
-  let still = ""
-  let rescue: ReturnType<typeof setTimeout> | undefined
-  let previewTimer: ReturnType<typeof setTimeout> | undefined
-  let buffered = false
-  let held = false
-  let coarse = 0
-  let stale = 0
-  let prior = 0
-  let cold = false
-  let underlay: HTMLImageElement | null = null
-  let reveal = 1
   let photograph = 1
   let atPhoto = initial != null && initial >= .994
-  let atEntry = false
-  let loaded = false
-  let intent = false
-  let requested = 0
-  let sweeping = false
-  let tier = ""
-  let cache: FrameCache | undefined
   let reel: CourtReel | undefined
-  let macroActive = false
   let previous = ""
   // Back can restore the native offset between layout and the first paint.
   let wasVisible = initial == null && restoring()
   let destination: { at: number; anchor: HTMLElement; until: number } | undefined
   let observer: ResizeObserver | undefined
 
-  // A transparent incoming WebP would otherwise leave bright fragments
-  // of the departing feathers until the last dissolve frame.
-  function opaque(image: HTMLImageElement | ImageBitmap | HTMLCanvasElement) {
-    const side = "naturalWidth" in image ? image.naturalWidth : image.width
-    if (!side) return image
-    scratch ??= document.createElement("canvas").getContext("2d", { alpha: false }) ?? undefined
-    if (!scratch) return image
-    const plate = scratch.canvas
-    if (plate.width !== side || plate.height !== side) plate.width = plate.height = side
-    scratch.fillStyle = "#173dbe"
-    scratch.fillRect(0, 0, side, side)
-    scratch.drawImage(image, 0, 0)
-    return plate
-  }
-
-  function releasePlate() {
-    if (departure) {
-      departure.width = departure.height = 1
-      departure = undefined
-      fromFrame = undefined
-      reveal = 1
+  // Context types are exclusive per canvas. If the driver refuses a
+  // surface or loses it mid-flight, keep the same clock on a new 2D layer.
+  function openSurface(accelerated: boolean): Pen | null {
+    const canvas = document.createElement("canvas")
+    canvas.className = "pc-canvas"
+    canvas.width = canvas.height = 1
+    let pen: Pen | null
+    if (accelerated) {
+      try {
+        pen = projector(canvas, studio)
+      } catch {
+        pen = null
+      }
+      if (!pen) return openSurface(false)
+      canvas.addEventListener("webglcontextlost", fallback)
+    } else {
+      pen = canvas.getContext("2d", { alpha: studio })
     }
-    if (!scratch) return
-    scratch.canvas.width = scratch.canvas.height = 1
-    scratch = undefined
+    surface.replaceChildren(canvas)
+    return pen
+  }
+  function closeSurface() {
+    releaseSurfaces()
+    ctx?.canvas.removeEventListener("webglcontextlost", fallback)
+    ctx?.dispose?.()
+    surface.replaceChildren()
+    ctx = null
+  }
+  function fallback() {
+    if (!alive || !ctx?.finish) return
+    root.removeAttribute("data-painted")
+    closeSurface()
+    ctx = openSurface(false)
+    measure = true
+    queue()
   }
 
   function releaseSurfaces() {
-    sketch.discard()
-    releasePlate()
+    previous = ""
     releaseLayers(ctx, photo)
   }
-
-  function loadStill() {
-    clearTimeout(rescue)
-    if (!alive || !still) return
-    settled.src = still
-    still = ""
-  }
-
-  function deferEntry() {
-    if (entryBegan || intent || intro === 1 || deferred || !start.naturalWidth) return
-    deferred = true
-    cache?.hold()
-    held = false
-  }
-
   function queue() {
     if (alive && !carrying && !leaving && !document.hidden && !ticket) ticket = requestAnimationFrame(tick)
+  }
+
+  // Choose the sheet for the projected size. Keep the decoded one on screen
+  // during rotation or a move between displays, until its replacement loads.
+  function loadGear(pixels: number) {
+    const size = pixels > (edition === "club" ? 1040 : 900) ? 2 : 1
+    if (size <= gearSize) return
+    gearSize = size
+    if (pendingGear) pendingGear.onload = pendingGear.onerror = null
+    const sheet = pendingGear = new Image()
+    sheet.decoding = "async"
+    sheet.onload = sheet.onerror = () => {
+      sheet.onload = sheet.onerror = null
+      pendingGear = undefined
+      if (sheet.naturalWidth) equipment = sheet
+      queue()
+    }
+    sheet.src = first + "-gear" + (size === 1 ? "-phone" : "") + ".webp"
   }
 
   // Pixel rounding must not move a bookmark to an adjacent exposure.
@@ -197,7 +185,7 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
       intro = 1
       cursor = { value: clamp(p), speed: 0 }
       reading = undefined
-      header = description = replay = undefined
+      description = replay = undefined
       goal = undefined
       previous = ""
     }
@@ -224,6 +212,7 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
 
   function size() {
     measure = false
+    root.parentElement?.style.setProperty("--nav-height", head.offsetHeight + "px")
     const wasMoving = moving
     const oldSpan = span
     const widthChanged = viewportWidth !== window.innerWidth
@@ -238,8 +227,10 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
     const fraction = moving && offset > 0 && offset <= oldSpan + 1 ? progress(before) : -1
     // The old viewport's pixel rounding must not move a shared frame on resize.
     const saved = review ? Math.round(fraction * 1000) / 1000 : fraction
-    const enabled = !media.matches && allowed && !!ctx && typeof Path2D !== "undefined" &&
+    const supported = !media.matches && allowed && typeof Path2D !== "undefined" &&
       getComputedStyle(root).getPropertyValue("--pc-motion").trim() === "1"
+    if (supported && !ctx) ctx = openSurface(true)
+    const enabled = supported && !!ctx
     const parked = rest && Math.abs(rest.scrollY - before) <= 1 ? rest : undefined
     let resume: number | undefined
     let tail: number | undefined
@@ -279,10 +270,6 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
       if (readingTop != null) {
         // A short early wheel may still be inside the sticky opening.
         const top = Math.max(0, stackStarts[1] - readingTop)
-        const lift = Math.min(before, head.offsetTop + head.offsetHeight) - top
-        if (lift > 1 && !media.matches && !head.contains(document.activeElement))
-          head.animate?.([{ transform: "translateY(-" + lift + "px)" }, { transform: "none" }],
-            { duration: 240, easing: "cubic-bezier(.22,.76,.23,1)" })
         window.scrollTo({ top, behavior: "instant" })
       } else if (mounted && tail != null && (wasMoving || widthChanged)) {
         window.scrollTo({ top: window.scrollY + root.getBoundingClientRect().bottom - tail, behavior: "instant" })
@@ -306,28 +293,20 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
       root.removeAttribute("data-painted")
       root.removeAttribute("data-phase")
       root.removeAttribute("data-pose")
-      root.removeAttribute("data-nav-hidden")
       root.removeAttribute("data-play")
       root.style.removeProperty("--hint")
+      root.style.removeProperty("--studio")
       reading = undefined
-      header = description = replay = undefined
+      description = replay = undefined
       goal = undefined
       // Turning a phone sideways can briefly replace the camera with
       // the stacked page. Keep only the compressed packs for the return.
-      clearTimeout(previewTimer)
-      macroActive = held = sweeping = buffering = false
       if (media.matches || !allowed) {
-        cache?.dispose()
         reel?.dispose()
-        cache = reel = undefined
-        tier = ""
-      } else {
-        cache?.endWarm()
-        cache?.trim()
-        reel?.trim()
-      }
+        reel = undefined
+      } else reel?.trim()
       releaseSurfaces()
-      canvas.width = canvas.height = 1
+      if (ctx) ctx.canvas.width = ctx.canvas.height = 1
       intro = 1
       inView = false
       mounted = true
@@ -345,8 +324,12 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
       window.scrollTo({ top: startY + track.height - tail, behavior: "instant" })
     else if (mounted && saved > 0 && Math.abs(span - oldSpan) > 1)
       align(saved)
-    const dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(4200000 / Math.max(1, rect.width * rect.height)))
+    // Sample the projected net and the returning shuttle above CSS resolution
+    // even on 1x panels. Cap the backing store at one 4K frame (32 MiB).
+    const dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 1),
+      Math.sqrt(8294400 / Math.max(1, rect.width * rect.height)), 8192 / Math.max(rect.width, rect.height, 1))
     const width = Math.max(1, Math.round(rect.width * dpr)), height = Math.max(1, Math.round(rect.height * dpr))
+    const canvas = ctx.canvas
     if (canvas.width !== width || canvas.height !== height) {
       // Changing either backing-store dimension clears the alpha:false
       // canvas to black. Leave the HTML poster up until a new draw commits.
@@ -355,37 +338,12 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
       canvas.height = height
     }
     ctx.setTransform(width / rect.width, 0, 0, height / rect.height, 0, 0)
-    ctx.imageSmoothingQuality = "medium"
+    ctx.imageSmoothingQuality = "high"
     const field = within(court, rect)
-    bounds = { art: within(art, rect), court: field, film: within(film, rect),
+    bounds = { art: within(art, rect), studio: studio ? within(pack, rect) : undefined,
+      court: field, film: within(film, rect), edition,
       opening: firstView(field, within(find("copy"), rect), rect) }
-    // A rotation half way through the dolly keeps its warm image cache.
-    // Re-fetching a second tier would flash the opening poster.
-    const reuse = tier && (held || entryBegan && intro < 1)
-    const next = reuse ? tier : rect.width <= 720 || bounds.art.w * dpr < 735 ? "s" : "w"
-    if (tier !== next) {
-      const narrow = next === "s"
-      cache?.dispose()
-      tier = next
-      clearTimeout(previewTimer)
-      held = buffering = buffered = false
-      macroActive = false
-      cache = new FrameCache({
-        count: COUNT, packSize: PACK, pinLast: true, preferDetail: true, capacity: narrow ? 9 : 10,
-        packUrl: part => assets + "/f1/" + next + part + ".bin",
-        preview: { url: assets + "/f1/low.bin", step: 6, capacity: 8 },
-        accept: frame => intro < 1 || frame.index >= ENTRY,
-        project: lag => intro < 1 ? NaN : shot(clamp(cursor.value + cursor.speed * lag,
-          Math.min(cursor.value, requested), Math.max(cursor.value, requested))).frame,
-        onReady: queue,
-      })
-      // Keep the large second angle off the wire until the first is visible.
-      // An anchor or a stalled first poster still needs its fallback.
-      still = assets + "/f1/still" + (narrow ? "-phone" : "") + ".webp"
-      if (mounted || initial != null || window.scrollY > 0 || location.hash) loadStill()
-      else if (!start.complete) rescue = setTimeout(loadStill, 1400)
-      sweeping = false
-    }
+    if (bounds.studio && pack instanceof HTMLImageElement) loadGear(bounds.studio.w * dpr)
     if (!mounted) {
       // Firefox may have resolved this fragment on the unenhanced document.
       // Re-anchor the guide once the sticky track has its final height.
@@ -422,11 +380,11 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
   // Native keyboard focus survives an opacity change. If a user wheels or
   // pages away, hidden links must not keep accepting Enter. A visible
   // keyboard focus continues in the new chapter without moving the rail.
-  function retainFocus(phase: number, header: number, play: number) {
+  function retainFocus(phase: number, play: number) {
     const active = document.activeElement
     if (!(active instanceof HTMLElement) || !root.contains(active) || active.closest("[data-review]")) return
     const i = layers.findIndex(layer => layer.contains(active))
-    if (i >= 0 && i !== phase || head.contains(active) && header < .45 || active.matches(".pc-play") && play < .45) {
+    if (i >= 0 && i !== phase || active.matches(".pc-play") && play < .45) {
       if (active.matches(":focus-visible")) aim(headings[phase])
       else active.blur()
     }
@@ -443,9 +401,9 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
 
   function draw(dt: number, target: number) {
     if (!ctx || !moving) return
-    requested = target
     const p = cursor.value
     const scene = shot(presentation(p))
+    if (studio && scene.p < .31) scene.flight = studioFlight(scene.p)
     // A settled review link must open on the same caption from either direction.
     goal = review && p === target
       ? chapter(Math.round(p * 1000) / 1000)
@@ -453,7 +411,6 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
     reading = reading ? follow(reading, goal / 2, dt, 33, 1.91) : { value: goal / 2, speed: 0 }
     if (reading.value !== goal / 2 || reading.speed) queue()
     const phaseIndex = copy(captions(reading.value), p)
-    header = cue(header, scene.p < (header?.active ? .036 : .029), dt)
     const photoReady = photo.complete && photo.naturalWidth > 0
     // A cold deep link can meet the final angle before the still has
     // decoded. Bring up the recording on the same axis as the miniature.
@@ -468,229 +425,63 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
     scene.photo *= dissolve
     replay = cue(replay, showPlay(scene.p, replay), dt)
     const play = replay.value * (photoReady ? dissolve : 1)
-    root.style.setProperty("--header", header.value.toFixed(4))
+    if (studio) {
+      // Fade the studio lighting before the first full-bleed net. The static
+      // chapter colour also serves as the matte of the projected court.
+      root.style.setProperty("--studio", (1 - ease(.066, .235, p)).toFixed(4))
+    }
     // The title arrives with the net. Its explanation arrives with the
     // pair. Never leave a paragraph half-readable after a gentle stop.
     description = cue(description, scene.p >= (description?.active ? .402 : .412), dt)
     root.style.setProperty("--hint", description.value.toFixed(4))
     root.style.setProperty("--play", play.toFixed(4))
-    root.toggleAttribute("data-nav-hidden", header.value < .45)
     root.toggleAttribute("data-play", play >= .45)
     // A cold still may take several frames to reveal a valid replay target.
-    retainFocus(phaseIndex, header.value, replay.value)
+    retainFocus(phaseIndex, replay.value)
     // A cold return to the last frame starts on the HTML photograph.
     // Do not insert a court diagram while that same image is decoding.
-    if (!cache || atPhoto) return
-
-    if (!deferred && !intent && !entryBegan && performance.now() > deadline) deferEntry()
-    if (!intent && scene.p > .005) {
-      intent = true
-      clearTimeout(previewTimer)
-      cache.endWarm()
-    }
-    // A nudge inside the first preview interval only needs its own
-    // neighbours. Keep the rail warm once a real sweep is under way.
-    const crossing = Math.max(scene.p, target) > .012
-    if (intent && !sweeping && crossing && (buffered || cache.hasTimeline) && Math.abs(cursor.speed) > .005) {
-      sweeping = true
-      cache.warm(COUNT - 1)
-    } else if (sweeping && !crossing) {
-      sweeping = false
-      cache.endWarm()
-    }
-    const needsStill = intent && (!deferred || target > .065) || intro === 1 ||
-      start.complete && !start.naturalWidth || !deferred && (cache.hasTimeline || buffered)
-    if (still && needsStill) loadStill()
-    const startReady = settled.complete && settled.naturalWidth > 0
-    const was = intro
-    // After a slow load, leave the original sharp pose alone. A first
-    // small gesture should move the lens only as far as the user moves it.
-    if (deferred && intro < 1) intro = clamp(scene.p / .109)
-    else if (entryBegan && intro < 1) intro = waiting && !intent ? waiting : clamp(intro + Math.min(dt, .04) / 1.24)
-    if (scene.p >= .2) intro = 1
-    if (intro === 1) deferred = false
-    const phase = scene.flight - .24 * (1 - scrub(intro, .095, .364)) * (1 - ease(0, .34, scene.flight))
-    const index = deferred ? manualFrame(scene.p, scene.frame) : frameAt(phase)
-    const running = intro < 1 && !deferred
-    const fps = cursor.speed * 1300 + (running ? 48 : 0)
-    // The full-resolution still already owns exposure 48.
-    if (!intent && startReady && Math.round(index) === ENTRY) intro = 1
-    const fullStop = Math.round(index) === ENTRY && intro === 1 && startReady
-    const macro = scene.flight < .58
-    const firstStop = deferred && index < .5 && start.complete && start.naturalWidth > 0
-    const film = macro && !fullStop && !firstStop
-    if (held && !film) {
-      cache.unpin()
-      held = false
-    }
-    // A cold return to the start may already have exposed the high-res
-    // still. A late in-between must not move away from that destination.
-    if (fullStop && target > .006 && target > scene.p && cache.hasTimeline) cache.warm(ENTRY + PACK - 1)
-    const last = cache.displayed
-
-    // The automatic opening can use the same projected shuttle on
-    // hardware that cannot keep up with bitmap decoding.
-    const planned = entryBegan && !intent && intro < 1 && !deferred
-    const seeking = deferred ? Math.abs(cursor.speed) > .005 || Math.abs(target - p) > .0005 : undefined
-    const decoded = film && loaded && (!deferred || intent) && !(planned && sketch.active)
-      ? cache.read(index, fps, seeking) : null
-    if (cursor.speed > 0 || target > .005 || !film) atEntry = false
-    const available = atEntry ? null : decoded
-    if (film && !available && intro === 1 && startReady && target <= .005 && cursor.speed < 0 && scene.flight < .53)
-      atEntry = true
-    if (available) held = true
-    if (intro < 1 && !entryBegan) {
-      // The first pack contains only the first third of the entrance.
-      // Start on adequate transport, or give scroll the lead immediately.
-      if (loaded && !buffering && !intent && !deferred) {
-        buffering = true
-        // The small scroll track is about 1/4 or 1/5 of the entire opening.
-        // Measure the actual transfer. Never start animating a late delivery.
-        const first = performance.getEntriesByName?.(start.currentSrc, "resource").at(-1)
-        deadline = (first ? first.startTime + first.duration : performance.now()) + 1900
-        const share = Math.max(0, deadline - performance.now()) / (tier === "s" ? 4 : 5)
-        previewTimer = setTimeout(() => {
-          // A fast preview can still be followed by a stalled detail pack.
-          if (cache?.hasTimeline) previewTimer = setTimeout(deferEntry, Math.max(0, deadline - performance.now()))
-          else deferEntry()
-        }, share)
-        cache.warm(ENTRY - 1, () => {
-          buffered = true
-          queue()
-        })
-      }
-      entryBegan = !!(intent || !deferred && buffered && available && !available.preview)
-      if (entryBegan) clearTimeout(previewTimer)
-    }
-    const late = planned && (!available || index - available.index > 2.5)
-    // Decoded frames round to whole exposures. The procedural fallback
-    // uses half steps, so keep its first sample at least as far forward.
-    const entrance = planned && (late || cache.delayed || sketch.active)
-      ? sketch.sample(Math.max(index, last?.index ?? 0), Infinity, true, tier === "s") : undefined
-    // If even the small canvas is unavailable, wait at this exact
-    // exposure. A smaller rAF delta on wake must not reverse the lens.
-    if (late && !entrance) {
-      waiting = intro
-      intro = was
-      return
-    }
-    waiting = 0
-    if (entryBegan && running) queue()
-    if (available?.preview && !entryBegan && intro < 1 && !intent) return
-    const poster = start.complete && start.naturalWidth > 0 ? start : startReady ? settled : null
-    // Hold the poster actually exposed at the start of a cold seek. A
-    // slow network can outlast the automatic entrance by several seconds.
-    // Swapping frame 0 for 48 before the first decode would jump the lens.
-    if (!macro || !underlay?.naturalWidth || !cold && reveal >= 1)
-      underlay = intro === 1 && startReady ? settled : poster
-    const base = underlay
-    // The fallback follows the lens even while all packets are missing. A
-    // held image may be arbitrarily far behind after a connection loss.
-    const distance = available ? Math.abs(index - available.index) :
-      cache.hasTimeline ? Math.abs(index - (base === settled ? ENTRY : 0)) : Infinity
-    // Only fill a sustained gap. When the gesture reverses, a delayed
-    // match from the previous sweep should not pull the quill backwards.
-    coarse = intent && film && available?.preview ? coarse + dt : 0
-    stale = intent && available?.preview && last?.index === available.index ? stale + dt : 0
-    const sparse = (!available && cache.limited && distance > 1.6
-      || cache.limited && coarse > .064 && distance > 2.3
-      || scene.flight < .486 && stale > .04 && distance > 3.2)
-      && (!available || (index - available.index) * (index - prior) > 0)
-    prior = index
-    // A reversal passes through zero for an instant. Keep the procedural
-    // shuttle until the lens has actually reached the requested pose.
-    const drawing = entrance ?? (intent && film ? sketch.sample(index, sparse ? Infinity : distance,
-      running || cursor.speed !== 0 || cursor.value !== target, tier === "s") : undefined)
-    if (entrance && index < 3) reveal = Math.min(reveal, index / 3)
-    const frame = drawing ?? available
-    const ready = frame?.index ?? (fullStop ? ENTRY : firstStop ? 0 : undefined)
-    const departing = drawing ? undefined : sketch.take()
-    // Use the higher-resolution poster at matching exposures. This avoids
-    // a soft frame when a fling lands on the preview of the same image.
-    const source = firstStop ? start : ready === ENTRY && startReady && !drawing ? settled :
-      frame?.index === 0 && poster === start && !drawing ? start : frame?.image || base
-    // A cold seek can meet the still image long before the first pack.
-    // Ease in the actual frame instead of replacing that still in one tick.
-    if (!macro) {
-      if (departing) departing.width = departing.height = 1
-      reveal = 1
-    } else if (departing) {
-      releasePlate()
-      departure = departing
-      reveal = 0
-    } else if (!drawing && ready != null && cold && !deferred && scene.flight < .56 && Math.abs(ready - (base === settled ? ENTRY : 0)) > 10)
-      reveal = 0
-    // If the preview is missing or decoding stalls, the lens can cross
-    // several packets between paints. Copy the pinned frame synchronously
-    // so a late decode cannot cut straight to a distant camera position.
-    else if (!drawing && frame && last && scene.flight < .53 && (
-      Math.abs(frame.index - last.index) > PACK * 2 ||
-      last.preview && !frame.preview && Math.abs(cursor.speed) < .008 && Math.abs(frame.index - last.index) > 1
-    )) {
-      const plate = departure?.getContext("2d")
-      if (plate && scratch) {
-        const registered = macroMix(fromFrame, last.index, 1 - previousMix)
-        if (registered) {
-          // Reuse the wider canvas. Its self-copy is the first draw, so
-          // neither source is overwritten before it has been sampled.
-          const out = registered.swap ? scratch : plate
-          const w = out.canvas.width
-          out.save()
-          registered.draw(out, plate.canvas, scratch.canvas, { x: 0, y: 0, w, h: w })
-          out.restore()
-          departure = out.canvas
-          if (registered.swap) scratch = plate
-        } else {
-          plate.globalAlpha = previousMix
-          plate.drawImage(scratch.canvas, 0, 0, plate.canvas.width, plate.canvas.height)
-          plate.globalAlpha = 1
-        }
-        fromFrame = registered?.index
-        reveal = 0
-      } else if (reveal >= 1) {
-        const copy = opaque(last.image)
-        if (scratch && copy === scratch.canvas) {
-          fromFrame = last.preview && !frame.preview && Math.abs(frame.index - last.index) <= 6 ? last.index : undefined
-          departure = scratch.canvas
-          scratch = undefined
-          reveal = 0
-        }
-      }
-    }
-    cold = macro && ready == null
-    const back = departure ?? base
-    const mixing = back && ready != null && reveal < 1
-    const cover = mixing ? { image: back, amount: 1 - ease(0, 1, reveal), fromFrame } :
-      drawing && base === start && index < 7 ? { image: start, amount: 1 - ease(0, 7, index) } : undefined
-    if (mixing) {
-      // The seam between the drawn and photographed feathers is easier
-      // to notice when the user rests on the same exposure.
-      reveal = clamp(reveal + Math.min(dt, .04) / (cursor.speed ? .16 : .21))
-      queue()
-    }
-    if (scene.flight < inkStart && !source) {
+    if (atPhoto) return
+    // Keep the responsive poster intact until the parts can replace it.
+    // A slow connection must never stall a real scroll down to the court.
+    if (studio && !equipment && !p && pack instanceof HTMLImageElement && (pack.naturalWidth || !pack.complete)) {
       root.removeAttribute("data-painted")
       previous = ""
       return
     }
+    const gear = equipment
+    // Keep the original camera easing, including when a wheel gesture interrupts
+    // the entrance. Both the feathers and the net follow this exact instant.
+    if (scene.p >= .2) intro = 1
+    if (intro < 1) {
+      intro = clamp(intro + Math.min(dt, .04) / 1.24)
+      if (!studio) scene.flight = flightTime(scene.flight, intro)
+      if (intro < 1) queue()
+    }
     if (!reel && scene.p > .205 && scene.p < .991) reel = new CourtReel(assets + "/f2", queue)
     const rate = (presentation(p + cursor.speed / 60) - scene.p) * 60
-    const take = reel?.sample(scene.p, rate, dt, presentation(target), plate, scene.photo)
-    const key = [frame?.index, frame?.preview, !!drawing, fullStop, source === settled, cover?.amount,
-      take?.index, take?.preview, take?.weight,
-      scene.flight >= inkStart ? scene.p : 0, photoReady, scene.photo].join("-")
+    const take = reel?.sample(scene.p, rate, dt, presentation(target), scene.photo)
+    const key = [intro, scene.flight, scene.p, gear?.naturalWidth, photoReady, scene.photo, take?.index, take?.preview, take?.weight].join("-")
     if (key === previous) return
-    // The pixel budget can make the backing store smaller than the CSS box.
-    // Clear in device space at every DPR, including fractional zoom.
-    ctx.save()
-    ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.fillStyle = "#173dbe"
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
-    ctx.restore()
-    previousMix = 1 - (cover?.amount ?? 0)
-    const incoming = cover && source && !drawing ? opaque(source) : source
-    if (!cover) releasePlate()
-    paint(ctx, bounds, scene, incoming, frame || undefined, photoReady ? photo : undefined, cover, take)
+    // The hardware pass clears its entire frame in finish(). Canvas 2D
+    // needs a clear in device pixels, including at fractional zoom.
+    if (!ctx.finish) {
+      ctx.save()
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      if (studio) ctx.clearRect?.(0, 0, ctx.canvas.width, ctx.canvas.height)
+      else {
+        ctx.fillStyle = "#173dbe"
+        ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+      }
+      ctx.restore()
+    }
+    try {
+      paint(ctx, bounds, scene, photoReady ? photo : undefined, take, intro, gear)
+      ctx.finish?.()
+    } catch (error) {
+      if (!ctx.finish) throw error
+      fallback()
+      return
+    }
     previous = key
     root.toggleAttribute("data-painted", true)
   }
@@ -712,6 +503,7 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
         align(initial)
     }
     lastScroll = window.scrollY
+    head.toggleAttribute("data-raised", lastScroll > 8)
     if (!moving) return
     const offset = window.scrollY - startY
     const target = progress(window.scrollY)
@@ -721,13 +513,11 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
     if (!visible) {
       if (inView) {
         releaseSurfaces()
-        cache?.trim()
         reel?.trim()
-        macroActive = false
       }
       inView = false
       reading = undefined
-      header = description = replay = undefined
+      description = replay = undefined
       goal = undefined
       cursor = { value: target, speed: 0 }
       intro = 1
@@ -740,22 +530,6 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
       wasVisible = true
     }
     cursor = cameraStep(cursor, target, dt, ease(1, 1.22, offset / span))
-    // Keep only one set of decoded frames resident. On the way back,
-    // start transferring the macro sequence without decoding it until
-    // the court has left the screen.
-    if (loaded && (target < .201 || cursor.value < .205)) {
-      cache?.prioritizeMotion(!deferred && intro < 1 && start.naturalWidth > 0 ||
-        Math.abs(cursor.value - target) > .012 || Math.abs(cursor.speed) > .055)
-      cache?.start()
-      macroActive = true
-      if (target < .201 && cursor.value >= .2) {
-        if (cursor.value > .343) cache?.prime()
-        else cache?.read(COUNT - 1, -700)
-      }
-    } else if (macroActive) {
-      cache?.trim()
-      macroActive = false
-    }
     draw(dt, target)
     if (destination) {
       if (Math.abs(target - destination.at) > .003) destination = undefined
@@ -801,12 +575,12 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
   }
   function focus(event: FocusEvent) {
     const active = event.target as HTMLElement
-    if (active.matches("h1,h2")) return
+    if (active.matches("h1,h2") || head.contains(active)) return
     if (!moving) {
       // The focused link can wrap below the fold on a short, stacked cover.
       if (!active.matches(":focus-visible") || active.closest("dialog, [role=dialog]")) return
       const { top, bottom } = active.getBoundingClientRect()
-      const delta = Math.min(0, top - 8) || Math.max(0, bottom - window.innerHeight + 8)
+      const delta = Math.min(0, top - head.getBoundingClientRect().bottom - 12) || Math.max(0, bottom - window.innerHeight + 8)
       if (!delta) return
       const reveal = () => window.scrollBy({ top: delta, behavior: "instant" })
       // A quick return may resolve #top twice. Stop on any new input.
@@ -839,9 +613,6 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
     if (i >= 0 && (rect.top < -1 || rect.bottom > window.innerHeight + 1 || root.dataset.phase !== String(i) ||
         Number(layers[i].style.getPropertyValue("--shown")) < .96 ||
         active.matches(".pc-play") && cursor.value < .97)) go([0, wideStop, 1][i], null, true)
-    // Back can restore a header link while the camera is still leaving it.
-    if (head.contains(active) && !active.closest("[data-review]") && (cursor.value > .035 || cursor.speed > 0))
-      go(0, null, true)
   }
   // WebKit can reject new WebP decodes while the previous document is
   // still visible during navigation. Stop its work as that navigation
@@ -881,27 +652,11 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
     ticket = 0
     clock = 0
     releaseSurfaces()
-    // A resumed tick can cross the camera boundary before the macro
-    // starts again. Keep its ownership flag so that tick can trim it.
-    cache?.pause()
     reel?.pause()
   }
-  function poster() {
-    if (start.complete) clearTimeout(rescue)
-    // If the second angle rescued a failed first poster, stay there.
-    // Replaying the entrance now would jump from exposure 48 back to 0.
-    if (!start.naturalWidth && settled.naturalWidth && !entryBegan && !intent) intro = 1
-    loaded = start.complete && start.naturalWidth > 0 ||
-      settled.complete && (settled.naturalWidth > 0 || start.complete && !!settled.src)
-    queue()
-  }
-  start.addEventListener("load", poster)
-  start.addEventListener("error", poster)
   photo.addEventListener("load", queue)
   photo.addEventListener("error", queue)
-  plate.addEventListener("load", queue)
-  settled.addEventListener("load", poster)
-  settled.addEventListener("error", poster)
+  pack.addEventListener("error", queue)
   media.addEventListener("change", resize)
   window.addEventListener("resize", resize)
   window.addEventListener("pageshow", shown)
@@ -912,10 +667,9 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
   root.addEventListener("focusin", focus)
   if (typeof ResizeObserver !== "undefined") {
     observer = new ResizeObserver(resize)
-    for (const node of [pin, film, art, court]) observer.observe(node)
+    for (const node of [pin, film, art, pack, court, head]) observer.observe(node)
   }
   void document.fonts?.ready.then(resize)
-  loaded = start.complete && start.naturalWidth > 0
   const shift = initialShift()
   if (Math.abs(shift) > 2) {
     const page = document.documentElement
@@ -942,21 +696,14 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
     dispose: () => {
       alive = false
       confirmFragment?.abort()
-      clearTimeout(rescue)
-      clearTimeout(previewTimer)
-      releaseSurfaces()
+      closeSurface()
       if (ticket) cancelAnimationFrame(ticket)
-      cache?.dispose()
       reel?.dispose()
       observer?.disconnect()
-      start.removeEventListener("load", poster)
-      start.removeEventListener("error", poster)
       photo.removeEventListener("load", queue)
       photo.removeEventListener("error", queue)
-      plate.removeEventListener("load", queue)
-      settled.removeEventListener("load", poster)
-      settled.removeEventListener("error", poster)
-      if (!settled.complete) settled.removeAttribute("src")
+      pack.removeEventListener("error", queue)
+      if (pendingGear) pendingGear.onload = pendingGear.onerror = null
       media.removeEventListener("change", resize)
       window.removeEventListener("resize", resize)
       window.removeEventListener("pageshow", shown)
@@ -966,6 +713,7 @@ export function travel(root: HTMLElement, assets: string, initial?: number): Tra
       window.removeEventListener("scroll", onScroll)
       document.removeEventListener("visibilitychange", hide)
       root.removeEventListener("focusin", focus)
+      root.parentElement?.style.removeProperty("--nav-height")
     },
   }
 }

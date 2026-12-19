@@ -5,7 +5,6 @@ export const COUNT = ENTRY + CRANE + 1
 export const JOIN = .58
 export const inkStart = .459
 export const inkEnd = .542
-export const PACK = 16
 // Pause after the shuttle clears the racket, when both pairs and its path are readable.
 export const wideStop = .606
 export const contact = 21.1
@@ -53,12 +52,10 @@ export function frameAt(time: number) {
   return ENTRY + CRANE * (1.4 - Math.sqrt(1.96 - 1.6 * t / JOIN)) / .8
 }
 
-// A slow link can leave the visitor on frame zero when scrolling
-// starts. Let that lens take a shorter route to the same camera,
-// matching both position and velocity before the tape is crossed.
-export function manualFrame(p: number, frame: number) {
-  const opening = 174 * scrub((p - .004) / .105, .19, 0)
-  return mix(opening, frame, ease(.075, .109, p))
+// The first 1.24 s and a simultaneous scroll share the same camera.
+// Retire the entry offset before the net comes into view.
+export function flightTime(t: number, entry: number) {
+  return t - .24 * (1 - scrub(entry, .095, .364)) * (1 - ease(0, .34, t))
 }
 
 // Space the frames by a combination of rail distance and the logarithm of
@@ -104,6 +101,12 @@ export function shot(position: number) {
     ink: 1 - ease(.890, .986, p),
     title: chapter(p),
   }
+}
+
+// Reserve the start of the existing scroll rail for the equipment. Rejoin
+// the normal lens with identical position and velocity before chapter two.
+export function studioFlight(p: number) {
+  return craneTime(scrub(p * ease(.08, .31, p) / .51, .025, .24))
 }
 
 // The camera can rest between any two frames. Reading copy always comes to

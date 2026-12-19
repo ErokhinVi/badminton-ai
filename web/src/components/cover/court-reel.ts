@@ -1,11 +1,10 @@
 import { FrameCache } from "./frame-cache"
-import { courtCount, courtFrame, courtPack, courtStep, courtStart, onPlate } from "./exposures"
+import { courtCount, courtFrame, courtPack, courtStep, courtStart } from "./exposures"
 import { clamp, ease, follow } from "./direction"
 
 export type Exposure = {
   index: number
-  source: CanvasImageSource
-  plate?: HTMLImageElement
+  source: ImageBitmap | HTMLImageElement
   preview: boolean
   weight: number
 }
@@ -17,8 +16,6 @@ export class CourtReel {
   private active = false
   private progress = 0
   private through = -1
-  private composite?: CanvasRenderingContext2D | null
-  private plateReady = false
   private goal = -1
   private stable = 0
   private last = -1
@@ -36,10 +33,7 @@ export class CourtReel {
       count: courtCount, packSize: courtPack, capacity: 8, pinLast: true,
       packUrl: part => folder + "/m" + part + ".bin",
       preview: { url: folder + "/low.bin", step: courtStep, capacity: 7 },
-      // Patches contain only the moving parts. Until the background is
-      // usable, a complete lower-resolution view is the better frame.
-      accept: frame => (frame.preview || this.plateReady || !onPlate(frame.index)) &&
-        (!(this.fading || this.turning) || frame.index === this.last),
+      accept: frame => (!(this.fading || this.turning) || frame.index === this.last),
       project: seconds => {
         // A settled destination follows the same spring as the camera.
         // During a drag, project its velocity only as far as the finger.
@@ -56,7 +50,7 @@ export class CourtReel {
     })
   }
 
-  sample(p: number, speed: number, elapsed: number, target: number, plate: HTMLImageElement, photo: number): Exposure | undefined {
+  sample(p: number, speed: number, elapsed: number, target: number, photo: number): Exposure | undefined {
     // At rest on the hero or at the original video nothing is requested.
     const forward = p > .205 && p < courtStart && (speed > .005 || target >= .32)
     const reverse = p > .93 && target < .93
@@ -85,12 +79,6 @@ export class CourtReel {
     // views. Fade the held shot out while the tracked geometry moves on.
     if (this.progress && this.last >= 0 && Math.abs(at - this.last) > step + courtStep * 3)
       this.fading = true
-    this.plateReady = !!(plate.complete && plate.naturalWidth)
-    if (this.plateReady && this.progress < 1 && onPlate(Math.round(at))) {
-      // If this device cannot allocate the temporary surface, dissolve
-      // onto the self-contained preview and upgrade once fully opaque.
-      this.plateReady = !!this.surface(plate.naturalWidth, plate.naturalHeight)
-    }
     // A detail pack can catch the camera between sparse preview samples.
     // Close only this small gap at the pace of the camera or one frame at rest.
     const gap = Math.abs(Math.round(at) - this.last)
@@ -125,7 +113,6 @@ export class CourtReel {
       }
       return
     }
-    const patch = !frame.preview && onPlate(frame.index)
     const warming = sweeping && !this.cache.hasTimeline
     if (!this.progress && (warming || Math.abs(frame.index - at) > courtStep + 1)) return
 
@@ -140,57 +127,14 @@ export class CourtReel {
       }
     } else if (this.progress < 1) {
       this.progress = clamp(this.progress + Math.min(elapsed, .04) / .16)
-      if (this.progress < 1 || !this.plateReady) this.notify()
+      if (this.progress < 1) this.notify()
     }
     this.last = frame.index
     const weight = ease(.4, .442, p) * ease(0, 1, this.progress)
-    const exposure: Exposure = {
-      index: frame.index,
-      source: frame.image,
-      plate: patch ? plate : undefined,
-      preview: frame.preview,
-      weight,
-    }
-    // Mix with the moving outline exactly once. Applying opacity separately
-    // to the blue background and a transparent WebP darkens white lines.
-    if (weight > 0 && weight < 1) {
-      const w = patch ? plate.naturalWidth : frame.image.width
-      const h = patch ? plate.naturalHeight : frame.image.height
-      const ctx = this.surface(w, h)
-      if (ctx) {
-        ctx.fillStyle = "#173dbe"
-        ctx.fillRect(0, 0, w, h)
-        if (patch) ctx.drawImage(plate, 0, 0)
-        ctx.drawImage(frame.image, 0, 0)
-        exposure.plate = undefined
-        exposure.source = ctx.canvas
-      } else if (patch) return
-    } else this.releaseComposite()
-    return exposure
-  }
-
-  private surface(width: number, height: number) {
-    if (this.composite === undefined) {
-      const surface = document.createElement("canvas")
-      this.composite = surface.getContext("2d", { alpha: false })
-    }
-    const canvas = this.composite?.canvas
-    if (canvas && (canvas.width !== width || canvas.height !== height)) {
-      canvas.width = width
-      canvas.height = height
-    }
-    return this.composite
-  }
-
-  private releaseComposite() {
-    if (!this.composite) return
-    this.composite.canvas.width = this.composite.canvas.height = 1
-    this.composite = undefined
+    return { index: frame.index, source: frame.image, preview: frame.preview, weight }
   }
 
   pause() {
-    // A held frame can be composited again on the first visible tick.
-    this.releaseComposite()
     this.cache.pause()
   }
 
@@ -205,14 +149,12 @@ export class CourtReel {
 
   trim() {
     if (!this.active) return
-    this.releaseComposite()
     this.cache.trim()
     this.active = false
     this.seek()
   }
 
   dispose() {
-    this.releaseComposite()
     this.cache.dispose()
   }
 }

@@ -201,10 +201,18 @@
 }
 /* Preserve the media element for a retry, but keep the advice and rally
    list usable when the public clip is unavailable. */
-.example .textOnly :is(.playback:not(.expanded), .studyPanel, .coachBtns, .guideToggle),
+.example .replay .player.textOnly :is(.playback:not(.expanded), .courtDetails, .coachBtns, .guideToggle),
 .example .textOnly .movieOptions > :not([role="alert"]) { display: none; }
 .example .textOnly .movieOptions > [role="alert"] { margin: 0; }
 .example .textOnly .coachHead { grid-column: 1 / -1; }
+.example .replay:has(.player.textOnly) {
+  grid-template-areas: "advice" "film" "list";
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto;
+  max-width: 44rem;
+  margin-inline: auto;
+}
+.example .replay .textOnly .movieOptions { grid-area: film; }
 .replay .videoMain {
   grid-area: film;
 }

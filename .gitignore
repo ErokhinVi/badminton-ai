@@ -14,3 +14,10 @@ __pycache__/
 *.pth
 *.sqlite*
 *.log
+
+# Local Codex design tools, installed per checkout.
+/.codex/config.toml
+/.agents/skills/gsap-*/
+/.agents/skills/motion/
+/.agents/skills/transitions-dev/
+/tools/design/node_modules/

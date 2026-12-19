@@ -42,7 +42,7 @@ function Google({ client, fail }: { client: string; fail: (s: string) => void })
       <Script
         src="https://accounts.google.com/gsi/client"
         onReady={ready}
-        onError={() => fail("Не удалось открыть вход через Google.")}
+        onError={() => fail("Не удалось открыть страницу входа Google.")}
       />
     </>
   )
@@ -54,6 +54,7 @@ export default function Login() {
   const [options, enable] = useState<Options>(),
     [code, mode] = useState(false),
     [sent, to] = useState("")
+  const initializing = reg === undefined
   const codeField = useRef<HTMLInputElement>(null)
   const form = useRef<HTMLFormElement>(null)
   const viaKey = useRef(false)
@@ -110,9 +111,10 @@ export default function Login() {
           ref={form}
           className="stack"
           method="post"
-          inert={reg === undefined}
+          data-initializing={initializing || undefined}
           onSubmit={async (e) => {
             e.preventDefault()
+            if (initializing || busy) return
             set(true)
             fail("")
             const fields = Object.fromEntries(new FormData(e.currentTarget))
@@ -135,7 +137,6 @@ export default function Login() {
           <h1>{code ? "Вход по коду" : label("Регистрация", "Вход")}</h1>
           {reg !== false && (
             <>
-              <p data-signup>После регистрации можно загрузить видео матча.</p>
               <label data-signup>
                 Имя
                 <input required maxLength={40} autoComplete="name" name="name" />
@@ -160,7 +161,7 @@ export default function Login() {
                   maxLength={6}
                   required
                 />
-                <small>Введите шесть цифр. Код действует 10 минут.</small>
+                <small>Код из шести цифр действует 10 минут.</small>
               </label>
             )
           ) : (
@@ -171,14 +172,14 @@ export default function Login() {
                 minLength={8}
                 maxLength={256}
                 type="password"
-                autoComplete={reg === undefined ? "off" : reg ? "new-password" : "current-password"}
+                autoComplete={initializing ? "off" : reg ? "new-password" : "current-password"}
                 name="password"
               />
               {reg !== false && <small data-signup>Минимум 8 символов</small>}
             </label>
           )}
           {error && <p role="alert">{error}</p>}
-          <button disabled={busy} className="btn gold">
+          <button type="submit" disabled={initializing || busy} className="btn gold">
             {busy ? "Проверяем…" : code && !sent ? "Получить код" : label("Создать аккаунт", "Войти")}
             <LogIn size="1em" />
           </button>
@@ -191,11 +192,11 @@ export default function Login() {
                 fail("")
               }}
             >
-              Изменить почту или запросить код еще раз
+              Изменить почту или получить новый код
             </button>
           )}
           {!code && (
-            <button disabled={busy} type="button" className="txt" onClick={(event) => toggle(event.detail === 0, !reg)}>
+            <button disabled={initializing || busy} type="button" className="txt" onClick={(event) => toggle(event.detail === 0, !reg)}>
               {label("Уже есть аккаунт", "Создать аккаунт")}
             </button>
           )}
@@ -206,7 +207,7 @@ export default function Login() {
           )}
           {options?.googleClientId && <Google client={options.googleClientId} fail={fail} />}
         </form>
-        <Info />
+        <Info disabled={initializing} />
       </section>
     </main>
   )

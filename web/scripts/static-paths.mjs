@@ -23,6 +23,15 @@ for (const lens of ["f1", "f2"]) renameSync(join("out/cover", lens), join("out",
 writeFileSync("out/index.html", page.replace(/<(?:link|script)\b/, tag =>
   "<script>(" + recoverLanding + ")()</script>" + tag))
 
+// Shared design-review links now lead straight to the chosen identity.
+for (const name of ["", "sport", "drive"]) {
+  const dir = join("out", "concepts", "logos", name)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, "index.html"), '<!doctype html><html lang="ru"><meta charset="utf-8">' +
+    '<meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=/">' +
+    '<title>Поток</title><a href="/">Поток</a></html>')
+}
+
 // The static export has no Next image server. Encode the small poster once.
 await sharp("out/poster.webp")
   .resize({ width: 800, withoutEnlargement: true })

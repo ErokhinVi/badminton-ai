@@ -1,6 +1,6 @@
 "use client"
 import { useEffect, useRef, useState } from "react"
-import { ChevronLeft, Minus, Plus } from "lucide-react"
+import { Minus, Plus } from "lucide-react"
 import { Game, XY, today } from "@/data/game"
 import { api } from "@/data/api"
 import { t } from "@/data/ru"
@@ -71,7 +71,7 @@ export function Calibration({ game, done }: { game: Game; done: (id: string) => 
       if (validCourt(shape)) {
         polygon(shape)
         fail("")
-      } else fail("Точка слишком далеко. Сдвиньте ее ближе или переключитесь на углы.")
+      } else fail("Передвиньте точку ближе к линии или выберите «По углам».")
     } else if (!step) polygon(next)
     else place(next)
   }
@@ -125,7 +125,7 @@ export function Calibration({ game, done }: { game: Game; done: (id: string) => 
           note(
             data.players.length === pts.length
               ? "Проверьте границы и позиции игроков."
-              : "Не все игроки видны. Поправьте точки вручную.",
+              : "Видны не все игроки. Поправьте метки вручную.",
           )
         })
         .catch(() => {
@@ -175,8 +175,8 @@ export function Calibration({ game, done }: { game: Game; done: (id: string) => 
     <>
       <h2 id="modal-heading">
         {step > 0 && (
-          <button aria-label="Назад" className="icon" onClick={() => advance(step - 1)}>
-            <ChevronLeft size="1em" />
+          <button aria-label="Назад" className="inline txt previousStep" onClick={() => advance(step - 1)}>
+            Назад
           </button>
         )}
         {["Границы корта", "Игроки", "Начать разбор"][step]}
@@ -187,8 +187,8 @@ export function Calibration({ game, done }: { game: Game; done: (id: string) => 
             {step === 0
               ? inside
                 ? "Углы за кадром. Совместите четыре точки с пересечениями линий."
-                : "Переместите точки в углы корта. 1 и 2 на дальней задней линии."
-              : "Перенесите маркеры к стопам игроков. Затем нажмите на свой номер" +
+                : "Перетащите точки в углы корта. Точки 1 и 2 поставьте на дальнюю заднюю линию."
+              : "Поставьте метки у стоп игроков. Выберите свой номер" +
                 (solo ? "." : " и номер партнера.")}
           </p>
           <div className="row spread">
@@ -431,7 +431,7 @@ export function Calibration({ game, done }: { game: Game; done: (id: string) => 
               </label>
             ))}
           </div>
-          <p>Проверим запись заново. Ваши правки розыгрышей и счет останутся.</p>
+          <p>Разберем видео заново. Счет и ваши правки сохранятся.</p>
           <button className="btn gold" disabled={busy} onClick={run}>
             {busy ? "Запускаем…" : "Обновить разбор"}
           </button>
@@ -458,7 +458,7 @@ export function Upload({ note, error, sending, name, retry, cancel, close }: Pro
       {sending !== null ? (
         <>
           <Meter label={note || (sending === 1 ? "Проверяем файл" : "Загружаем видео")} value={sending} />
-          <small>Оставьте вкладку открытой до конца загрузки. Разбор начнется сам.</small>
+          <small>Не закрывайте вкладку до конца загрузки. Разбор начнется сам.</small>
           <div className="transferActions row spread">
             <button disabled={sending === 1} onClick={cancel}>
               Отменить

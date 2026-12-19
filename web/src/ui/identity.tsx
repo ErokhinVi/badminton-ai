@@ -1,6 +1,6 @@
 "use client"
 import { useState } from "react"
-import { Check, Crosshair, SlidersHorizontal, ScanFace, Scan } from "lucide-react"
+import { Check, Crosshair, Trash, SlidersHorizontal, ScanFace, Scan } from "lucide-react"
 import { api } from "@/data/api"
 import { Game, Config, today, stamp, format } from "@/data/game"
 import { Modal } from "./common"
@@ -16,7 +16,8 @@ export function MatchOptions({
   saved,
   person = false,
   changePair = false,
-}: { person?: boolean; changePair?: boolean } & Props) {
+  remove,
+}: { person?: boolean; changePair?: boolean; remove?: () => void } & Props) {
   const [dialog, open] = useState<Dialog | null>(null)
   const { refresh } = useApp()
   const config = game.config
@@ -29,9 +30,9 @@ export function MatchOptions({
     <>
       {person ? (
         recognized && (
-          <button className={assigned ? "inline person" : "btn identify"} onClick={() => open("person")}>
-            {assigned ? <Check size="1em" strokeWidth={2.5} /> : <ScanFace size={20} />}
-            {assigned ? "Я на кадре" : "Выбрать себя"}
+          <button className={assigned ? "inline person" : "btn identify"} aria-label={assigned ? "Я на кадре" : "Выбрать себя"} title={assigned ? "Я на кадре" : "Выбрать себя"} onClick={() => open("person")}>
+            <ScanFace size={20} />
+            <span>{assigned ? "Я на кадре" : "Выбрать себя"}</span>
           </button>
         )
       ) : changePair ? (
@@ -75,6 +76,7 @@ export function MatchOptions({
                 leave()
               }}
               adjust={() => open("court")}
+              remove={remove ? () => { leave(); remove() } : undefined}
             />
           )}
         </Modal>
@@ -106,7 +108,7 @@ function useSettings({ game, saved }: Props) {
   }
   return { error, busy, save }
 }
-function Settings({ game, saved, adjust }: Props & { adjust: () => void }) {
+function Settings({ game, saved, adjust, remove }: Props & { adjust: () => void; remove?: () => void }) {
   const c = game.config!
   const { error, busy, save } = useSettings({ game, saved })
   const [title, name] = useState(game.title),
@@ -121,7 +123,7 @@ function Settings({ game, saved, adjust }: Props & { adjust: () => void }) {
       <>
         <h2 id="modal-heading">Определить корт заново?</h2>
         <p>
-          Сохраним счёт и правки розыгрышей. Если состав на кадре изменится, понадобится выбрать себя заново.
+          Счет и ваши правки сохранятся. Если на новом кадре будут другие игроки, выберите себя еще раз.
         </p>
         {issue && <p role="alert">{issue}</p>}
         <button
@@ -216,6 +218,11 @@ function Settings({ game, saved, adjust }: Props & { adjust: () => void }) {
         <Crosshair size={20} />
         Поправить разметку
       </button>
+      {remove && (
+        <button type="button" className="inline danger" disabled={busy} onClick={remove}>
+          <Trash size={18} /> Удалить матч
+        </button>
+      )}
     </>
   )
 }
@@ -236,7 +243,7 @@ export function Identity({ game, saved, inline = false }: Props & { inline?: boo
   }
   const n = config.players.length
   const colors = playerColors(null, null, n)
-  const heading = config.me === null ? "Где вы на кадре?" : "Вы на кадре под № " + (config.me + 1)
+  const heading = config.me === null ? "Где вы на кадре?" : "Ваш номер на кадре " + (config.me + 1)
   return (
     <div className="stack identification">
       {inline ? (
@@ -317,7 +324,7 @@ export function Identity({ game, saved, inline = false }: Props & { inline?: boo
           : inline
             ? config.me === null
               ? "Выберите себя для советов и личной статистики."
-              : "Нажмите на другого игрока, чтобы сменить."
+              : "Чтобы изменить выбор, нажмите на другого игрока."
             : format(game) + ", " + stamp(config.at)}
       </small>
       {config.me !== null && !inline && (

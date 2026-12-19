@@ -3,52 +3,15 @@
 // Adapted from Roman Vasnev's Analytics Bento, supplied with the project.
 // https://21st.dev/@romanvasnev/components/analytics-bento
 import * as React from "react"
-import { motion, useReducedMotion } from "motion/react"
-import { Play, Dumbbell, CircleCheck, MapPinned } from "lucide-react"
-import { pct, stamp, type Game } from "@/data/game"
-import { number, type Pair } from "@/data/tracking"
+import { Collapsible } from "@base-ui/react/collapsible"
+import { Play, Dumbbell, CircleCheck, MapPinned, Plus } from "lucide-react"
+import { stamp, type Game } from "@/data/game"
+import { type Pair } from "@/data/tracking"
 import { type analyze, spatial, lessonCourt } from "@/data/insights"
 import type { CourtControls, Filter } from "@/ui/stats"
 import { bindShortWords, points } from "@/data/ru"
 import { CourtMap } from "./court-map"
 import { RallyTable } from "./rally-table"
-
-const ease = (t: number) => 1 - Math.pow(1 - t, 3)
-function CountUp({
-  value,
-  digits = 1,
-  duration = 620,
-}: {
-  value: number
-  digits?: number
-  duration?: number
-}) {
-  const ref = React.useRef(null as HTMLSpanElement | null)
-  const from = React.useRef(0)
-  const reduce = useReducedMotion()
-  React.useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    if (reduce || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      el.textContent = number(value, digits)
-      from.current = value
-      return
-    }
-    const a = from.current,
-      t0 = performance.now()
-    let raf = 0
-    const f = (now: number) => {
-      const t = Math.min(1, (now - t0) / duration),
-        v = a + (value - a) * ease(t)
-      el.textContent = number(v, digits)
-      from.current = v
-      if (t < 1) raf = requestAnimationFrame(f)
-    }
-    raf = requestAnimationFrame(f)
-    return () => cancelAnimationFrame(raf)
-  }, [value, digits, duration, reduce])
-  return <span ref={ref}>{number(value, digits)}</span>
-}
 
 type Findings = ReturnType<typeof analyze>
 type AnalyticsBentoProps = CourtControls & {
@@ -123,7 +86,7 @@ function Lessons({
                     t.index,
                   )
                 }
-                aria-label={stamp(t.time) + " — разобрать розыгрыш " + (t.index + 1) + ". " + t.title}
+                aria-label={stamp(t.time) + ", разобрать розыгрыш " + (t.index + 1) + ". " + t.title}
               >
                 <Play fill="currentColor" size={13} /> {stamp(t.time)}
               </button>
@@ -162,45 +125,44 @@ function Lessons({
 }
 
 function Starts({ summary, open }: { summary: Findings; open: Filter }) {
-  const reduced = useReducedMotion()
-  if (!summary.phases.length) return null
-  const eligible = summary.phases.filter((p) => p.ids.length >= 4)
-  const weakest =
-    eligible.length > 1
-      ? eligible.reduce((a, b) => (a.lost.length / a.ids.length >= b.lost.length / b.ids.length ? a : b))
-      : null
+  const { phases, servers, weakest } = summary
+  if (!phases.length) return null
+  function rate(p: Findings["phases"][number]) {
+    const n = p.won.length, len = p.ids.length
+    return (
+      <button
+        type="button" className="phase" key={p.label}
+        aria-label={`${p.label}. Выиграли ${n} из ${len}. Открыть розыгрыши`}
+        onClick={() => open(p.ids, p.label, p.lost[0])}
+      >
+        <span>{p.label}</span>
+        <small>{n} из {len}</small>
+        <b>{Math.round((100 * n) / len)}%</b>
+        <span className="rateBar">
+          <i style={{ transform: `scaleX(${n / len})` }} />
+        </span>
+      </button>
+    )
+  }
   return (
     <section className="abCard starts">
-      <h3>Подача и приём</h3>
-      <div className="phaseKey">Выигранные очки</div>
-      {summary.phases.map((p) => {
-        const n = p.won.length,
-          len = p.ids.length
-        return (
-          <button className="phase" key={p.label} onClick={() => open(p.ids, p.label, p.lost[0])}>
-            <span>{p.label}</span>
-            <small>
-              {n} из {len}
-            </small>
-            <b>
-              <CountUp digits={0} value={Math.round((100 * n) / len)} />%
-            </b>
-            <span className="rateBar">
-              <motion.i
-                initial={{ scaleX: reduced ? n / len : 0 }}
-                animate={{ scaleX: n / len }}
-                transition={{ duration: reduced ? 0 : 0.45, ease: "easeOut" }}
-              />
-            </span>
-          </button>
-        )
-      })}
-      {weakest && weakest.lost.length > 0 && weakest.lost.length / weakest.ids.length >= 0.5 && (
-        <button className="losingPhase" onClick={() => open(weakest.lost, weakest.label)}>
-          <span>
-            {weakest.label}. Проиграли {weakest.lost.length} из {weakest.ids.length}
-          </span>
+      <h3>Подача и прием</h3>
+      <div className="phaseKey">Выигранные розыгрыши</div>
+      {phases.map(rate)}
+      {servers.some((p) => p.context) && (
+        <Collapsible.Root className="serveSplit">
+          <Collapsible.Trigger className="inline">
+            Кто подавал <Plus size={16} aria-hidden />
+          </Collapsible.Trigger>
+          <Collapsible.Panel className="serveRows">{servers.map(rate)}</Collapsible.Panel>
+        </Collapsible.Root>
+      )}
+      {weakest && weakest.lost.length * 2 >= weakest.ids.length && (
+        <button type="button" className="losingPhase" onClick={() => open(weakest.lost, weakest.label)}>
           <Play size={15} fill="currentColor" />
+          <span>
+            {weakest.context} проиграли {weakest.lost.length} из {weakest.ids.length}
+          </span>
         </button>
       )}
     </section>
@@ -258,9 +220,9 @@ export function AnalyticsBento({
         example={example}
         open={open}
       />
-      {m.report!.rallies.length === 0 && <p>Нет игровых эпизодов для разбора.</p>}
+      {m.report!.rallies.length === 0 && <p>В записи нет розыгрышей для разбора.</p>}
       {!outcomes && !lessons && m.report!.rallies.length > 0 && (
-        <p>На этой записи не удалось уверенно определить, как закончились розыгрыши.</p>
+        <p>По видео неясно, кто выиграл розыгрыши.</p>
       )}
     </div>
   )

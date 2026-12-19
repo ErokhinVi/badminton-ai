@@ -4,8 +4,8 @@ import { Breakable } from "@/components/ui/breakable"
 import { AnimatedGroup } from "@/components/ui/animated-group"
 import { useSearchParams } from "next/navigation"
 import { useEffect, useState } from "react"
-import { ChevronLeft, Upload, Trash, ListFilter, Film, Play } from "lucide-react"
-import { Game, matchInfo, matchTitle, format, matchURL, working, pct, score, stamp } from "@/data/game"
+import { Upload, Trash, ListFilter, Film, Play, Plus } from "lucide-react"
+import { Game, matchInfo, matchTitle, format, matchURL, working, pct, stamp } from "@/data/game"
 import { points, repetitions, t } from "@/data/ru"
 import { api } from "@/data/api"
 import { changed } from "@/data/tabs"
@@ -38,29 +38,24 @@ function Card({ m }: { m: Game }) {
         <span>{stamp(m.duration)}</span>
       </div>
       <div className="stack">
-        {(!!m.repeated || matchInfo(m)) && (
-          <small>
-            {m.repeated ? "Копия, " : ""}
-            {matchInfo(m)}
-          </small>
-        )}
         <h3><Breakable text={matchTitle(m)} /></h3>
         {m.status === "ready" && s ? (
           <div className="summaryLine">
-            {s.result && m.config?.me != null && (
-              <b className={s.result}>{s.result === "won" ? "Победа" : "Поражение"}</b>
-            )}
-            <b>
-              {s.repetitions
-                ? repetitions(s.repetitions)
-                : s.labelled
-                  ? (s.estimated ? "≈ " : "") + score(s)
-                  : points(s.count)}
-            </b>
+            {s.repetitions ? repetitions(s.repetitions)
+              : s.labelled && s.scores.length ? (
+                <span title={s.estimated ? "Счет по видео" : undefined} className="cardScores">
+                  {!!s.estimated && <span className="sr-only">Предварительный счет </span>}
+                  {s.scores.map((g, i) => <span key={g.game}>{!i && s.estimated ? "≈ " : ""}{g.score.join(":")}</span>)}
+                </span>
+              ) : points(s.count)}
           </div>
-        ) : (
-          <Job m={m} compact />
-        )}
+        ) : <Job m={m} compact />}
+        <small>
+          <span>{m.repeated ? "Копия, " : ""}{matchInfo(m)}</span>
+          {s?.result && m.config?.me != null && (
+            <span className={s.result}>{s.result === "won" ? "Победа" : "Поражение"}</span>
+          )}
+        </small>
       </div>
     </Link>
   )
@@ -104,7 +99,7 @@ export function Matches() {
       {abandon && (
         <Modal close={() => confirm(undefined)}>
           <h2 id="modal-heading">Отменить загрузку?</h2>
-          <p>Если решите загрузить это видео позже, придется начать с начала.</p>
+          <p>В следующий раз файл придется загрузить целиком.</p>
           <button
             className="btn danger"
             onClick={() => {
@@ -159,7 +154,7 @@ export function Matches() {
               </div>
             )}
           </div>
-          <AnimatedGroup className="matches" preset="slide">
+          <AnimatedGroup className="matches" preset="fade">
             {(primary.length ? primary : list).map((m) => (
               <Card key={m.id} m={m} />
             ))}
@@ -167,9 +162,9 @@ export function Matches() {
           {!!primary.length && !!copies.length && (
             <details className="copies">
               <summary>
-                Копии записей <span className="metaCount">{copies.length}</span>
+                Копии записей <span className="metaCount">{copies.length}</span><Plus size={16} aria-hidden />
               </summary>
-              <AnimatedGroup className="matches" preset="slide">
+              <AnimatedGroup className="matches" preset="fade">
                 {copies.map((m) => (
                   <Card key={m.id} m={m} />
                 ))}
@@ -180,11 +175,11 @@ export function Matches() {
         </>
       )}
       <details className="filmAdvice">
-        <summary>Как снимать матч</summary>
+        <summary>Как снимать матч <Plus size={16} aria-hidden /></summary>
         {t.rules.map((s) => (
           <p key={s}>{s}</p>
         ))}
-        <small>Загружайте записи с согласия участников. Файл останется на сервере приложения.</small>
+        <small>Получите согласие игроков на загрузку. Запись останется на сервере Потока.</small>
       </details>
     </>
   )
@@ -268,12 +263,12 @@ export function Match() {
   const ready = game?.status === "ready"
   const canChoose = !!game?.config?.players.length
   const workingView = game && working(game)
+  const review = ready && data?.report && !(data.report.practice && !data.report.rallies.length)
   return (
     <>
-      <div className="row spread controls">
+      {!review && game && <div className="row spread controls">
         <Link className="inline" href="/app/">
-          <ChevronLeft size="1em" />
-          Матчи
+          Все матчи
         </Link>
         {game && ready && data?.report && (
           <>
@@ -291,7 +286,7 @@ export function Match() {
             <Trash size={20} />
           </button>
         )}
-      </div>
+      </div>}
       {game?.shared === 1 && (
         <div className="notice row spread wrap">
           Открыт доступ к клипу
@@ -330,17 +325,20 @@ export function Match() {
       ) : ready && data?.report ? (
         <>
           {game.error && <p role="alert">{game.error}</p>}
-          {!!game.repeated && <small>Вы открыли копию. В прогрессе этот матч учтен один раз.</small>}
+          {!!game.repeated && <small>Это копия. В «Прогрессе» матч учтен один раз.</small>}
           {!canChoose && !data.report.practice && (
             <p className="notice">
-              Корт виден не полностью. Посмотрите видео и найденные отрезки. Для карты позиций уточните
-              границы в настройках матча.
+              Корт виден не целиком. Чтобы увидеть позиции игроков, уточните границы в настройках матча.
             </p>
           )}
           <Report
             key={game.id}
             m={{ ...data, ...game, report: data.report }}
             saved={save}
+            actions={<>
+              {canChoose && <MatchOptions game={data} saved={save} person />}
+              <MatchOptions game={data} saved={save} remove={() => ask(true)} />
+            </>}
             pairSettings={<MatchOptions game={data} saved={save} changePair />}
           />
         </>
@@ -348,7 +346,7 @@ export function Match() {
         <section className={"work enter" + (canChoose && workingView ? " hasFrame" : "")}>
           <div className="stack">
             <h1><Breakable text={game.title} /></h1>
-            <small>{[stamp(game.duration), format(game)].filter(Boolean).join(" · ")}</small>
+            <small>{[stamp(game.duration), format(game)].filter(Boolean).join(", ")}</small>
             <Job m={game} />
 
             {!workingView &&

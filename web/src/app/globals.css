@@ -198,16 +198,49 @@ button:disabled {
   gap: 4px;
   color: var(--text);
 }
-.brand > svg {
-  width: 1.18em;
-  height: 1.18em;
-  transition: transform 200ms var(--motion);
+.brandName {
+  position: relative;
+  display: block;
+  flex: none;
+  width: clamp(5.5rem, 8.19vw, 8.775rem);
+  aspect-ratio: 701 / 132;
 }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .brand:hover > svg {
-    transform: translate(1px, -2px) rotate(9deg);
+.brandName img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: var(--wordmark-ink);
+}
+/* Magic UI Animated Shiny Text. The master SVG also masks the one-pass
+   highlight, so light only crosses the letters and never moves the link. */
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  .brandName::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    mask: url("/brand/potok.svg") center / contain no-repeat;
+    background: var(--accent);
+    opacity: 0;
+    transition: opacity 180ms var(--motion);
+  }
+  :is(.brand, .pc-sign):is(:hover, :focus-visible) .brandName::after { opacity: 1; }
+  @media (prefers-reduced-motion: no-preference) {
+    .brandName::after {
+      background: linear-gradient(110deg, transparent 20%, #ffffffc7, transparent 80%)
+        no-repeat -110% center / 45% 100%, var(--accent);
+    }
+    :is(.brand, .pc-sign):hover .brandName::after {
+      background-position: 210% center;
+      transition: opacity 180ms var(--motion), background-position .6s cubic-bezier(.27,.55,.31,1);
+    }
   }
 }
+@media (forced-colors: active), print {
+  .brandName { forced-color-adjust: none; background: white; }
+  .brandName img { filter: none; }
+}
+.previousStep { font-size: .9375rem; letter-spacing: normal; margin-right: .9rem; }
 .metaRow {
   display: inline-flex;
   align-items: center;
@@ -254,7 +287,7 @@ label:not(.row, .inline) {
   justify-content: center;
   padding: 8px 18px;
   border: 1px solid var(--control-line);
-  border-radius: var(--button);
+  border-radius: 999px;
   line-height: 1.25;
 }
 .icon {
@@ -277,7 +310,7 @@ label:not(.row, .inline) {
 }
 .btn.gold,
 .pill[aria-pressed="true"] {
-  background: var(--accent);
+  background: var(--cta);
   color: var(--on);
   border-color: transparent;
   font-weight: 590;
@@ -293,7 +326,7 @@ label:not(.row, .inline) {
   .btn.gold:not(:disabled):hover,
   .pill[aria-pressed="true"]:not(:disabled):hover {
     color: var(--on);
-    background: color-mix(in srgb, var(--accent), var(--text) 20%);
+    background: var(--cta-hover);
   }
 }
 .btn:disabled,
@@ -368,9 +401,16 @@ progress {
   height: 8px;
 }
 details summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
   min-height: 44px;
   padding-block: 10px;
 }
+summary::-webkit-details-marker { display: none; }
+summary > .lucide-plus { flex: none; transition: transform var(--reveal) var(--motion); }
+details[open] > summary > .lucide-plus { transform: rotate(45deg); }
 details p {
   margin-bottom: 12px;
 }

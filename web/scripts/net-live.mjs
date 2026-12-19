@@ -35,11 +35,12 @@ async function replay(width, height, touch) {
   const view3D = button("3D-корт")
   const activate = (item) => (touch ? item.tap() : item.click())
   const time = () => movie.evaluate((v) => v.currentTime)
-  const settled = () =>
-    page.waitForFunction(() => {
+  const settled = (expected = null) =>
+    page.waitForFunction((target) => {
       const v = document.querySelector("#example .movie video")
-      return v?.paused && !v.seeking && v.readyState >= 2
-    })
+      return v?.paused && !v.seeking && v.readyState >= 2 &&
+        (target === null || Math.abs(v.currentTime - target) < 0.02)
+    }, expected)
   async function distance(id, expected) {
     await page.waitForFunction((expected) => {
       const n = document.querySelector("#example .nm-live-number")
@@ -62,7 +63,9 @@ async function replay(width, height, touch) {
     await page.goto("/#example", { waitUntil: "domcontentloaded" })
     await movie.scrollIntoViewIfNeeded()
     await page.evaluate(() => document.fonts.ready)
-    await settled()
+    // WebKit can acknowledge the opening seek at time zero. Wait for the
+    // actual start of the rally before asking for a second, measured frame.
+    await settled(await seek.evaluate(input => Number(input.min)))
     const original = await movie.elementHandle()
     assert.equal(await movie.getAttribute("src"), "/doubles.mp4")
     // Use a measured frame of the first rally. All four players have simultaneous positions.

@@ -1,0 +1,473 @@
+/* Match review. All colors come from the same court palette as the cover. */
+.app:has(.matchReview) { padding-top: clamp(18px, 2.45vw, 36px); gap: 16px; }
+.reviewHead {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 16px clamp(18px, 2.2vw, 34px);
+  margin-bottom: clamp(20px, 2vw, 30px);
+}
+.reviewHead :is(h1, h2) {
+  font-size: clamp(1.62rem, 2.4vw, 2.15rem);
+  font-weight: 580;
+  line-height: 1.17;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.reviewHead .tabs {
+  border: none;
+  background: var(--control-well);
+  border-radius: 100px;
+  margin: 0;
+  padding: 3px;
+  gap: 0;
+}
+.reviewHead .tabs button {
+  font-size: .92rem;
+  font-weight: 525;
+  padding: 0 1.18rem;
+  min-height: 39px;
+  color: var(--muted);
+  border-radius: 100px;
+  letter-spacing: -.012em;
+}
+.reviewHead .tabs button[aria-pressed=true] { color: var(--text); }
+.reviewHead .tabs .tabThumb {
+  inset: 0;
+  height: auto;
+  border-radius: inherit;
+  background: var(--control-active);
+  box-shadow: inset 0 1px var(--tint-edge), 0 2px 6px var(--control-shadow);
+}
+.reviewActions, .reviewActions .inline { display: flex; align-items: center; gap: 7px; }
+.reviewActions { justify-content: flex-end; color: var(--muted); font-size: .9rem; }
+.reviewActions :is(.scoreOpen, .person, .identify, .icon) {
+  padding: 0 .58rem;
+  min-height: 44px;
+  font-size: .925rem;
+  background: transparent;
+  border-radius: var(--button);
+  transition: color var(--press), background-color var(--press);
+}
+.reviewActions .identify { border: none; color: var(--accent); }
+.reviewActions .person, .reviewActions .icon { width: 44px; justify-content: center; }
+.reviewActions .person span { display: none; }
+.reviewActions .icon svg { width: 20px; }
+.reviewActions .person svg { color: inherit; }
+.scoreSheet { gap: 15px; }
+.scoreSheet .gameScore { display: grid; width: 100%; gap: 14px; justify-content: stretch; }
+.scoreSheet .gameScore small { text-align: left; }
+.scoreSheet .scoreGames { display: grid; width: 100%; gap: 6px; justify-content: stretch; }
+.scoreSheet .scoreGames .score {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: var(--surface-soft);
+  color: var(--text);
+  border: none;
+  border-radius: var(--button);
+  font-size: 1rem;
+}
+.scoreSheet .score span { display: flex; align-items: center; gap: 10px; }
+.scoreSheet .score svg { color: var(--accent); }
+.scoreSheet .score strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.scoreSheet p { font-size: .94rem; color: var(--muted); }
+.scoreSheet .score:is(:hover, :focus-visible) { background: var(--surface-active); }
+
+/* The video and advice share the first row. No clock or score is repeated in the lesson. */
+.matchReview .replay {
+  --rail: clamp(330px, 32%, 428px);
+  grid-template-columns: minmax(0, 1fr) var(--rail);
+  grid-template-areas: "film advice" "film list";
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 22px clamp(24px, 2.65vw, 42px);
+}
+.matchReview .replay:not(:has(.coachAction)) {
+  grid-template-areas: "film list";
+  grid-template-rows: auto;
+}
+.matchReview .replay .videoMain { grid-area: film; display: flex; gap: 8px; }
+.matchReview .videoMain .playback:not(.expanded) { display: flex; }
+.matchReview .playback:not(.expanded) .screen {
+  background: var(--film-bg);
+  border-radius: 16px;
+  isolation: isolate;
+}
+.matchReview .movie:not(.letterbox) video { height: 100%; }
+.matchReview .playback:not(.expanded) .movie { --max-film: 67svh; }
+.matchReview .playback:not(.expanded) .movie.portrait {
+  --max-film: min(64svh, max(360px, 100svh - 355px));
+}
+.matchReview .screen { scroll-margin-block-start: calc(var(--bar, 0px) + 10px); }
+@media (max-height: 355px) {
+  .matchReview .screen { scroll-margin-block-start: 10px; }
+}
+.lessonPeek { display: none; }
+@media (max-width: 890px) {
+  .matchReview .playback:not(.expanded) .movie.portrait .lessonPeek {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    position: absolute;
+    inset: auto 10px 12px;
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: var(--button);
+    text-wrap: pretty;
+    font-size: .87rem;
+    font-weight: 530;
+    line-height: 1.25;
+    background: var(--film-shade);
+    color: var(--accent);
+  }
+  .lessonPeek svg { flex: none; }
+  .matchReview .movie.portrait .guideTag {
+    display: block;
+    width: auto;
+    padding: 10px 12px;
+    color: var(--bright);
+    background: var(--film-shade);
+    border-radius: var(--button);
+  }
+  .matchReview .movie.portrait .guideTag :is(svg,span) { display: none; }
+  .matchReview .movie.portrait .guideTag small {
+    display: block;
+    font-size: .85rem;
+    line-height: 1.4;
+    font-weight: 510;
+  }
+}
+.matchReview .playback:not(.expanded) .movie:has(.nm-live) { background: var(--bg); }
+.matchReview .playback:not(.expanded) .movie:not(.portrait) .guideTag { display: none; }
+.matchReview .playCue { background: var(--play-overlay); backdrop-filter: blur(7px); border: none; }
+.matchReview .transport { padding-top: 12px; }
+.matchReview .playback:not(.expanded) .now small { font-variant-numeric: tabular-nums; }
+.reviewBar {
+  display: flex;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+}
+.reviewBar .viewSwitch {
+  flex: 0 0 auto;
+  gap: 0;
+  padding: 3px;
+  border-radius: 100px;
+  background: var(--control-well);
+}
+.reviewBar .viewSwitch button {
+  border: none;
+  min-height: 39px;
+  border-radius: 100px;
+  padding-inline: 15px;
+  font-size: .875rem;
+  transition: background-color 160ms var(--motion), color var(--press);
+}
+.reviewBar .viewSwitch button[aria-pressed=true] {
+  background: var(--control-active);
+  box-shadow: inset 0 1px var(--tint-edge), 0 2px 6px var(--control-shadow);
+}
+.reviewBar .tools { margin-left: auto; gap: 3px; color: var(--muted); }
+.reviewBar .tools :is(.switch, .pointEdit) {
+  padding: 0 11px;
+  gap: 7px;
+  min-height: 44px;
+  border-radius: var(--button);
+  font-size: .88rem;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+}
+.reviewBar .tools .switch:has(:checked) { color: var(--accent); }
+.reviewBar .tools .switch::after { display: none; }
+.reviewBar .tools .clipActions { color: var(--text); }
+.clipPosition { z-index: 20; }
+.clipMenu {
+  color: var(--text);
+  background: var(--menu-bg);
+  width: min(244px, calc(100vw - 28px));
+  border-radius: 15px;
+  padding: 7px;
+  box-shadow: inset 0 1px 0 var(--tint-edge), 0 8px 36px var(--shadow);
+  transform-origin: var(--transform-origin);
+  transition: opacity .16s ease-out, transform .18s var(--motion);
+}
+.clipMenu:is([data-starting-style], [data-ending-style]) { opacity: 0; transform: scale(.97); }
+.clipMenu[data-ending-style] { transition-duration: .12s; }
+.clipMenu :is(a, button) {
+  display: flex;
+  gap: 12px;
+  border-radius: 9px;
+  padding: 11px 14px;
+  min-height: 44px;
+  width: 100%;
+  align-items: center;
+  font-size: .94rem;
+}
+.clipMenu :is(a,button):focus-visible { outline-offset: -2px; }
+.timelinePreview {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  z-index: 4;
+  transform: translateX(-50%);
+  color: var(--bright);
+  background: var(--marker-bg);
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.matchReview .replay .coachAction {
+  grid-area: advice;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: clamp(18px, 1.7vw, 27px);
+  gap: 14px;
+  background: var(--layer);
+  border-radius: 18px;
+  border: 0;
+}
+.matchReview .coachHead small { font-size: .875rem; }
+.matchReview .coachHead h3 {
+  font-size: clamp(1.35rem, 1.78vw, 1.65rem);
+  font-weight: 580;
+  text-wrap: pretty;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+.matchReview .coachAction > p {
+  grid-row: 2;
+  font-size: clamp(.9375rem, 1.08vw, 1rem);
+  line-height: 1.48;
+  text-wrap: pretty;
+}
+.matchReview .coachAction > .coachBtns { grid-row: 3; gap: 10px; justify-content: flex-start; }
+.matchReview .coachBtns .btn {
+  min-height: 44px;
+  padding: 8px 17px;
+  border-radius: 999px;
+  font-weight: 560;
+}
+.matchReview .coachAction > .row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 8px;
+}
+.tipDetails { display: contents; }
+.tipDetails .inline { justify-self: start; text-align: left; }
+.matchReview .coachAction .guideToggle { grid-area: 1 / 2; }
+@media (max-width: 332px) {
+  .matchReview .coachAction .guideToggle { grid-area: auto / 1 / auto / -1; justify-self: start; }
+}
+.tipDetails .inline, .matchReview .coachAction .guideToggle {
+  min-height: 40px;
+  padding: 0;
+  font-size: .88rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+.tipDetails .inline[aria-expanded=true] { color: var(--accent); }
+.tipDetails .inline svg { transition: transform var(--reveal) var(--motion); }
+.tipDetails .inline[aria-expanded=true] svg { transform: rotate(45deg); }
+.tipBody {
+  grid-column: 1 / -1;
+  scroll-margin-block: 48px calc(24px + env(safe-area-inset-bottom));
+  height: var(--collapsible-panel-height);
+  overflow: clip;
+  transition: height var(--reveal) var(--motion), opacity .18s ease-out;
+}
+@media (max-width: 900px) {
+  .workspace .tipBody { scroll-margin-block-end: calc(92px + env(safe-area-inset-bottom)); }
+}
+.tipBody:is([data-starting-style], [data-ending-style]) { height: 0; opacity: 0; }
+.tipBody b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 15px 0 6px;
+  font-size: .91rem;
+  font-weight: 570;
+}
+.matchReview .tipBody p { font-size: .94rem; color: var(--muted); }
+
+.review .queueHead { gap: 2px; min-width: 0; align-items: center; }
+.review .queueMode { gap: 14px; max-width: none; }
+.review .queueMode button { white-space: normal; font-size: .91rem; line-height: 1.15; }
+.review .queueHead :is(.icon,.filter) { border: none; color: var(--muted); height: 44px; width: 40px; }
+.review .replay .playlist { gap: 10px; min-width: 0; }
+.review .rallies button {
+  padding: .68rem .82rem;
+  gap: 10px;
+  min-height: 62px;
+  border: none;
+  border-radius: 12px;
+  transition: color .16s ease-out, background-color .18s ease-out;
+}
+.review .rallies button[aria-pressed=true] {
+  background: var(--control-well);
+  color: var(--accent);
+}
+.review .rallyResult > b { font-size: .97rem; }
+.review .rallyTimes b { font-size: .94rem; font-weight: 505; }
+.review .rallies[data-coached] button { min-height: 54px; }
+.review .rallies[data-coached] .rallyTimes {
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.review .rallies[data-coached] .rallyTimes small {
+  flex: none;
+  font-size: .84rem;
+  font-variant-numeric: tabular-nums;
+}
+.review .rallies[data-coached] [aria-pressed=true] small { color: inherit; }
+.matchReview .rallies {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: min(41svh, 390px);
+}
+.matchReview .replay:not(:has(.coachAction)) .rallies { max-height: min(62svh, 700px); }
+.courtDetails > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 6px;
+  border-radius: var(--button);
+  background: transparent;
+  list-style: none;
+  font-size: .92rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+.courtDetails > summary::after { display: none; }
+.courtDetails[open] > summary { color: var(--accent); }
+.courtDetails[open] > summary svg:last-child { transform: rotate(45deg); }
+.courtDetails .coordinates {
+  border: none;
+  background: var(--surface-soft);
+  border-radius: 14px;
+  padding: 16px;
+  margin-top: 6px;
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px 26px;
+}
+.courtDetails .courtTitle { grid-column: 1/-1; }
+.courtDetails .courtPlane, .courtDetails .legend { grid-column: 1; }
+.courtDetails .coordinates .distancePanel { grid-area: 2/2/4/3; border: 0; padding: 0; }
+.courtDetails .coordinates[data-spatial=true] .distancePanel { grid-column: 1/-1; }
+.courtDetails .distanceValue strong { font-size: clamp(2rem, 3.2vw, 2.85rem); }
+@media (hover: hover) and (pointer: fine) {
+  .review :is(.reviewActions, .tools) :is(.scoreOpen, .person, .identify, .icon, .switch):hover,
+  .clipMenu :is(a,button):hover, .review .rallies button[aria-pressed=false]:hover {
+    color: var(--text);
+    background-color: var(--surface-soft);
+  }
+  .review .tabs button:hover, .courtDetails summary:hover { color: var(--accent); }
+}
+@container playback (width < 760px) {
+  .reviewBar .tools { gap: 0; }
+  .reviewBar .tools .switch { padding-inline: 8px; }
+  .reviewBar .viewSwitch button { padding-inline: 11px; }
+}
+@container playback (width < 640px) {
+  .reviewBar { margin-top: 7px; gap: 3px; }
+  .reviewBar .tools .switch { justify-content: center; width: 41px; }
+  .reviewBar .tools .switch span {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@container playback (width < 470px) {
+  .reviewBar .tools .pointEdit { padding-inline: 4px; font-size: .815rem; }
+  .reviewBar .viewSwitch button { padding-inline: 10px; min-height: 42px; }
+  .reviewBar .viewSwitch button svg { display: none; }
+  .reviewBar .tools { margin-inline: auto 0; }
+  .reviewBar .tools .clipActions { width: 40px; }
+}
+@container playback (width < 390px) {
+  .reviewBar .tools .pointEdit { width: 43px; }
+  .reviewBar .pointEdit span { position: absolute; clip-path: inset(50%); }
+}
+@container playlist (width < 342px) {
+  .review .queueMode { gap: 11px; }
+  .review .queueMode button { font-size: .83rem; }
+  .review .queueHead .icon, .review .queueHead .filter { width: 36px; }
+}
+@media (min-width: 891px) {
+  .matchReview .replay:has(.movie.portrait) {
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 40%);
+    max-width: 1120px;
+    margin-inline: auto;
+  }
+  .matchReview .replay:has(.movie.portrait) .screen { background: var(--control-well); }
+}
+@media (max-width: 970px) {
+  .reviewHead { gap: 12px; }
+  .reviewHead .tabs button { padding-inline: 14px; }
+  .reviewActions { gap: 0; }
+}
+@media (max-width: 890px) {
+  .matchReview .replay {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "film" "advice" "list";
+    grid-template-rows: auto;
+    gap: 16px;
+  }
+  .matchReview .replay:not(:has(.coachAction)) { grid-template-areas: "film" "list"; }
+  .matchReview .replay .videoMain { display: contents; }
+  .matchReview .replay .playback { grid-area: film; }
+  .matchReview .replay .courtDetails { grid-row: 4; }
+  .matchReview .movieOptions { display: flex; flex-direction: column; min-width: 0; gap: 12px; grid-row: 5; }
+  .matchReview .movieOptions:empty { display: none; }
+  .matchReview .rallies button { flex: 0 0 auto; }
+  .matchReview .rallies.allRallies { grid-template-columns: minmax(0, 1fr); }
+  .matchReview .rallies { padding: 0; max-height: 365px; scroll-snap-type: none; }
+  .matchReview .replay .coachAction { gap: 11px; }
+  .matchReview .coachAction > .coachBtns { gap: 12px; }
+  .matchReview .coachHead h3 { margin-top: 8px; }
+  .matchReview .playback:not(.expanded) .movie.portrait { --max-film: 56svh; }
+  .review .rallies[data-coached] .rallyTimes { flex-direction: row; }
+}
+@media (max-width: 740px) {
+  .reviewHead {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px 8px;
+    margin-bottom: 16px;
+  }
+  .reviewHead :is(h1,h2) { font-size: clamp(1.25rem, 4.85vw, 1.55rem); }
+  .reviewHead .tabs { grid-area: 2 / 1 / 3 / -1; }
+  .reviewHead .tabs button { flex: 1; min-height: 38px; }
+  .reviewHead .reviewActions { grid-column: 2; }
+  .reviewActions :is(.scoreOpen, .person, .icon, .identify) { font-size: .85rem; padding-inline: 5px; }
+  .reviewActions .scoreOpen svg { display: none; }
+  .reviewActions :is(.icon, .person, .identify) { width: 40px; }
+  .reviewActions .identify span { display: none; }
+  .app:has(.matchReview) { padding-top: 10px; }
+  .matchReview .playback:not(.expanded) .screen { border-radius: 12px; }
+  .matchReview .transport { padding-top: 6px; }
+  .matchReview .replay .coachAction { border-radius: 15px; }
+}
+@media (max-width: 580px) {
+  .matchReview .replay .courtDetails .coordinates { display: flex; align-items: stretch; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clipMenu, .reviewBar button, .tipBody, .tipDetails svg { transition: none; }
+}

@@ -1,7 +1,7 @@
 "use client"
 
 import { Dialog } from "@base-ui/react/dialog"
-import { ArrowUpRight, Play, X } from "lucide-react"
+import { Play, X } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 
 type Props = { clip: string; poster: string; detailHref: string }
@@ -31,34 +31,47 @@ function Replay({ clip, poster, open, retry }: ClipProps) {
       window.clearTimeout(timeout)
       if (!signal.aborted) setState("ready")
     }
+    const show = (src: string) => {
+      video.src = src
+      if (!document.hidden) void video.play().catch(() => {})
+    }
+    const mediaError = () => {
+      // Some WebKit players can decode MP4 over HTTP but reject blob URLs.
+      // Retry the original file only after a successful download.
+      if (!signal.aborted && url && video.error?.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED) {
+        URL.revokeObjectURL(url)
+        url = undefined
+        show(clip)
+      } else fail()
+    }
     video.addEventListener("loadeddata", ready)
-    video.addEventListener("error", fail)
+    video.addEventListener("error", mediaError)
 
     // Sites can return the full MP4 for a byte range. Safari can seek inside a local Blob.
-    async function start(element: HTMLVideoElement) {
+    async function start() {
       try {
         const response = await fetch(clip, { signal, mode: "same-origin" })
         if (!response.ok) throw new Error("Clip unavailable")
         const file = await response.blob()
         if (signal.aborted) return
         url = URL.createObjectURL(file.slice(0, file.size, "video/mp4"))
-        element.src = url
-        // The native play control remains available if autoplay is blocked.
-        if (!document.hidden) await element.play().catch(() => {})
+        show(url)
       } catch {
         fail()
       }
     }
 
-    void start(video)
+    void start()
     document.addEventListener("visibilitychange", visibility)
     window.addEventListener("pagehide", pause)
     return () => {
       window.clearTimeout(timeout)
       video.removeEventListener("loadeddata", ready)
-      video.removeEventListener("error", fail)
+      video.removeEventListener("error", mediaError)
       controller.abort()
       pause()
+      video.removeAttribute("src")
+      video.load()
       if (url) URL.revokeObjectURL(url)
       document.removeEventListener("visibilitychange", visibility)
       window.removeEventListener("pagehide", pause)
@@ -141,7 +154,7 @@ export function PointDialog({ clip, poster, detailHref }: Props) {
         <Dialog.Popup ref={locate} className="pc-point" finalFocus={() => !navigating.current}>
           <Dialog.Title className="pc-point-title">Розыгрыш целиком</Dialog.Title>
           <Dialog.Description className="pc-point-title">
-            Видео без звука. Ближняя пара остаётся в глубине корта. Соперница играет коротко, и игрок тянется к сетке.
+            Без звука. Оба игрока ближней пары стоят в глубине. Соперница играет коротко, и игрок делает выпад к сетке.
           </Dialog.Description>
           <div className="pc-point-bar">
             <a href={detailHref} onClick={event => {
@@ -149,7 +162,7 @@ export function PointDialog({ clip, poster, detailHref }: Props) {
               navigating.current = true
               setOpen(false)
             }}>
-              Открыть разбор <ArrowUpRight aria-hidden size={18} />
+              Открыть разбор
             </a>
             <Dialog.Close aria-label="Закрыть видео"><X aria-hidden size={22} /></Dialog.Close>
           </div>

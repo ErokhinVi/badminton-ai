@@ -6,8 +6,8 @@ import {
   Plus,
   X,
   Funnel,
-  ChartColumn,
-  Film,
+  Trophy,
+  Info,
   PencilLine,
   Play,
   Expand,
@@ -16,19 +16,19 @@ import {
   MapPinned,
 } from "lucide-react"
 import { Game, emptyRally, inPlay, suggestInterval, stamp, matchInfo, playingTime, Rally } from "@/data/game"
+import { Modal } from "./common"
 import { points } from "@/data/ru"
 import { tactics } from "@/data/coaching"
 import { teams, conflictingPartner } from "@/data/tracking"
 import { api } from "@/data/api"
 import { PracticeReport } from "./practice"
 import { Stats, initialCourt } from "./stats"
-import { Edit, Player } from "./player"
+import { Edit, Player, type Position } from "./player"
 import { pointLabel } from "@/data/insights"
 import { matchSelection } from "@/data/progress"
 const sections = ["#example", "#stats"]
 const exampleLinks = [...sections, "#analysis", "#advice", "#episode-2"]
 type Selection = { ids: number[]; label: string; slug?: string; source?: "court" }
-type Position = { t: number; zone?: number; play?: boolean; resumeAt?: number }
 
 function ScoreEditor({
   row,
@@ -47,10 +47,10 @@ function ScoreEditor({
   const corrected = estimate && estimate.win !== row.win
   const reasons = {
     repeat: ["Переигровка?", "Возможно, подачу повторили. Очко не засчитано."],
-    gap: ["Без счёта", "В паузе могла быть ещё одна подача. Очко не засчитано."],
-    server: ["Без счёта", "Неясно, какая пара подавала следующей. Очко не засчитано."],
+    gap: ["Без счёта", "В паузе могла быть еще одна подача. Счет не изменился."],
+    server: ["Без счёта", "Неясно, кто подавал следующим. Счет не изменился."],
     cut: ["Обрыв записи", "В конце записи не видно, кому досталось очко."],
-    last: ["Без счёта", "Исход не виден. Следующую подачу определить не удалось."],
+    last: ["Без счёта", "Не видно, кто взял очко и подавал следующим."],
   }
   const reason = !corrected && estimate?.withheld ? reasons[estimate.withheld] : undefined
   const verdict = row.win === null ? (reason?.[0] ?? "Без счёта") : row.win ? point : lost
@@ -59,9 +59,9 @@ function ScoreEditor({
     landing: "По приземлению волана",
     out: "Волан отскочил за боковой линией",
     board: "По смене счёта на табло",
-    handoff: "По возврату волана в руку перед подачей",
+    handoff: "По тому, кто взял волан перед подачей",
     formation: "По расстановке перед следующей подачей",
-    finish: "По счёту перед последним очком и завершению матча",
+    finish: "По счету перед последним очком и концовке матча",
     review: "По разбору видео",
   }
   const detail = corrected
@@ -96,6 +96,7 @@ type ReportProps = {
   m: Game
   example?: boolean
   pairSettings?: ReactNode
+  actions?: ReactNode
   saved?: (g: Game) => void
 }
 
@@ -106,7 +107,7 @@ export function Report(props: ReportProps) {
   return <RallyReport {...props} />
 }
 
-function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
+function RallyReport({ m, example = false, saved, pairSettings, actions }: ReportProps) {
   const data = m.report!,
     s = data.summary,
     rows = data.rallies
@@ -115,10 +116,11 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
   const conflict = useMemo(() => !pair && conflictingPartner(data, count), [pair, data, count])
   const tips = useMemo(() => tactics(data, pair, count), [data, pair, count])
   const byIndex = useMemo(() => new Map(tips.map((t) => [t.index, t])), [tips])
+  const [showScore, scoreVisible] = useState(false)
   const [visit, restart] = useState(0)
   const [adviceEntry, setAdviceEntry] = useState(false)
-  const [tab, show] = useState(() =>
-    example && typeof location !== "undefined" && location.hash === "#stats" ? 1 : 0,
+  const [tab, setTab] = useState(() =>
+    typeof location !== "undefined" && location.hash === "#stats" ? 1 : 0,
   )
   const [filter, narrow] = useState(0),
     [id, pick] = useState(-1)
@@ -127,6 +129,12 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
   const [pending, wait] = useState(false),
     [error, fail] = useState("")
   const [moment, seek] = useState<Position>()
+  // A direct link to Stats only needs the map preview, not a second decoder.
+  const [hasReplay, mountReplay] = useState(tab === 0)
+  function show(index: number) {
+    if (index === 0) mountReplay(true)
+    setTab(index)
+  }
   const [expanded, expand] = useState(false)
   const target = useRef<HTMLDivElement>(null),
     playlist = useRef<HTMLDivElement>(null)
@@ -136,27 +144,25 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
   const focused = coached && hasTips && !selection
   function set(i: number) {
     show(i)
-    if (i === 1) {
-      // Snapshot the lesson before unmounting. A stats selection or a fresh link replaces this moment.
-      const video = adviceEntry ? target.current?.querySelector<HTMLVideoElement>(".replay video") : null
-      if (video?.readyState && !video.error && row && video.currentTime >= row.start && video.currentTime < row.end)
-        seek({ ...moment, t: moment?.t ?? row.start, play: false, resumeAt: video.currentTime })
-      else seek((prev) => (prev?.play ? { ...prev, play: false } : prev))
-    }
     if (example) {
       if (location.hash !== sections[i]) history.replaceState(history.state, "", sections[i])
     } else if (i === 1 || location.hash === "#stats") {
       history.replaceState(history.state, "", i === 1 ? "#stats" : location.pathname + location.search)
     }
   }
-  function reveal() {
+  function reveal(film = false) {
     requestAnimationFrame(() => {
       const box = target.current
       if (!box) return
       const heading = example ? box.querySelector<HTMLElement>(".textOnly .coachHead h3") : null
+      const screen = film && matchMedia("(max-width: 890px)").matches
+        ? box.querySelector<HTMLElement>(".player:not(.textOnly) .screen") : null
       if (playlist.current?.contains(document.activeElement)) heading?.focus({ preventScroll: true })
-      if (heading || box.getBoundingClientRect().top < 0 || box.getBoundingClientRect().top > window.innerHeight * 0.28)
-        box.scrollIntoView({
+      const destination = screen ?? box
+      const rect = destination.getBoundingClientRect()
+      const top = screen ? parseFloat(getComputedStyle(screen).scrollMarginBlockStart) : 0
+      if (heading || rect.top < top - 1 || rect.top > window.innerHeight * .28 || (screen && rect.bottom > innerHeight - 80))
+        destination.scrollIntoView({
           block: "start",
           behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
         })
@@ -171,7 +177,6 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
       if (!exampleLinks.includes(hash)) return
       if (hash === "#stats") {
         show(1)
-        seek((prev) => prev && { ...prev, play: false, resumeAt: undefined })
       } else {
         // A public link starts a fresh replay, even after switching to the whole match or 3D.
         // In-report selections use replaceState, so they keep their current playback and filters.
@@ -300,6 +305,7 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
   }
   function open(ids: number[], label: string, first?: number, at?: Position, source?: "court") {
     if (!ids.length) return
+    if (tab === 1) restart(n => n + 1)
     select({ ids, label, source })
     narrow(0)
     const i = first !== undefined && ids.includes(first) ? first : ids[0]
@@ -308,7 +314,7 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
       seek(at)
     } else choose(i, true)
     set(0)
-    reveal()
+    reveal(true)
   }
   function compareReceive(other: number) {
     if (!row || tip?.earlierReceive !== other || !byIndex.get(other)?.positive) return
@@ -320,6 +326,7 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
     open([current, other], "Сравнение приёма", other)
   }
   useLayoutEffect(() => {
+    if (tab !== 0) return
     const list = playlist.current
     const active = list?.querySelector<HTMLElement>("[aria-pressed=true]")
     if (!list || !active) return
@@ -352,7 +359,7 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
     movie?.pause()
     const candidate = add ? suggestInterval(rows, m.duration, movie?.currentTime ?? 0) : row
     if (!candidate) {
-      fail("В записи нет свободного места. Сократите один из розыгрышей.")
+      fail("Между розыгрышами нет паузы. Сначала сократите соседний розыгрыш.")
       return
     }
     fail("")
@@ -383,7 +390,7 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
     const next = editing?.add ? [...rows, r] : rows.map((v, i) => (i === current ? r : v))
     next.sort((a, b) => a.start - b.start)
     if (next.some((row, i) => i > 0 && row.start < next[i - 1].end))
-      throw new Error("Этот отрезок пересекается с другим розыгрышем. Сдвиньте начало или конец.")
+      throw new Error("Отрезок заходит на соседний розыгрыш. Сдвиньте начало или конец.")
     await replace(next, next.indexOf(r), editing === null)
   }
   const scores: string[] = []
@@ -391,7 +398,7 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
   for (const r of rows) {
     const value = games.get(r.game) ?? [0, 0]
     if (r.win !== null) value[r.win ? 0 : 1]++
-    scores.push(value.join(" : "))
+    scores.push(value.join(":"))
     games.set(r.game, value)
   }
   const seconds = s.seconds ?? rows.map(inPlay).reduce((total, row) => total + row.end - row.start, 0)
@@ -406,66 +413,7 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
         : "Первая сторона"
   const outcome = s.result === "won" ? "Победа" : s.result === "lost" ? "Поражение" : null
   return (
-    <div className="report stack">
-      <div className="scoreboard">
-        <div className="overview">
-          <div>
-            {example ? (
-              <h2>
-                {m.title} <span className="demoLabel">Пример</span>
-              </h2>
-            ) : (
-              <h1>{m.title}</h1>
-            )}
-            <p>
-              {example ? "EuroGames в Берне, 2023" : matchInfo(m)}
-              {rows.length > 0 && <span>Игровое время {playingTime(seconds)}</span>}
-            </p>
-          </div>
-          {s.labelled > 0 && (
-            <section className="gameScore" aria-label={example ? "Очки в отрывке" : "Счет матча"}>
-              <div className="scoreTotals">
-                <b>
-                  {example
-                    ? "Очки в отрывке"
-                    : data.me === null
-                      ? team
-                      : (outcome ?? (s.scores.length === 1 ? "Гейм " + s.scores[0].game : "Счёт по геймам"))}
-                </b>
-                {s.games && outcome && <strong>{s.games.join(" : ")}</strong>}
-              </div>
-              <div className="scoreGames">
-                {s.scores.map((g) => (
-                  <button
-                    key={g.game}
-                    className="score"
-                    aria-label={(example ? "Очки в отрывке" : "Гейм " + g.game) + ", " + g.score.join(" : ")}
-                    onClick={() =>
-                      open(
-                        rows.flatMap((r, i) => (r.game === g.game ? [i] : [])),
-                        example ? "Розыгрыши в отрывке" : "Гейм " + g.game,
-                      )
-                    }
-                  >
-                    {g.score.join(" : ")}
-                  </button>
-                ))}
-              </div>
-              <small>
-                {s.labelled !== rows.length
-                  ? (estimated ? "По видео учтено " : "Учтено ") +
-                    s.labelled +
-                    " из " +
-                    rows.length +
-                    " розыгрышей"
-                  : estimated
-                    ? "Примерный счёт по видео"
-                    : team + " слева"}
-              </small>
-            </section>
-          )}
-        </div>
-      </div>
+    <div className="report review matchReview stack">
       <div className="tabTarget" ref={target} id={example ? "analysis" : undefined} data-advice-entry={adviceEntry || undefined}>
         {example && (
           <>
@@ -473,24 +421,65 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
             <span className="jumpAnchor" id="advice" />
           </>
         )}
-        <div className="tabs" role="group" aria-label="Раздел разбора">
-          <AnimatedBackground value={String(tab)} className="tabThumb">
-            {["Розыгрыши", "Статистика"].map((l, i) => (
-              <button
-                data-id={String(i)}
-                aria-pressed={i === tab}
-                key={i}
-                onClick={() => {
+        <header className="reviewHead">
+          {example ? <h2>{m.title} <span className="demoLabel">Пример</span></h2> : <h1>{m.title}</h1>}
+          <div className="tabs" role="group" aria-label="Раздел разбора">
+            <AnimatedBackground value={String(tab)} className="tabThumb">
+              {["Розыгрыши", "Статистика"].map((label, i) => (
+                <button data-id={String(i)} aria-pressed={i === tab} key={i} onClick={() => {
                   set(i)
                   if (matchMedia("(max-width:890px)").matches) reveal()
-                }}
-              >
-                {i === 0 ? <Film size="1em" /> : <ChartColumn size="1em" />}
-                {l}
-              </button>
-            ))}
-          </AnimatedBackground>
-        </div>
+                }}>
+                  {label}
+                </button>
+              ))}
+            </AnimatedBackground>
+          </div>
+          <div className="reviewActions">
+            <button type="button" className="inline scoreOpen" aria-haspopup="dialog" onClick={() => {
+              target.current?.querySelectorAll("video").forEach((video) => video.pause())
+              scoreVisible(true)
+            }}>
+              {s.labelled ? <Trophy size={17} /> : <Info size={17} />}
+              {s.labelled ? "Счет" : "О матче"}
+            </button>
+            {actions}
+          </div>
+        </header>
+        {showScore && (
+          <Modal close={() => scoreVisible(false)}>
+            <h2 id="modal-heading">{example ? "Очки в отрывке" : s.labelled ? "Счет матча" : "О матче"}</h2>
+            <div className="scoreSheet stack">
+              <small>{example ? "EuroGames в Берне, 2023" : matchInfo(m)}</small>
+              {s.labelled > 0 && (
+                <section className="gameScore" aria-label={example ? "Очки в отрывке" : "Счет матча"}>
+                  {outcome && data.me !== null && (
+                    <h3>{outcome}{s.games && <span> {s.games.join(":")}</span>}</h3>
+                  )}
+                  <div className="scoreGames">
+                    {s.scores.map((g) => (
+                      <button key={g.game} className="score" onClick={() => {
+                        scoreVisible(false)
+                        open(rows.flatMap((r, i) => (r.game === g.game ? [i] : [])),
+                          example ? "Розыгрыши в отрывке" : "Гейм " + g.game)
+                      }}>
+                        <span><Play size={15} fill="currentColor" />{example ? "Отрывок" : "Гейм " + g.game}</span>
+                        <strong>{g.score.join(":")}</strong>
+                      </button>
+                    ))}
+                  </div>
+                  <small>
+                    {data.me === null ? team + " слева." : "Ваши очки слева."}{" "}
+                    {s.labelled !== rows.length
+                      ? "Учтено " + s.labelled + " из " + rows.length + " розыгрышей."
+                      : estimated ? "Счет по видео может быть неточным." : ""}
+                  </small>
+                </section>
+              )}
+              {rows.length > 0 && <p>Игровое время {playingTime(seconds)}</p>}
+            </div>
+          </Modal>
+        )}
         {conflict && (
           <div className="pairWarning" role="status">
             <span>
@@ -499,8 +488,8 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
             {pairSettings}
           </div>
         )}
-        <TransitionPanel activeIndex={tab} className="reportPane">
-          {tab === 0 ? (
+        {hasReplay && (
+          <TransitionPanel activeIndex={0} className="reportPane" hidden={tab !== 0}>
             <div className="stack" key="video">
               <div className="replay">
                 <div className="stack">
@@ -513,6 +502,7 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
                     count={visible.length}
                     pos={pos}
                     moment={moment}
+                    active={tab === 0}
                     tip={tip}
                     compareReceive={compareReceive}
                     tips={tips}
@@ -560,17 +550,17 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
                       <div className="queueMode" role="group" aria-label="Показывать розыгрыши">
                         <AnimatedBackground value={focused ? "tips" : "all"} className="queueThumb">
                           <button data-id="tips" aria-pressed={focused} onClick={() => reset(true)}>
-                            С советами <small>{tips.length}</small>
+                            С советами
                           </button>
                           <button data-id="all" aria-pressed={!focused} onClick={() => reset(false)}>
-                            Все <small>{rows.length}</small>
+                            Все розыгрыши
                           </button>
                         </AnimatedBackground>
                       </div>
                     ) : (
                       <h3>{points(rows.length)}</h3>
                     )}
-                    {visible.length > 3 && (
+                    {visible.length > 6 && (
                       <button
                         className="icon expandList"
                         aria-pressed={expanded}
@@ -597,7 +587,7 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
                         ))}
                       </select>
                     </label>
-                    {!example && (
+                    {!example && !focused && (
                       <button
                         className="icon"
                         title="Добавить розыгрыш"
@@ -614,11 +604,11 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
                       {labels[filter]} <X size={14} />
                     </button>
                   )}
-                  <div ref={playlist} className={"rallies" + (expanded ? " allRallies" : "")}>
+                  <div ref={playlist} className={"rallies" + (expanded ? " allRallies" : "")} data-coached={focused || undefined}>
                     {visible.map((i) => {
                       const r = rows[i],
                         advice = byIndex.get(i),
-                        title = advice?.title ?? pointLabel(r, data.me)
+                        title = advice?.title ?? pointLabel(r, data.me, data.mate)
                       return (
                         <button
                           key={i}
@@ -626,21 +616,19 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
                           onClick={(event) => {
                             choose(i)
                             const fromAdvice = event.detail > 0 && adviceEntry
-                            if (fromAdvice || matchMedia("(max-width:890px)").matches) reveal()
+                            if (fromAdvice || matchMedia("(max-width:890px)").matches) reveal(true)
                           }}
                         >
-                          <span className="rallyNumber" aria-hidden={i === current}>
-                            {i === current ? <Play fill="currentColor" size={14} /> : i + 1}
-                          </span>
+                          {!focused && <span className="rallyNumber">{i + 1}</span>}
                           <span className="rallyTimes">
                             <b>{title}</b>
                             <small className="metaRow">
-                              {advice && <Lightbulb size={14} />}
+                              {!focused && advice && <Lightbulb size={14} />}
                               <time>{stamp(r.start)}</time>
-                              {s.scores.length > 1 && <span>Гейм {r.game}</span>}
+                              {!focused && s.scores.length > 1 && <span>Гейм {r.game}</span>}
                             </small>
                           </span>
-                          {r.win !== null && (
+                          {!focused && r.win !== null && (
                             <span className="rallyResult">
                               <b className={r.win ? "won" : "lost"}>{scores[i]}</b>
                               <small>
@@ -676,7 +664,10 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
                 </aside>
               </div>
             </div>
-          ) : (
+          </TransitionPanel>
+        )}
+        {tab === 1 && (
+          <TransitionPanel activeIndex={1} className="reportPane">
             <Stats
               m={m}
               pair={pair}
@@ -690,8 +681,8 @@ function RallyReport({ m, example = false, saved, pairSettings }: ReportProps) {
               }}
               example={example}
             />
-          )}
-        </TransitionPanel>
+          </TransitionPanel>
+        )}
       </div>
       {editing && (
         <Edit

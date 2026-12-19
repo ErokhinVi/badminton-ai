@@ -1,0 +1,190 @@
+/* Review routes only. The art shares the landing's existing sticky stage.
+   Below the first 9% of travel, its original scroll sequence fills the lens. */
+.pc-track:has(.coach-study) .pc-canvas { opacity: var(--coach-out, 0); }
+.pc-object:has(.coach-study) { overflow: clip; }
+.coach-study {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  inset: 0 0 0 55.8%;
+  opacity: calc(1 - var(--coach-out, 0));
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  transform: translateY(calc(var(--coach-out, 0) * -12svh));
+  container-type: size;
+}
+.coach-strike, .coach-scene {
+  position: relative;
+  aspect-ratio: 1;
+  width: min(94cqw, 82cqh);
+}
+.coach-strike {
+  aspect-ratio: 1.5;
+  width: min(93cqw, 112cqh);
+  top: -3cqh;
+}
+.coach-twin {
+  position: relative;
+  aspect-ratio: 1.5;
+  width: min(96cqw, 123cqh);
+  margin-right: 3cqw;
+}
+.pc-track:has(.coach-twin) .pc-example { gap: .7em; }
+.pc-track:has(.coach-twin) .pc-example::before {
+  content: "";
+  width: 4.7em;
+  aspect-ratio: 1.6;
+  border-radius: .64em;
+  background: url("/concepts/coach/step.webp") center / cover;
+  box-shadow: 0 .1em .3em #07280e18;
+}
+@media (aspect-ratio > 11/10) {
+  .coach-study[data-view="twin"] { left: 53.4%; }
+  .landing .pc-track:has(.coach-twin) .pc-lead h1 {
+    font-size: clamp(2.25rem, min(6.63vw, 12.35svh), 8rem);
+  }
+}
+.coach-twin::before {
+  content: "";
+  position: absolute;
+  inset: 78% 6% -3% 6%;
+  background: radial-gradient(ellipse closest-side, #162e166b, transparent);
+  transform: rotate(-4deg);
+}
+.coach-twin > *, .coach-strike > img, .coach-strike > svg, .coach-court > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.coach-footwork {
+  filter: drop-shadow(0 0 8px #afff28);
+  stroke-dasharray: .25 1;
+  animation: coach-step 4.2s ease-in-out infinite;
+}
+.coach-landing {
+  opacity: .8;
+  animation: coach-land 4.2s ease-in-out infinite;
+}
+@keyframes coach-step {
+  0%, 46% { opacity: 0; stroke-dashoffset: .25; }
+  56%, 78% { opacity: 1; }
+  90%, 100% { opacity: 0; stroke-dashoffset: -1; }
+}
+@keyframes coach-land {
+  0%, 5%, 98%, 100% { opacity: .8; }
+  28%, 75% { opacity: 0; }
+}
+.coach-strike > svg { overflow: visible; }
+.coach-floor {
+  position: absolute;
+  inset: 79% -14% -7% 3%;
+  background:
+    radial-gradient(ellipse 18% 9% at 29% 50%, #17351766, transparent 86%),
+    radial-gradient(ellipse 11% 8% at 84% 33%, #17351744, transparent 89%),
+    radial-gradient(ellipse 47% 22% at 55% 52%, #31511e44, transparent 95%);
+}
+.coach-floor::before {
+  position: absolute;
+  content: "";
+  left: 17%;
+  top: 34%;
+  width: 25%;
+  height: 31%;
+  border-radius: 50%;
+  border: clamp(1px, .19cqw, 2.5px) solid #439a39;
+  box-shadow: inset 0 0 2cqw #a1e95899;
+  background: #d3ff875e;
+  transform: rotate(-1.5deg);
+}
+.coach-tube, .coach-feather {
+  position: absolute;
+  background-repeat: no-repeat;
+  background-position: top left;
+  background-size: 100% auto;
+  aspect-ratio: 2592/460;
+  transform: rotate(-32deg);
+}
+.coach-strike .coach-tube {
+  width: 128%;
+  left: -1%;
+  top: 115%;
+  transform: rotate(-22deg);
+}
+.coach-draw {
+  stroke-dasharray: 1;
+  animation: trace-hit 4.8s cubic-bezier(.45,0,.2,1) infinite;
+}
+.coach-joint { animation: trace-knee 4.8s ease-in-out infinite; }
+@keyframes trace-hit {
+  0%, 19%, 100% { stroke-dashoffset: 0; opacity: 1; }
+  41% { stroke-dashoffset: -1; opacity: 0; }
+  51% { stroke-dashoffset: 1; opacity: 0; }
+  80% { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes trace-knee {
+  0%, 20%, 89%, 100% { opacity: 1; }
+  40%, 68% { opacity: .13; }
+}
+[data-view="step"] .coach-scene { width: min(87cqw, 82cqh); }
+.coach-replay {
+  position: absolute;
+  aspect-ratio: 1.6;
+  overflow: clip;
+  border-radius: 4.2% / 6.72%;
+  background-color: #1c432d;
+  box-shadow: 0 .4cqw 1cqw #11341716, 0 4cqw 6cqw -2cqw #16412654;
+  outline: 1px solid #1b38141e;
+}
+.coach-replay video { display: block; width: 100%; height: auto; }
+[data-view="step"] .coach-replay { width: 100%; top: 18.75%; }
+[data-view="step"] .coach-tube { transform: rotate(-25deg); width: 139%; top: 82%; left: -6%; }
+[data-view="step"] .coach-feather {
+  width: 26%;
+  aspect-ratio: 734/512;
+  background-size: 353.13% auto;
+  background-position: 0 100%;
+  transform: rotate(-56deg);
+  top: 3%;
+  right: -2%;
+  filter: drop-shadow(.8cqw 1.1cqw 1.5cqw #0d2f2033);
+}
+[data-view="court"] .coach-scene { width: min(105cqw, 83cqh); margin-right: 2.2vw; }
+[data-view="court"] .coach-replay { width: 65%; top: 3.2%; left: 17.5%; }
+.coach-court {
+  position: absolute;
+  width: 100%;
+  aspect-ratio: 848/478;
+  top: 46%;
+}
+.coach-court:has([data-painted]) > img { visibility: hidden; }
+.coach-light {
+  position: absolute;
+  inset: 43% 17.55% 20%;
+  background: linear-gradient(180deg, #edffcd85, #c0fc875c, #beff8b21 93%, transparent);
+  clip-path: polygon(0 0, 100% 0, 82% 100%, 12% 84%);
+  mask-image: linear-gradient(black 15%, transparent 98%);
+}
+.coach-study:not([data-running]) :is(.coach-draw, .coach-joint, .coach-footwork, .coach-landing) { animation-play-state: paused; }
+@media (max-aspect-ratio: 11/10) {
+  .coach-study { inset: 8px 0 0; }
+  .coach-twin { margin: 0; width: min(99cqw, 125cqh); top: -6%; }
+  .pc-track:has(.coach-twin) .pc-example { gap: .5em; }
+  .pc-track:has(.coach-twin) .pc-example::before { width: 3.74em; }
+  .coach-strike { top: -8%; width: min(94cqw, 117cqh); }
+  [data-view="step"] .coach-scene { width: min(88cqw, 97cqh); top: -6%; }
+  [data-view="court"] .coach-scene { width: min(104cqw, 100cqh); margin: 0; }
+  [data-view="step"] .coach-tube { top: 83%; }
+  .coach-strike .coach-tube { width: 134%; top: 121%; }
+}
+@media (max-width: 410px) {
+  .pc-track:has(.coach-twin) .pc-lead .pc-actions { gap: .8em; }
+  .pc-track:has(.coach-twin) .pc-example::before { width: 3.22em; }
+}
+@media (max-width: 374px), (aspect-ratio > 11/10) and (max-width: 780px) {
+  .pc-track:has(.coach-twin) .pc-example::before { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach-study * { animation: none !important; }
+}

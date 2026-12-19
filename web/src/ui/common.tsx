@@ -6,19 +6,15 @@ import { t } from "@/data/ru"
 
 export function BrandMark({ name = t.brand }: { name?: ReactNode }) {
   return (
-    <>
-      <svg viewBox="0 0 40 40" width="1.18em" height="1.18em" aria-hidden="true">
-        <g transform="rotate(42 20 20)" fill="currentColor">
-          <path d="M8 7h6l3 16h-4zm8 0h8l-2 16h-4zm10 0h6l-5 16h-4zM13 25h14a7 7 0 1 1-14 0" />
-        </g>
-      </svg>
-      <span>{name}</span>
-    </>
+    <span className="brandName">
+      <img src="/brand/potok.svg" width="701" height="132" alt={t.brand} aria-hidden="true" />
+      <span className="sr-only">{name}</span>
+    </span>
   )
 }
-export function Brand({ app = false }: { app?: boolean }) {
+export function Brand() {
   return (
-    <Link prefetch={false} className="brand" href={app ? "/app/" : "/"}>
+    <Link prefetch={false} className="brand" href="/">
       <BrandMark />
     </Link>
   )

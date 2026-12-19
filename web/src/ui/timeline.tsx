@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react"
+import { useMemo, useRef, useState } from "react"
 import { Rally, ReportData, stamp } from "@/data/game"
 
 type Props = {
@@ -17,6 +17,8 @@ type Props = {
 // Expand a rally to the full seek bar for frame-level scrubbing. In the full
 // recording, show the measured intervals and the current position.
 export function Timeline({ practice, tipTimes, index, time, from, to, hits, rallies, seek, preview }: Props) {
+  // Chapter preview adapted from 21st.dev/@syeddhasnainn/components/video-player.
+  const [hover, setHover] = useState<number>()
   const drag = useRef<{ time?: number } | null>(null)
   function finish() {
     const target = drag.current?.time
@@ -57,9 +59,20 @@ export function Timeline({ practice, tipTimes, index, time, from, to, hits, rall
   )
   return (
     <div className="timeline">
+      {hover !== undefined && (
+        <output className="timelinePreview" aria-hidden="true"
+          style={{ left: "clamp(54px, " + (hover - from) / length * 100 + "%, 100% - 54px)" }}>
+          {tipTimes?.some(t => Math.abs(t - hover) < Math.min(1, length / 18))
+            ? "Совет "
+            : rallies && rallies.some(r => r.start <= hover && r.end >= hover)
+              ? "№" + (rallies.findIndex(r => r.start <= hover && r.end >= hover) + 1) + " "
+              : ""}
+          {stamp(hover)}
+        </output>
+      )}
       <div className="now" key={rallies ? -1 : index} aria-hidden="true">
         <b>{rallies ? (practice ? "Запись" : "Матч") : (practice ? "Повтор " : "Розыгрыш ") + (index + 1)}</b>
-        <small>{label}</small>
+        <small>{practice ? label : stamp(rallies ? value : elapsed) + " / " + stamp(rallies ? to : length)}</small>
       </div>
       <div className="timeRail" aria-hidden="true">
         {lines}
@@ -80,11 +93,18 @@ export function Timeline({ practice, tipTimes, index, time, from, to, hits, rall
             : (practice ? "Время в повторе № " : "Время в розыгрыше № ") + (index + 1)
         }
         aria-valuetext={label}
-        title={"В записи " + at}
+        aria-description={"В записи " + at}
         value={value}
         // "change" may follow "input" with React's previous controlled value
         // before the decoder acknowledges the seek. Handle each gesture once.
+        onPointerMove={(e) => {
+          if (e.pointerType !== "mouse" || e.buttons) return
+          const box = e.currentTarget.getBoundingClientRect()
+          setHover(from + Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) * length)
+        }}
+        onPointerLeave={() => setHover(undefined)}
         onPointerDown={(e) => {
+          setHover(undefined)
           if (preview && e.isPrimary && e.button === 0) drag.current = {}
         }}
         onPointerUp={finish}

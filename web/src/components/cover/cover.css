@@ -2,7 +2,7 @@
 .pc-track, .pc-guide, .auth {
   --edge: max(clamp(1.25rem, 6.45vw, 8rem), (100vw - 106rem) * .5, env(safe-area-inset-left), env(safe-area-inset-right));
 }
-.pc-track, .auth {
+.pc-track, .pc-guide, .auth {
   --cap: max(clamp(1.5rem, 4.2svh, 3rem), env(safe-area-inset-top));
 }
 .pc-track, .pc-guide {
@@ -25,6 +25,7 @@
   --base: max(clamp(1.25rem, 3.7svh, 3rem), env(safe-area-inset-bottom));
   position: relative;
   isolation: isolate;
+  z-index: 1;
 }
 .pc-track *, .pc-guide * { box-sizing: border-box; }
 .pc-track :where(a, button), .pc-guide :where(a, button) {
@@ -44,9 +45,10 @@
 .pc-track a:active { scale: none; }
 .pc-pin { position: relative; overflow: clip; }
 .pc-head {
-  position: absolute;
+  position: fixed;
   inset: var(--cap) var(--edge) auto;
   z-index: 4;
+  pointer-events: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -55,7 +57,21 @@
   font-size: 1rem;
   line-height: 1;
 }
-.pc-sign, .pc-head nav, .pc-head nav > *, .pc-next, .pc-actions, .pc-actions a {
+.pc-head :is(a, button) { pointer-events: auto; }
+.pc-head::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--cap)) calc(-1 * var(--edge)) -2rem;
+  background: color-mix(in srgb, var(--field) 86%, transparent);
+  backdrop-filter: blur(14px);
+  mask-image: linear-gradient(black calc(100% - 38px), transparent);
+  opacity: 0;
+  transition: opacity 240ms cubic-bezier(.22, 1, .36, 1);
+}
+.pc-head[data-raised]::before { opacity: 1; }
+@media (scripting: none) { .pc-head::before { opacity: 1; } }
+.pc-sign, .pc-head nav, .pc-head nav > *, .pc-actions, .pc-actions a {
   display: flex;
   align-items: center;
 }
@@ -71,14 +87,10 @@
   .auth .brand { margin-bottom: max(-1 * var(--mark-offset), -6px); }
 }
 .pc-head .pc-sign, .auth .brand {
-  margin-left: -.1em;
+  margin-left: 0;
   font-size: clamp(1.45rem, 2.1vw, 2.25rem);
-  font-weight: 660;
-  letter-spacing: -.047em;
-  gap: .2em;
   min-height: 44px;
 }
-.pc-sign svg, .auth .brand > svg { width: 1.04em; height: 1.04em; }
 .pc-head nav { gap: clamp(1.25rem, 2.6vw, 2.8rem); font-weight: 480; }
 .pc-head nav > * { min-height: 44px; }
 .pc-account {
@@ -96,7 +108,7 @@
   grid-template-columns: minmax(0, .87fr) minmax(0, 1.13fr);
   column-gap: 3vw;
   min-height: min(57vw, 56rem);
-  padding: calc(var(--cap) + 4.75rem) var(--edge) calc(var(--base) + 4.5rem);
+  padding: calc(var(--cap) + var(--nav-height, 44px) + 2rem) var(--edge) calc(var(--base) + 4.5rem);
 }
 .pc-lead { grid-template-columns: 56% minmax(0, 1fr); min-height: 100svh; }
 .pc-analysis {
@@ -168,21 +180,27 @@
   transition: background-color var(--rise-time), transform 200ms cubic-bezier(.27, .73, .16, 1);
 }
 .pc-actions .pc-primary:active > span { transform: scale(.98); }
-.pc-next {
+/* A keyboard shortcut between scenes. Scrolling needs no caption or hit box. */
+.pc-skip {
   position: absolute;
   z-index: 3;
+  top: calc(var(--cap) + var(--nav-height, 44px) + 10px);
   left: var(--edge);
-  bottom: var(--base);
-  min-height: 44px;
-  min-width: 44px;
-  gap: .65rem;
-  font-size: .94rem;
-  font-weight: 460;
-  color: var(--mist);
-  transition: color var(--rise-time);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
 }
-.pc-next svg { margin-left: -.16em; }
-.pc-actions a svg, .pc-next svg { transition: transform var(--rise-time); }
+.pc-track .pc-skip:focus-visible {
+  clip-path: none;
+  width: auto;
+  height: auto;
+  padding: .65rem 1rem;
+  border-radius: 2rem;
+  background: var(--field);
+  color: var(--grass);
+}
 .pc-object { position: absolute; inset: 0; pointer-events: none; }
 .pc-art {
   position: absolute;
@@ -221,6 +239,7 @@
   padding: clamp(.85rem, 4cqw, 1.8rem);
   white-space: nowrap;
 }
+.pc-surface { display: contents; }
 .pc-canvas { display: none; }
 .pc-opening { display: contents; }
 /* A deep link can be resolved before the script loads. Reserve the same
@@ -246,16 +265,6 @@
     align-content: center;
     scroll-margin: 0;
   }
-  /* Match the centre and the asymmetric vertical padding of each
-     mobile chapter without forcing its grid row past the viewport. */
-  @media (max-aspect-ratio: 11/10) {
-    .landing .pc-track:not([data-motion]) :is(.pc-analysis, .pc-training) {
-      grid-template-rows: auto auto;
-      padding-block: 1.2rem 3rem;
-    }
-    .landing .pc-track:not([data-motion]) .pc-analysis .pc-next { bottom: var(--base); }
-    .landing .pc-track:not([data-motion]) .pc-training { padding-block: 1.2rem .5rem; }
-  }
 }
 .pc-track[data-motion] { height: calc(100svh + var(--travel)); }
 .pc-track[data-motion] :is(.pc-analysis, .pc-training):not([data-visible]) { opacity: 0; }
@@ -270,22 +279,22 @@
   min-height: 0;
   pointer-events: none;
 }
-.pc-track[data-motion] .pc-head { opacity: var(--header, 1); pointer-events: none; }
-.pc-track[data-motion] :is(.pc-copy, .pc-next) { opacity: var(--shown, 0); }
-.pc-track[data-motion] .pc-copy { transform: translateY(var(--lift, 0)); }
-.pc-track[data-motion] .pc-analysis .pc-copy p,
-.pc-track[data-motion] .pc-analysis .pc-next span { opacity: var(--hint, 0); }
+.pc-track[data-motion] .pc-copy {
+  opacity: var(--shown, 0);
+  transform: translateY(var(--lift, 0));
+}
+.pc-track[data-motion] .pc-analysis .pc-copy p { opacity: var(--hint, 0); }
 .pc-track[data-motion] .pc-lead { --shown: 1; }
 .pc-track[data-motion] .pc-play { opacity: var(--play, 0); }
 .pc-track[data-motion] .pc-play:focus-visible { opacity: 1; }
-.pc-track[data-phase="0"]:not([data-nav-hidden]) .pc-head,
-.pc-track[data-phase="0"] .pc-lead :is(.pc-copy, .pc-next),
-.pc-track[data-phase="1"] .pc-analysis :is(.pc-copy, .pc-next),
+.pc-track[data-phase="0"] .pc-lead .pc-copy,
+.pc-track[data-phase="1"] .pc-analysis .pc-copy,
 .pc-track[data-phase="2"] .pc-training .pc-copy,
 .pc-track[data-phase="2"][data-play] .pc-play { pointer-events: auto; }
 .pc-track[data-motion]:not([data-phase="1"]) .pc-court,
 .pc-track[data-motion]:not([data-phase="2"]) .pc-still { opacity: 0; }
 .pc-track[data-phase]:not([data-phase="0"]) .pc-art { visibility: hidden; }
+.pc-track[data-painted] :is(.pc-start, canvas.pc-art, .pc-still, .pc-still-court) { opacity: 0; }
 .pc-track[data-painted] .pc-canvas {
   position: absolute;
   inset: 0;
@@ -297,12 +306,10 @@
 }
 
 @media (hover: hover) {
-  .pc-head a:hover, .pc-actions a:hover, .pc-next:hover { color: var(--grass); }
+  .pc-head a:not(.pc-sign):hover, .pc-actions a:hover { color: var(--grass); }
   .pc-head .pc-account:hover { border-color: white; color: var(--deep); background-color: white; }
   .pc-actions .pc-primary:hover { color: #0c2777; }
   .pc-actions .pc-primary:hover > span { background-color: #daffb5; }
-  .pc-actions a:hover svg { transform: translate(2px, -2px); }
-  .pc-next:hover svg { transform: translateY(3px); }
 }
 
 @media (max-width: 1080px), (max-height: 700px) {
@@ -311,7 +318,7 @@
   .pc-actions { font-size: .955rem; margin-top: 1.65rem; gap: .25rem 1.1rem; }
   .pc-actions a { min-height: 3.125rem; }
   .pc-actions .pc-primary > span { padding-inline: 1.35rem; }
-  .pc-track, .auth { --cap: max(1.2rem, 3svh, env(safe-area-inset-top)); }
+  .pc-track, .pc-guide, .auth { --cap: max(1.2rem, 3svh, env(safe-area-inset-top)); }
 }
 @media (aspect-ratio > 11/10) and (max-width: 925px) {
   .pc-actions { font-size: .89rem; gap: .25rem .82rem; }
@@ -327,7 +334,7 @@
 }
 @media (max-aspect-ratio: 11/10) {
   .pc-track, .pc-guide, .auth { --edge: max(clamp(1.25rem, 5.65vw, 4rem), env(safe-area-inset-left), env(safe-area-inset-right)); }
-  .pc-track, .auth { --cap: max(clamp(1rem, 2.9svh, 2rem), env(safe-area-inset-top)); }
+  .pc-track, .pc-guide, .auth { --cap: max(clamp(1rem, 2.9svh, 2rem), env(safe-area-inset-top)); }
   .pc-track {
     --base: max(2rem, 5.4svh, env(safe-area-inset-bottom));
   }
@@ -336,14 +343,19 @@
     gap: 0;
     align-items: start;
     justify-content: stretch;
-    padding: calc(var(--cap) + 44px + clamp(1.3rem, 5.3svh, 4.2rem)) var(--edge) 0;
+    padding: calc(var(--cap) + var(--nav-height, 44px) + clamp(1.3rem, 5.3svh, 4.2rem)) var(--edge) 0;
     grid-template-rows: auto 1fr;
     min-height: auto;
   }
   .pc-lead { min-height: 100svh; }
-  .pc-analysis, .pc-training { padding: clamp(2rem, 7svh, 5rem) var(--edge); row-gap: min(2rem, 4svh); }
-  .pc-analysis { padding-bottom: clamp(4.75rem, 16svh, 7rem); }
-  .pc-analysis .pc-next { bottom: 1.75rem; }
+  /* The static heading and the projected caption share the same centre,
+     including when scripts arrive after the browser resolves a fragment. */
+  .pc-analysis, .pc-training {
+    padding-block: calc(var(--cap) + var(--nav-height, 44px) + 1.25rem) 1rem;
+    grid-template-rows: auto auto;
+    align-content: center;
+    row-gap: min(2rem, 4svh);
+  }
   .pc-object {
     position: relative;
     --hero-floor: min(82vw, 36svh);
@@ -372,16 +384,11 @@
   .pc-account { padding-inline: 1.1rem; }
   .pc-court, .pc-photo { align-self: center; justify-self: center; }
   .pc-court { width: min(121%, 107vw, 85svh); }
-  .pc-photo { width: min(100%, clamp(75svh, 100svh - 10rem, 81svh)); }
+  .pc-photo { width: min(100%, clamp(63svh, 100svh - 14rem, 81svh)); }
   .pc-photo img { border-radius: min(20px, 2.45vw); }
-  .pc-next span { display: none; }
-  .pc-analysis .pc-next span { display: inline; opacity: var(--hint, 1); }
-  .pc-track[data-motion] :is(.pc-analysis, .pc-training) { align-content: center; padding-block: 4.7rem 6.5rem; grid-template-rows: auto auto; }
-  .pc-track[data-motion] .pc-analysis .pc-next { bottom: var(--base); }
-  .pc-track[data-motion] .pc-training { padding-bottom: 4rem; }
 }
 @media (max-aspect-ratio: 11/10) and (min-width: 630px) {
-  .pc-lead { padding-top: calc(var(--cap) + 44px + 3.25svh); }
+  .pc-lead { padding-top: calc(var(--cap) + var(--nav-height, 44px) + 3.25svh); }
   .pc-art { --side: min(112vw, (var(--room) - 18px) / .934); }
   .pc-actions { font-size: 1.12rem; margin-top: 1.75rem; gap: .5rem 1.65rem; }
   .pc-actions a { min-height: 3.44rem; }
@@ -411,13 +418,11 @@
   .pc-track { --pc-motion: 0; }
 }
 @media (max-height: 520px) and (aspect-ratio > 11/10) {
-  .pc-track, .auth { --cap: max(10px, env(safe-area-inset-top)); }
+  .pc-track, .pc-guide, .auth { --cap: max(10px, env(safe-area-inset-top)); }
   .pc-copy h1 { font-size: clamp(1.8rem, min(6.1vw, 14.2svh), 3.3rem); }
   .pc-lead { padding-block: clamp(calc(var(--cap) + 52px), 22svh, 4.5rem) 1.5rem; }
   .pc-analysis, .pc-training { min-height: 100svh; padding-block: 1.5rem; }
   .pc-copy p, .pc-actions { margin-top: 1rem; }
-  .pc-next { display: none; }
-  /* Leave the arrow clear when both actions first fit on one line. */
   .pc-art { width: min(61vw, 87svh, max(55vw, 100vw - 14.75rem)); }
 }
 @media (aspect-ratio > 11/10) and (max-width: 660px) {
@@ -442,8 +447,7 @@
     --edge: max(clamp(1.25rem, 6.45vw, 8rem), (100vw - min(106rem, 214svh)) * .5, env(safe-area-inset-left), env(safe-area-inset-right));
   }
   main.landing .pc-tail > footer.limit, .pc-tail > footer { margin-inline: var(--edge); }
-  /* Reserve the same space for the header and next link. Count the
-     link in the measured content so enlarged text can use the fallback. */
+  /* Leave space around the title even at increased text scale. */
   .pc-track[data-motion] .pc-lead {
     --lead-space: clamp(3rem, 72px, 4.5rem);
     padding-block: calc(var(--cap) + var(--lead-space) + .25rem) 0;
@@ -456,3 +460,13 @@
   .pc-court { width: min(106%, 147svh); }
   .pc-copy h1 { font-size: clamp(2.25rem, clamp(11.3svh, 4.7vw, 13svh), 6.35rem); }
 }
+
+/* The header stays above all chapters, including the stacked fallback. */
+.pc-track:not([data-motion]) :is(.pc-analysis, .pc-training) {
+  scroll-margin-top: calc(var(--cap) + var(--nav-height, 44px) + 16px);
+}
+@media (forced-colors: active), (scripting: none) {
+  .pc-head::before { mask-image: none; background-color: var(--field); bottom: -8px; }
+}
+@media (prefers-reduced-motion: reduce) { .pc-head::before { transition: none; } }
+@media print { .pc-head { position: absolute; } }

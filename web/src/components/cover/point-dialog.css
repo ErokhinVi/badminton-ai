@@ -25,7 +25,7 @@
   min-height: 52px;
   padding: 0 23px;
   border-radius: 999px;
-  color: #081943;
+  color: #0b2014;
   background: white;
   transition: transform 200ms ease-out, background-color 200ms ease-out, opacity 190ms ease;
 }
@@ -41,7 +41,7 @@
 .pc-play[data-projected] > span { opacity: 0; }
 .pc-play:focus-visible,
 .pc-point :is(a, button):focus-visible {
-  outline: 3px solid #c6ff8c;
+  outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
 
@@ -52,7 +52,7 @@
   z-index: 2000;
   transition: opacity 310ms ease;
 }
-.pc-point-backdrop { background: rgb(3 10 32 / 87%); }
+.pc-point-backdrop { background: rgb(2 15 7 / 87%); }
 .pc-point-backdrop:is([data-starting-style], [data-ending-style]) { opacity: 0; }
 .pc-point {
   z-index: 2001;
@@ -85,7 +85,7 @@
   display: flex;
   justify-content: space-between;
   padding: 8px 10px 8px 18px;
-  background: #081943;
+  background: #0b2014;
   transition: opacity 180ms ease, transform 340ms cubic-bezier(.22, .76, .2, 1);
 }
 .pc-point:is([data-starting-style], [data-ending-style]) .pc-point-bar { opacity: 0; transform: translateY(90%); }
@@ -96,7 +96,7 @@
   position: relative;
   aspect-ratio: 848 / 478;
   overflow: hidden;
-  background: #081943 center / cover no-repeat;
+  background: #0b2014 center / cover no-repeat;
   transition: border-radius 320ms ease;
 }
 .pc-point:is([data-starting-style], [data-ending-style]) .pc-point-frame { border-radius: 20px; }
@@ -112,7 +112,7 @@
   position: absolute;
   inset: auto 0 0;
   height: 3px;
-  background: linear-gradient(90deg, transparent, #c6ff8c 50%, transparent) center / 40% 100% no-repeat;
+  background: linear-gradient(90deg, transparent, var(--accent) 50%, transparent) center / 40% 100% no-repeat;
   opacity: 0;
   animation: pc-load 1.4s 420ms ease-in-out infinite;
 }
@@ -132,11 +132,11 @@
   padding: 12px;
   background: rgb(3 10 32 / 80%);
 }
-.pc-video-error button { background: white; color: #081943; min-height: 44px; padding: 0 20px; }
+.pc-video-error button { background: white; color: #0b2014; min-height: 44px; padding: 0 20px; }
 
 @media (hover: hover) {
-  .pc-play:hover > span { background: #e7efff; }
-  .pc-point-bar :is(a, button):hover { color: #c6ff8c; }
+  .pc-play:hover > span { background: #eaf6e0; }
+  .pc-point-bar :is(a, button):hover { color: var(--accent); }
 }
 @container (max-width: 560px) {
   .pc-play > span { width: 48px; min-height: 48px; padding: 0; }

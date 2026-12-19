@@ -18,7 +18,7 @@ export function AnimatedBackground({
   children,
   value,
   className,
-  transition = { type: "spring", bounce: 0, duration: 0.33 },
+  transition = { type: "spring", bounce: 0, duration: 0.22 },
 }: AnimatedBackgroundProps) {
   const uniqueId = useId()
   const reduced = useReducedMotion()

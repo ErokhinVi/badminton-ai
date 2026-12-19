@@ -1,0 +1,236 @@
+/* The shared camera stays above a full-bleed studio, with a live text
+   column in front. The studio never covers the actual match recording. */
+:is(.landing, .pc-sample)[data-edition="club"] {
+  --studio-wall: var(--bg);
+  --studio-ink: var(--text);
+  --studio-quiet: var(--muted);
+  --studio-key: var(--accent);
+  --studio-cta: var(--cta);
+  --studio-action: var(--on);
+  --studio-hover: var(--cta-hover);
+  --studio-note: #287638;
+  --studio-edge: #203a255c;
+  --studio-stripe: #fffef4a6;
+  --studio-light:
+    radial-gradient(ellipse at 87% 68%, #b1db8e91, transparent 53%),
+    radial-gradient(ellipse at 60% 0, #fffff2 0%, transparent 58%),
+    linear-gradient(143deg, #f8f9ef 18%, #ecf1e4 54%, #cbdcc3);
+}
+.pc-track[data-composition="shadow"] {
+  --studio-light: radial-gradient(ellipse at 59% 7%, #fffff962, transparent 63%),
+    linear-gradient(165deg, #f3f5eb, #eaece5 50%, #dcded7);
+}
+:is(.landing, .pc-sample)[data-edition="forest"] {
+  --studio-wall: #102e20;
+  --studio-ink: #fbfbf1;
+  --studio-quiet: #cfdecd;
+  --studio-key: #9ce779;
+  --studio-cta: #9bea78;
+  --studio-action: #11311b;
+  --studio-hover: #b7fa8f;
+  --studio-note: #a4e888;
+  --studio-edge: #e9f8e87a;
+  --studio-light: radial-gradient(ellipse at 75% 42%, #31613a 0%, #163d27 35%, transparent 68%),
+    linear-gradient(128deg, #112e1f, #071f15);
+}
+:is(.landing, .pc-sample)[data-edition="grass"] {
+  --studio-wall: #236e39;
+  --studio-ink: #fcfcf2;
+  --studio-quiet: #e4f2dc;
+  --studio-key: #dbff9b;
+  --studio-cta: #f5f8ee;
+  --studio-action: #1b4427;
+  --studio-hover: #ddff9f;
+  --studio-note: #d3fc95;
+  --studio-edge: #f9fff393;
+  --studio-light: linear-gradient(#113e246b, transparent 58%),
+    radial-gradient(ellipse at 86% 61%, #53a13c, transparent 53%),
+    linear-gradient(132deg, #164727, #236e39 64%, #27783b);
+}
+.landing:not([data-edition="blue"]) :is(.pc-track, .pc-guide) {
+  --field: var(--studio-wall);
+  --mist: var(--studio-quiet);
+  --grass: var(--studio-key);
+  --deep: var(--studio-action);
+  --accent: var(--studio-key);
+  --text: var(--studio-ink);
+  color: var(--studio-ink);
+}
+.landing:not([data-edition="blue"]) .pc-track { --travel: 292svh; }
+.landing:not([data-edition="blue"]) .pc-lead h1 {
+  line-height: 1.015;
+  letter-spacing: -.047em;
+  font-weight: 595;
+}
+.landing:not([data-edition="blue"]) .pc-lead h1 > span { display: inline-block; }
+.landing:not([data-edition="blue"]) .pc-art:not(.pc-lens) {
+  right: 0;
+  width: min(62vw, 94svh);
+}
+.landing[data-edition="forest"] .pc-art:not(.pc-lens) { width: min(59vw, 96svh); }
+.landing:not([data-edition="blue"]) .pc-lead h1 > span + br + span { color: var(--studio-note); }
+.landing:not([data-edition="blue"]) .pc-pin::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100svh;
+  background: var(--studio-light);
+  opacity: var(--studio, 1);
+  pointer-events: none;
+}
+.landing:not([data-edition="blue"]) .pc-head .pc-account {
+  border-color: var(--studio-edge);
+}
+.landing:not([data-edition="blue"]) .pc-primary > span { background: var(--studio-cta); }
+.landing:not([data-edition="blue"]) .pc-actions .pc-primary {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--studio-action);
+}
+.landing:not([data-edition="blue"]) .pc-play > span { color: #142f20; }
+.landing:not([data-edition="blue"]) .pc-track ::selection {
+  color: var(--studio-action);
+  background: var(--studio-cta);
+}
+.landing[data-edition="blue"] .pc-guide { --line: color-mix(in srgb, currentColor 31%, transparent); }
+.landing:not([data-edition="blue"]) .pc-tail {
+  --text: var(--studio-ink);
+  --muted: var(--studio-quiet);
+  --accent: var(--studio-key);
+  --line: color-mix(in srgb, var(--studio-ink) 16%, transparent);
+  background: var(--studio-wall);
+  color: var(--studio-ink);
+}
+.landing[data-edition="club"] .pc-tail dialog {
+  --bg: var(--studio-wall);
+  --control-line: #b8c5b7;
+  --rise: #d8e6d3;
+  --on: white;
+  --focus: var(--studio-key);
+  color-scheme: light;
+}
+.landing[data-edition="blue"] .pc-tail {
+  --text: white;
+  --muted: #d4e2ff;
+  --accent: #c6ff8c;
+  background: #173dbe;
+}
+.landing[data-edition="blue"] .pc-track { --accent: #c6ff8c; }
+.landing:not([data-edition="club"]) :is(.pc-head, .pc-tail) { --wordmark-ink: brightness(0) invert(1); }
+.landing[data-edition="forest"] .pc-lead h1 {
+  font-weight: 500;
+  letter-spacing: -.046em;
+}
+.landing[data-edition="forest"] .pc-lead h1 > span:last-child {
+  font: italic 530 1.075em/.98 "Cormorant Garamond Variable", Georgia, serif;
+  letter-spacing: -.041em;
+  margin-left: -.025em;
+}
+.landing[data-edition="grass"] .pc-lead h1 {
+  font-weight: 850;
+  font-size: clamp(2.05rem, min(5.13vw, 9.4svh), 5.48rem);
+  line-height: .991;
+  letter-spacing: -.058em;
+  text-transform: uppercase;
+}
+.landing[data-edition="grass"] .pc-lead h1 span {
+  transform: skewX(-7deg);
+  transform-origin: left bottom;
+}
+.landing[data-edition="grass"] .pc-pin::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 0 -18% auto auto;
+  width: 62%;
+  height: 100svh;
+  background:
+    linear-gradient(119deg, transparent 49.3%, #ebf4cc77 49.4% 50.2%, transparent 50.3%),
+    linear-gradient(119deg, transparent 54%, #ebf4cc77 54.1% 54.9%, transparent 55%),
+    linear-gradient(29deg, transparent 40%, #ebf4cc77 40.1% 40.8%, transparent 40.9%);
+  opacity: var(--studio, 1);
+  z-index: 0;
+  mask-image: linear-gradient(100deg, transparent 6%, black 43%), linear-gradient(transparent 8%, black 58%);
+  mask-composite: intersect;
+}
+.landing[data-edition="grass"] .pc-object { z-index: 1; }
+.landing[data-edition="grass"] .pc-head nav { text-shadow: 0 1px 5px #143b248a; }
+@media (aspect-ratio > 11/10) and (max-width: 720px) {
+  .landing:not([data-edition="blue"]) .pc-lead .pc-copy p { max-width: 40vw; }
+  .landing:not([data-edition="blue"]) .pc-art:not(.pc-lens) { width: min(57vw, 85svh); }
+}
+@media (max-aspect-ratio: 11/10) {
+  .landing[data-edition="grass"] .pc-lead h1 { font-size: clamp(1.7rem, min(9.64vw, 7.3svh), 4.65rem); }
+  .landing[data-edition="grass"] .pc-pin::after {
+    width: 129%;
+    top: 30svh;
+    right: -18%;
+    height: 70svh;
+    mask-image: linear-gradient(transparent 10%, black 52%), linear-gradient(to right, transparent 21%, black 45%);
+  }
+  .landing:not([data-edition="blue"]) .pc-lens { --side: min(105vw, (var(--room) - 5px) / .95); }
+  .landing:not([data-edition="blue"]) .pc-art:not(.pc-lens) {
+    width: min(110vw, (var(--room) - 14px) / .935);
+  }
+  .landing[data-edition="club"] .pc-art:not(.pc-lens) {
+    width: min(119vw, (var(--room) - 14px) / .935);
+  }
+  .landing[data-edition="forest"] .pc-art:not(.pc-lens) {
+    width: min(109vw, (var(--room) - 14px) / .95);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .landing:not([data-edition="blue"]) .pc-head .pc-account:hover {
+    color: var(--studio-action);
+    background-color: var(--studio-cta);
+    border-color: var(--studio-cta);
+    text-shadow: none;
+  }
+  .landing:not([data-edition="blue"]) .pc-actions .pc-primary:hover > span { background: var(--studio-hover); }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  /* Magic UI Shimmer Button. A single light travels along the perimeter
+     on intent, leaving the label and hit area stationary. */
+  .landing:not([data-edition="blue"]) .pc-primary::before {
+    content: "";
+    position: absolute;
+    inset: -14rem;
+    pointer-events: none;
+    opacity: 0;
+    background: conic-gradient(from 220deg, transparent 0 75%, var(--studio-note) 88%, white 96%, transparent);
+  }
+  .landing:not([data-edition="blue"]) .pc-primary > span {
+    position: relative;
+    margin: 1.5px;
+  }
+  .landing:not([data-edition="blue"]) .pc-primary { background: var(--studio-cta); }
+  .landing:not([data-edition="blue"]) .pc-primary:is(:hover, :focus-visible)::before {
+    animation: studio-rim 900ms cubic-bezier(.27,.58,.47,1) both;
+  }
+  @keyframes studio-rim {
+    0% { opacity: 0; transform: rotate(0); }
+    23%, 65% { opacity: 1; }
+    100% { opacity: 0; transform: rotate(1turn); }
+  }
+  /* A short, one-time entrance. The scroll camera owns the equipment
+     and the parent opacity, even when a wheel interrupts the sequence. */
+  .landing:not([data-edition="blue"]) .pc-track
+    :is(.pc-head > *, .pc-lead h1 span, .pc-lead .pc-copy > p, .pc-lead .pc-actions) {
+    animation: studio-type-in 440ms cubic-bezier(.22,.77,.24,1) backwards;
+    animation-delay: var(--enter, 0ms);
+  }
+  /* Keep the tap targets at their final position during the entrance. */
+  .pc-head > *, .pc-lead .pc-actions { --entry-shift: 0px; }
+  .pc-lead h1 span:first-child { --enter: 56ms; }
+  .pc-lead h1 span:last-child { --enter: 112ms; }
+  .pc-lead .pc-copy > p { --enter: 168ms; }
+  .pc-lead .pc-actions { --enter: 222ms; }
+  @keyframes studio-type-in {
+    from { opacity: 0; translate: 0 var(--entry-shift, 6px); filter: blur(2px); }
+    to { opacity: 1; translate: 0 0; filter: blur(0); }
+  }
+}
+@media (forced-colors: active) {
+  .pc-track .pc-pin::before, .pc-track .pc-pin::after { display: none; }
+}

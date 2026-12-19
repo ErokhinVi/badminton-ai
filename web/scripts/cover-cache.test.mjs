@@ -110,48 +110,65 @@ function setup(t, overrides = {}, { slowFetch, slowDecode, bitmapError } = {}) {
   return { cache, requests, decodes, created, body, stats }
 }
 
-test("the framing guide has both stills and 47 independent exposures with clear edges", async () => {
-  const lens = new URL("../public/cover/f2/", import.meta.url)
-  const file = (name) => readFileSync(new URL(name, lens))
-  const images = [file("camera-end.webp")]
-  for (const [part, count] of [16, 16, 15].entries()) {
-    const packet = file(`camera-${part}.bin`)
-    for (const blob of unpackWebP(bytes(packet), count)) images.push(Buffer.from(await blob.arrayBuffer()))
+for (const color of ["green", "blue"]) {
+  const prefix = color === "blue" ? "camera-blue-" : "camera-"
+  for (const resolution of [528, 960]) {
+    test(color + " guide has antialiased silhouettes through all 49 exposures at " + resolution + " px", async () => {
+      const lens = new URL("../public/cover/f2/", import.meta.url)
+      const file = (name) => readFileSync(new URL(prefix + (resolution === 528 ? "1x-" : "") + name, lens))
+      const images = [file("end.webp")]
+      for (const [part, count] of [16, 16, 15].entries()) {
+        const packet = file(part + ".bin")
+        for (const blob of unpackWebP(bytes(packet), count)) images.push(Buffer.from(await blob.arrayBuffer()))
+      }
+      images.push(file("side.webp"))
+      assert.equal(images.length, 49)
+      for (const [i, image] of images.entries()) {
+        const { data, info } = await sharp(image).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+        const { width, height } = info
+        assert.equal(width * 9, height * 16)
+        const still = i === 0 || i === 48
+        assert.equal(width, still && resolution === 960 ? 1440 : resolution)
+        const alpha = (x, y) => data[(width * y + x) * 4 + 3]
+        for (let x = 0; x < width; x += 8) assert.equal(alpha(x, 0) + alpha(x, height - 1), 0)
+        for (let y = 0; y < height; y += 8) assert.equal(alpha(0, y) + alpha(width - 1, y), 0)
+        assert.equal(alpha(width >> 1, height >> 1), 255, "missing court in frame " + i)
+        // Sample the top of the silhouette, excluding the shadow under the
+        // slab. A low-resolution binary cutout has no fractional coverage.
+        let columns = 0, smooth = 0
+        for (let x = 0; x < width; x++) {
+          let y = 0
+          while (y < height && alpha(x, y) < 8) y++
+          if (y === height) continue
+          columns++
+          if (alpha(x, y) < 248) smooth++
+        }
+        assert.ok(columns > .82 * width, "court cropped or too small in frame " + i)
+        assert.ok(smooth > .45 * columns, "stepped mask in frame " + i)
+      }
+      assert.notDeepEqual(images[0], images.at(-1))
+    })
   }
-  images.push(file("camera-side.webp"))
-  assert.equal(images.length, 49)
-  let moving
-  for (const [i, image] of images.entries()) {
-    const { data, info } = await sharp(image).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
-    const { width, height } = info
-    assert.equal(width * 9, height * 16)
-    if (i > 0 && i < 48) {
-      moving ??= width
-      assert.equal(width, moving, "camera canvas must not resize during a turn")
-    }
-    const alpha = (x, y) => data[(width * y + x) * 4 + 3]
-    for (let x = 0; x < width; x += 8) assert.equal(alpha(x, 0) + alpha(x, height - 1), 0)
-    for (let y = 0; y < height; y += 8) assert.equal(alpha(0, y) + alpha(width - 1, y), 0)
-    assert.equal(alpha(width >> 1, height >> 1), 255, "missing court in frame " + i)
-  }
-  assert.notDeepEqual(images[0], images.at(-1))
-})
 
-test("temporary views match the real camera ends and stay below four kilobytes together", async () => {
-  const framing = new URL("../src/components/cover/framing.ts", import.meta.url)
-  const previews = [...readFileSync(framing, "utf8").matchAll(/"data:image\/webp;base64,([^"]+)"/g)]
-    .map(match => Buffer.from(match[1], "base64"))
-  assert.equal(previews.length, 2)
-  assert.ok(previews[0].length + previews[1].length < 4096)
-  const card = image => sharp(image).flatten({ background: "#173dbe" }).resize(112, 63).raw().toBuffer()
-  for (const [i, name] of ["end", "side"].entries()) {
-    const source = new URL("../public/cover/f2/camera-" + name + ".webp", import.meta.url)
-    const actual = await card(previews[i])
-    const full = await card(readFileSync(source))
-    const mean = actual.reduce((sum, value, j) => sum + Math.abs(value - full[j]), 0) / actual.length
-    assert.ok(mean < 4, name + " framing changed by " + mean)
-  }
-})
+  test(color + " temporary views match both camera ends and stay below four kilobytes", async () => {
+    const { views } = await import(filmURL("framing"))
+    const previews = views[color].map(url => Buffer.from(url.split(",")[1], "base64"))
+    assert.equal(previews.length, 2)
+    assert.ok(previews[0].length + previews[1].length < 4096)
+    const background = color === "blue" ? "#173dbe" : "#eef0e6"
+    const card = image => sharp(image).flatten({ background }).resize(112, 63).raw().toBuffer()
+    for (const [i, name] of ["end", "side"].entries()) {
+      const source = new URL("../public/cover/f2/" + prefix + name + ".webp", import.meta.url)
+      const retina = new URL("../public/cover/f2/" + prefix + "2x-" + name + ".webp", import.meta.url)
+      const { width, height, hasAlpha } = await sharp(readFileSync(retina)).metadata()
+      assert.deepEqual([width, height, hasAlpha], [960, 540, true])
+      const actual = await card(previews[i])
+      const full = await card(readFileSync(source))
+      const mean = actual.reduce((sum, value, j) => sum + Math.abs(value - full[j]), 0) / actual.length
+      assert.ok(mean < 4, name + " framing changed by " + mean)
+    }
+  })
+}
 
 test("a requested camera packet is buffered once without decoding, including the short last packet", async t => {
   const { cache, requests, decodes } = setup(t, { count: 47, packSize: 16, capacity: 3 }, { slowFetch: true })
@@ -817,7 +834,7 @@ for (const hz of [60, 120, 240]) {
       width: 0, height: 0,
       getContext: () => ({ clearRect() {}, drawImage(image) { current = image.id + 1 } }),
     }
-    const turn = cameraTurn(canvas, "/cover", side => {
+    const turn = cameraTurn(canvas, "/cover/f2/camera-", side => {
       if (side !== null) current = side * 48
     }, 0)
     turn.choose(1)
@@ -848,24 +865,47 @@ const exposures = filmURL("exposures")
 const direction = filmURL("direction")
 const { CourtReel } = await import(filmURL("court-reel", { exposures, direction, "frame-cache": moduleURL }))
 const { courtScroll, courtCount, courtPack, courtStep } = await import(exposures)
-const { wideStop, COUNT, PACK } = await import(direction)
+const { wideStop } = await import(direction)
 
-// A fallback drawing can mask an incomplete checkout in a browser test.
-// Check the real exposures against the same packet parser used on scroll.
-test("both cover sizes and court motion have their full timelines and stills", () => {
+test("The three poster pairs and their separate equipment sheets retain alpha and match the UV layout", async () => {
+  const { equipment } = await import(filmURL("equipment"))
+  const film = new URL("../public/cover/f1/", import.meta.url)
+  for (const [name, { width, height, ...items }] of Object.entries(equipment)) {
+    for (const [key, [x, y, w, h]] of Object.entries(items)) {
+      assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= width && y + h <= height, key)
+    }
+    for (const zoom of [1, .5]) {
+      const suffix = zoom === 1 ? "" : "-phone"
+      const side = zoom === 1 ? 1760 : 960
+      for (const [role, w, h] of [["", side, side], ["-gear", width * zoom, height * zoom]]) {
+        const file = name + role + suffix + ".webp"
+        const meta = await sharp(readFileSync(new URL(file, film))).metadata()
+        assert.deepEqual([meta.width, meta.height, meta.hasAlpha], [w, h, true], file)
+      }
+    }
+  }
+})
+
+test("Cover posters and transparent player poses retain their resolution", async () => {
   const film = new URL("../public/cover/", import.meta.url)
-  function check(name, count) {
-    const packet = readFileSync(new URL(name, film))
-    assert.doesNotThrow(() => unpackWebP(bytes(packet), count), name)
+  for (const [name, w, h] of [
+    ["f1/start", 1760, 1760], ["f1/still", 1760, 1760], ["f1/start-phone", 960, 960],
+    ["f1/still-phone", 960, 960], ["f2/positions", 2120, 1195], ["f2/green", 2120, 1195],
+  ]) {
+    const { width, height } = await sharp(readFileSync(new URL(name + ".webp", film))).metadata()
+    assert.deepEqual([width, height], [w, h], name)
   }
-  for (const [prefix, count, size] of [["f1/s", COUNT, PACK], ["f1/w", COUNT, PACK], ["f2/m", courtCount, courtPack]]) {
-    for (let i = 0; i < count; i += size)
-      check(prefix + i / size + ".bin", Math.min(size, count - i))
+  async function check(name, count, scale) {
+    const packet = readFileSync(new URL("f2/" + name + ".bin", film))
+    const frames = unpackWebP(bytes(packet), count)
+    for (const frame of frames) {
+      const { width, height, hasAlpha } = await sharp(Buffer.from(await frame.arrayBuffer())).metadata()
+      assert.deepEqual([width, height, hasAlpha], [4 * 160 * scale, 128 * scale, true], name)
+    }
   }
-  check("f1/low.bin", Math.ceil(COUNT / 6))
-  check("f2/low.bin", Math.ceil(courtCount / courtStep))
-  for (const name of ["f1/start", "f1/start-phone", "f1/still", "f1/still-phone", "f2/positions"])
-    check(name + ".webp", 1)
+  for (let i = 0; i < courtCount; i += courtPack)
+    await check("m" + i / courtPack, Math.min(courtPack, courtCount - i), 3)
+  await check("low", Math.ceil(courtCount / courtStep), 2)
 })
 
 test("a useful intermediate outside the predicted window stays pinned until its replacement is usable", async (t) => {
@@ -951,26 +991,14 @@ async function withReel(t, work, slowFetch = false, slowDecode = false) {
   const fixture = setup(t, {
     count: courtCount, packSize: courtPack, preview: { step: courtStep },
   }, { slowFetch, slowDecode })
-  // A single scratch surface holds the opaque version of a partially
-  // visible take. The final canvas must receive its opacity only once.
-  const draws = []
+  // A pose atlas is transparent and never needs a temporary opaque court.
   replace(t, globalThis, "document", {
-    createElement(tag) {
-      assert.equal(tag, "canvas")
-      const canvas = { width: 0, height: 0 }
-      canvas.getContext = () => ({
-        canvas,
-        fillRect() { draws.push(["field", this.fillStyle]) },
-        drawImage(frame) { draws.push(["layer", frame]) },
-      })
-      return canvas
-    },
+    createElement() { assert.fail("unexpected offscreen allocation") },
   })
   const reel = new CourtReel("/cover/f2", () => {})
-  const plate = { complete: false, naturalWidth: 0, naturalHeight: 0 }
-  const sample = (p, speed = 0, target = p) => reel.sample(p, speed, 1 / 30, target, plate, 0)
+  const sample = (p, speed = 0, target = p) => reel.sample(p, speed, 1 / 30, target, 0)
   try {
-    await work({ ...fixture, reel, plate, sample, draws })
+    await work({ ...fixture, reel, sample })
   } finally {
     reel.dispose()
     for (const job of fixture.decodes) job.resolve()
@@ -981,14 +1009,12 @@ async function withReel(t, work, slowFetch = false, slowDecode = false) {
 test("two delayed court decodes keep the orbit sharp through a reversal", async t => {
   let clock = 0
   replace(t, performance, "now", () => clock)
-  await withReel(t, async ({ reel, plate, decodes, created, requests }) => {
-    Object.assign(plate, { complete: true, naturalWidth: 1272, naturalHeight: 717 })
-    // 60 Hz panel, two ticks per decode. The plate and the orbit share a
-    // timeline but have different camera velocities per unit of scroll.
+  await withReel(t, async ({ reel, decodes, created, requests }) => {
+    // Two ticks per decode on a 60 Hz panel.
     const tick = async (index, stride = 0, target = index) => {
       const p = courtScroll(index)
       const speed = (courtScroll(index + stride) - p) * 60
-      const shot = reel.sample(p, speed, 1 / 60, courtScroll(target), plate, 0)
+      const shot = reel.sample(p, speed, 1 / 60, courtScroll(target), 0)
       await drain()
       clock += 1000 / 60
       for (const job of decodes.filter(job => !job.done)) {
@@ -1023,8 +1049,7 @@ test("two delayed court decodes keep the orbit sharp through a reversal", async 
 
 for (const [from, to] of [[192, 195], [192, 189]]) {
   test("late court detail follows the gesture from " + from + " to " + to, t =>
-    withReel(t, async ({ sample, plate, requests, created }) => {
-      Object.assign(plate, { complete: true, naturalWidth: 1272, naturalHeight: 717 })
+    withReel(t, async ({ sample, requests, created }) => {
       const dir = Math.sign(to - from)
       const tick = (index = to) => sample(courtScroll(index), dir * .01)
       tick()
@@ -1044,7 +1069,7 @@ for (const [from, to] of [[192, 195], [192, 189]]) {
     }, true))
 }
 
-test("a missing background never blocks a self-contained detail at the far end of a gap", t =>
+test("a missing background never blocks intermediate poses through a reversal", t =>
   withReel(t, async ({ sample, requests }) => {
     const p = courtScroll(53)
     sample(p, -.01)
@@ -1054,35 +1079,28 @@ test("a missing background never blocks a self-contained detail at the far end o
     assert.equal(preview.index, 56)
     requests.find(job => job.part === 3).respond()
     await drain()
-    // 55 and 54 need the plate. Frame 53 has its own background.
-    const full = sample(p, -.01)
-    assert.equal(full.index, 53)
-    assert.equal(full.preview, false)
-    assert.equal(full.source.id, 53)
+    const full = Array.from({ length: 3 }, () => sample(p, -.01))
+    assert.deepEqual(full.map(frame => frame.index), [55,54,53])
+    assert.ok(full.every(frame => !frame.preview && frame.source.id === frame.index))
   }, true))
 
-test("a late plate cannot replace a visible preview with uncomposited patches or an empty frame", t =>
-  withReel(t, async ({ sample, plate, requests, draws }) => {
+test("a late studio pose replaces the preview at exactly the same instant without waiting for a background", t =>
+  withReel(t, async ({ sample, requests }) => {
     assert.equal(sample(wideStop), undefined)
     requests.find(job => job.part === "low").respond()
     await drain()
     const first = Array.from({ length: 6 }, () => sample(wideStop))
     assert.ok(first.every(frame => frame?.preview && frame.index === 100))
-    assert.deepEqual(draws[0], ["field", "#173dbe"])
-    assert.equal(draws[1][0], "layer")
-    assert.equal(draws[1][1].id, 1100)
+    assert.equal(first[0].source.id, 1100)
+    assert.ok(first[0].weight > 0 && first[0].weight < first.at(-1).weight)
     assert.equal(first.at(-1).weight, 1)
     requests.find(job => job.part === 6).respond()
     await drain()
-    const held = sample(wideStop)
-    assert.equal(held?.source, first.at(-1).source)
-    assert.equal(held.weight, 1)
-    Object.assign(plate, { complete: true, naturalWidth: 848, naturalHeight: 478 })
     const detail = sample(wideStop)
     assert.equal(detail.index, 100)
     assert.equal(detail.preview, false)
     assert.equal(detail.weight, 1)
-    assert.equal(detail.plate, plate)
+    assert.equal(detail.source.id, 100)
   }, true))
 
 test("a cold reverse waits for a timeline instead of exposing one isolated final frame", t =>
@@ -1255,21 +1273,21 @@ test("pause retains only the painted exposure and rebuilds its neighbours on dem
   assert.equal(live().length, 0)
 })
 
-test("pausing a court dissolve frees its canvas and reconstructs it from the pinned frame", t =>
-  withReel(t, async ({ reel, sample, draws, created }) => {
+test("pausing a dissolve holds only the visible transparent pose", t =>
+  withReel(t, async ({ reel, sample, created }) => {
     sample(.445)
     await drain()
     const first = sample(.445)
     assert.ok(first.weight > 0 && first.weight < 1)
-    const image = draws.at(-1)[1]
+    const image = first.source
     assert.ok(first.source.width > 1)
     reel.pause()
-    assert.equal(first.source.width * first.source.height, 1)
+    assert.equal(image.closed, 0)
     assert.deepEqual(created.filter(frame => !frame.closed), [image])
     const next = sample(.445)
     assert.equal(next.index, first.index)
     assert.ok(next.weight > first.weight && next.weight < 1)
-    assert.equal(draws.at(-1)[1], image)
+    assert.equal(next.source, image)
     assert.ok(next.source.width > 1)
   }))
 

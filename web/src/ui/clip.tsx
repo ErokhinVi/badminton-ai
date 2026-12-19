@@ -16,7 +16,7 @@ export async function makeClip(url: string, index: number, start: number, signal
     if (typeof problem?.detail === "string") throw new Error(problem.detail)
     throw new Error("Не удалось подготовить клип. Повторите попытку.")
   }
-  if (!res.headers.get("content-type")?.startsWith("video/mp4")) throw new Error("Сервер не вернул видео.")
+  if (!res.headers.get("content-type")?.startsWith("video/mp4")) throw new Error("Клип недоступен. Попробуйте скачать его еще раз.")
   const data = await res.blob()
   if (!data.size) throw new Error("Запись не загрузилась.")
   const name = "potok-" + (index + 1) + "-" + stamp(start).replace(":", "-") + ".mp4"
@@ -118,7 +118,7 @@ export function Share({ base, r, index, shared, close }: Props) {
     } catch (e) {
       if ((e as Error).name !== "AbortError") {
         offer(false)
-        note("Не удалось открыть меню. Скачайте MP4 и отправьте его из файлов.")
+        note("Не удалось открыть меню. Скачайте клип и отправьте его как файл.")
       }
     }
   }
@@ -174,7 +174,7 @@ export function Share({ base, r, index, shared, close }: Props) {
         ))}
       <small>
         {local ? "Ссылка работает только на этом компьютере." : "По ссылке любой сможет скачать этот клип."}
-        {!link && shared && " Новая ссылка заменит прежнюю для этого матча."}
+        {!link && shared && " Прежняя ссылка на клип из этого матча перестанет работать."}
       </small>
       {link ? (
         <>

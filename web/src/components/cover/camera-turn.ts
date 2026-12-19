@@ -4,8 +4,8 @@ export type Side = 0 | 1
 type Link = EventTarget & { saveData?: boolean; effectiveType?: string }
 
 // show(null) exposes the canvas. show(side) exposes the corresponding still.
-// Call choose only from a change requested by the visitor, never from mount.
-export function cameraTurn(canvas: HTMLCanvasElement, base: string,
+// Only decode when a visible change is requested, never from mount.
+export function cameraTurn(canvas: HTMLCanvasElement, prefix: string,
   show: (side: Side | null, blend?: boolean) => void, initial: Side) {
   // 49 poses include both endpoint images. The 47 in between are
   // independently decodable, with 16, 16 and 15 frames per request.
@@ -93,13 +93,19 @@ export function cameraTurn(canvas: HTMLCanvasElement, base: string,
   }
 
   function allowed() {
-    return !events.signal.aborted && ctx && !reduced.matches && !link?.saveData &&
+    return !events.signal.aborted && !!ctx && !reduced.matches && !link?.saveData &&
       !/2g/.test(link?.effectiveType || "") && navigator.onLine !== false && !document.hidden
   }
 
   function open() {
-    cache ??= new FrameCache({ count: last - 1, packSize: size, capacity: 3,
-      packUrl: part => `${base}/camera-${part}.bin`, onReady() {} })
+    if (!cache) {
+      // Match the projected size once per turn. All three packets must
+      // use the same resolution, even if the device rotates mid-gesture.
+      const pixels = canvas.clientWidth * window.devicePixelRatio
+      const lens = pixels > 0 && pixels <= 528 ? prefix + "1x-" : prefix
+      cache = new FrameCache({ count: last - 1, packSize: size, capacity: 3,
+        packUrl: part => `${lens}${part}.bin`, onReady() {} })
+    }
     cache.start()
     return cache
   }
@@ -139,5 +145,11 @@ export function cameraTurn(canvas: HTMLCanvasElement, base: string,
   link?.addEventListener?.("change", () => {
     if (link.saveData || /2g/.test(link.effectiveType || "")) release()
   }, options)
-  return { choose, prime, release, dispose() { events.abort(); release() } }
+  function watchMotion(change: () => void) {
+    reduced.addEventListener("change", change, options)
+    link?.addEventListener?.("change", change, options)
+    window.addEventListener("offline", change, options)
+    window.addEventListener("online", change, options)
+  }
+  return { choose, prime, release, allowed, watchMotion, dispose() { events.abort(); release() } }
 }

@@ -78,7 +78,7 @@ try {
       await page.evaluate(() =>
         getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
       ),
-      "#c6ff8c",
+      "#266d31",
     )
     for (const width of widths) {
       await resize(width)
@@ -363,7 +363,12 @@ try {
     await page.reload()
     await page.getByText(warmupOnly ? "Похоже на разминку" : "не удалось выделить розыгрыши").waitFor()
     assert.equal(await page.locator(".rallies button, .gameScore").count(), 0)
-    assert.doesNotMatch(await page.locator(".overview").innerText(), /Игровое время/)
+    await page.locator(".reviewHead .scoreOpen").click()
+    await modal.waitFor()
+    assert.equal(await modal.locator(".gameScore").count(), 0)
+    assert.doesNotMatch(await modal.innerText(), /Игровое время/)
+    await page.keyboard.press("Escape")
+    await modal.waitFor({ state: "detached" })
     await movie.scrollIntoViewIfNeeded()
     // WebKit can stop at HAVE_METADATA until the first seek when preload="metadata".
     await page.waitForFunction(() => document.querySelector(".movie video")?.readyState >= 1)
@@ -400,6 +405,30 @@ try {
   await page.keyboard.press("Escape")
   await modal.waitFor({ state: "detached" })
   assert.equal(await page.locator("input[name=name]").inputValue(), "Игрок")
+  // Let a visitor start typing while the application scripts are in flight.
+  // Keep the native POST disabled until the actual submit handler is ready.
+  let resume
+  const scripts = "**/_next/static/chunks/*.js"
+  const waiting = new Promise((resolve) => { resume = resolve })
+  await page.route(scripts, async route => {
+    await waiting
+    return route.continue()
+  })
+  const field = page.locator("input[name=name]")
+  const submit = page.locator(".auth form .btn.gold")
+  try {
+    await page.goto("/login/?cold=1#new", { waitUntil: "commit" })
+    await page.locator("form[data-initializing]").waitFor()
+    await field.waitFor()
+    assert.ok(await submit.isDisabled())
+    await field.fill("Первый ввод")
+    assert.equal(await field.inputValue(), "Первый ввод")
+  } finally {
+    resume()
+  }
+  await page.locator(".auth form .btn.gold:enabled").waitFor()
+  await page.unroute(scripts)
+  assert.equal(await field.inputValue(), "Первый ввод")
   assert.deepEqual(errors, [])
   console.log(
     engine.name(),

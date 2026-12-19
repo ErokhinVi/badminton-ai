@@ -10,6 +10,12 @@ const errors = []
 p.on("pageerror", (err) => errors.push(err.message))
 p.setDefaultTimeout(20000)
 const btn = (name) => p.getByRole("button", { name, exact: true })
+async function verifyPoint() {
+  await btn("Счет").click()
+  assert.match(await p.locator(".score strong").innerText(), /^1:0$/)
+  await p.keyboard.press("Escape")
+  await p.locator("dialog").waitFor({ state: "hidden" })
+}
 let created = false
 try {
   const reg = await p.request.post("/api/register", {
@@ -65,7 +71,7 @@ try {
   await btn("Сохранить").click()
   await p.locator(".rallies button").waitFor()
   await p.getByLabel("Исправить очко").selectOption("true")
-  await p.locator(".score").waitFor()
+  await verifyPoint()
   await btn("Настройки матча").click()
   await btn("Определить корт заново").click()
   await Promise.all([
@@ -74,9 +80,9 @@ try {
   ])
   await p.locator(".app [role=alert]").waitFor({ timeout: 120000 })
   assert.match(await p.locator(".app [role=alert]").innerText(), /Сохранены/)
-  assert.match(await p.locator(".score").innerText(), /1 : 0/)
+  await verifyPoint()
   await p.reload()
-  await p.locator(".score").waitFor()
+  await verifyPoint()
   assert.equal(await p.locator(".rallies button").count(), 1)
   assert.equal(await p.locator(".canvas,dialog,.foot,.ball,.overlay polyline,.mini").count(), 0)
   assert.deepEqual(errors, [])

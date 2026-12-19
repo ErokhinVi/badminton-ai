@@ -6,7 +6,7 @@ export class ApiError extends Error {
     super(message)
   }
 }
-const fallback = "Нет соединения с сервером. Проверьте подключение и повторите."
+const fallback = "Нет связи с сервером. Проверьте подключение и попробуйте еще раз."
 export async function api<T>(url: string, method = "GET", body?: unknown): Promise<T> {
   let res: Response
   try {

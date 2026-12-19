@@ -225,7 +225,7 @@ export const matchTitle = (m: Game) =>
 export const matchInfo = (m: Game) =>
   [!m.title.includes(m.date.split("-").reverse().join(".")) && dateLabel(m.date, true), format(m)]
     .filter(Boolean)
-    .join(" · ")
+    .join(", ")
 export const matchURL = (id: string) => "/app/match/local/?id=" + encodeURIComponent(id)
 export const working = (m: Game) => ["processing", "queued", "preparing"].includes(m.status)
 export function playingTime(total: number) {
