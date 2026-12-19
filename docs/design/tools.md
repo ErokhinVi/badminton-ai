@@ -22,6 +22,8 @@ python tools/design/setup.py check
 | [motion-catalog](https://ui.shadcn.com/docs/mcp) | В `get_project_registries` должны быть все восемь [каталогов](../../tools/design/components.json). Через `search_items_in_registries` найди `ScrollFloat` в `@react-bits`. Если виден только `@shadcn`, проверь `cwd` сервера. Там должен лежать `components.json`. |
 | [21st.dev](https://21st.dev/) | Используй подключение клиента. Проверь `find` по запросу `Scroll-Linked Video Scrubber`. Если его нет, установщик подключит `https://21st.dev/api/mcp` при наличии `API_KEY_21ST` в окружении. Без ключа пользуйся сайтом. |
 
+В старых каталогах Bklit UI идет через перенаправление с `ui.bklit.com`. Если запрос зависает, используй [прямой адрес каталога](https://bklit.com/r/registry.json). В новых установках уже указан основной домен.
+
 ## Что брать в работу
 
 | Задача | Скиллы и примеры |

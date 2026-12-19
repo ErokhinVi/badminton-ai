@@ -150,6 +150,9 @@ def check():
     ):
         failed.append(CATALOG)
     available = registries(directory) if directory else {}
+    # Older shadcn catalogs use a redirect. Keep existing user configs intact.
+    if available.get("@bklit") == "https://ui.bklit.com/r/{name}.json":
+        available["@bklit"] = "https://bklit.com/r/{name}.json"
     expected = registries(HERE)
     if len(expected) != 8:
         raise SystemExit("Проверь список каталогов в tools/design/components.json.")
