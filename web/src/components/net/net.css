@@ -1,25 +1,21 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Сетка (by request)
- * nav: replay toolbar · signature: one net turns into a court · states: paused, playing, scrubbing, missing data
- * axes: blue/Onest/pistachio · posture: full field · surface: absolute · contrast: at least 5.54:1 on blue · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: H, move the mobile readout above the court */
 /* Potok / Сетка. Vectors in a 720 × 468 frame share a single camera. */
 :root {
-  --n-blue: #173dbe;
-  --n-ink: #102e91;
+  --n-field: var(--wood);
+  --n-ink: #12311c;
   --n-white: #fff;
-  --n-mute: #d4e2ff;
+  --n-mute: #c6d9c9;
   --n-line: #ffffff47;
-  --n-default-key: #c6ff8c;
+  --n-default-key: var(--pin);
   --n-key: var(--n-default-key);
-  --n-grid: #bbd0ff;
-  --n-floor: #2452ce;
-  --n-shade: #0c2777;
+  --n-grid: #bcd9be;
+  --n-floor: #2b673f;
+  --n-shade: #10291f;
   --n-ease: cubic-bezier(0.19, 0.87, 0.24, 1);
 }
 .nm-track,
 .nm-live {
   color: var(--n-white);
-  background: var(--n-blue);
+  background: var(--n-field);
   font-variant-numeric: tabular-nums;
 }
 .nm-track {
@@ -76,8 +72,8 @@
   box-shadow: 0 0 0 3px var(--n-ink);
 }
 .nm-desk button:disabled {
-  color: color-mix(in srgb, var(--n-mute) 57%, var(--n-blue));
-  background-color: var(--n-blue);
+  color: color-mix(in srgb, var(--n-mute) 57%, var(--n-field));
+  background-color: var(--n-field);
   cursor: not-allowed;
 }
 .nm-desk button:not(:disabled):active,
@@ -269,7 +265,7 @@
   opacity: 0.22;
 }
 .nm-weave {
-  fill: var(--n-blue);
+  fill: var(--n-field);
   fill-opacity: 0.38;
   stroke: none;
 }
@@ -309,7 +305,7 @@
 .nm-ghost {
   stroke: var(--n-grid);
   stroke-width: 2;
-  fill: var(--n-blue);
+  fill: var(--n-field);
 }
 .nm-measure {
   color: var(--n-key);
@@ -318,7 +314,7 @@
   stroke-width: 2.25;
 }
 .nm-cross {
-  fill: var(--n-blue);
+  fill: var(--n-field);
 }
 .nm-shuttle {
   stroke: var(--n-white);
@@ -326,7 +322,7 @@
 }
 .nm-shuttle circle {
   fill: var(--n-white);
-  stroke: var(--n-blue);
+  stroke: var(--n-field);
 }
 .nm-hover {
   fill: none;
@@ -837,7 +833,7 @@
   min-height: 2.5rem;
   justify-content: center;
   border-radius: 50%;
-  background: var(--n-blue);
+  background: var(--n-field);
 }
 .nm-live-choice button:focus-visible,
 .nm-live-plot button:focus-visible {

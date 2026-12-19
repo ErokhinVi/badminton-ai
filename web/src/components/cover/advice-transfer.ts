@@ -1,5 +1,7 @@
+import type { Passage } from "./passage"
+
 /** Keep the same still visible until the matching rally has reached its coaching pause. */
-export function carryAdvice(host: HTMLElement, update: () => void, transition: (update: () => void) => ViewTransition) {
+export function carryAdvice(host: HTMLElement, update: () => void, transition: (update: () => void) => Passage) {
   const shot = host.querySelector<HTMLImageElement>(".pc-still")
   if (!shot?.naturalWidth || !CSS.supports("view-transition-name: pc-advice")) return transition(update)
   const from = shot.getBoundingClientRect()
@@ -53,9 +55,12 @@ export function carryAdvice(host: HTMLElement, update: () => void, transition: (
     }
     host.querySelector(".example .tabTarget")?.scrollIntoView({ block: "start", behavior: "instant" })
     const to = frame.getBoundingClientRect()
-    const transform = "translate(" + (to.x - from.x) + "px," + (to.y - from.y) + "px) scale(" + to.width / from.width + ")"
-    const travel = poster.animate([{ transform: "none" }, { transform, borderRadius: "0px" }],
-      { duration: 246, easing: "cubic-bezier(.25,.68,.22,1)", fill: "forwards" })
+    const scale = to.width / from.width
+    const surface = frame.closest(".screen") ?? frame
+    const radius = parseFloat(getComputedStyle(surface).borderTopLeftRadius) || 0
+    const transform = "translate(" + (to.x - from.x) + "px," + (to.y - from.y) + "px) scale(" + scale + ")"
+    const travel = poster.animate([{ transform: "none" }, { transform, borderRadius: radius / scale + "px" }],
+      { duration: 320, easing: "cubic-bezier(.25,.68,.22,1)", fill: "forwards" })
     curtain = window.setTimeout(() => host.removeAttribute("data-advice-transfer"), 90)
     function reveal() {
       if (!poster.isConnected || !frame?.isConnected) return end()

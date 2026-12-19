@@ -21,6 +21,19 @@ const snap = async (name) => {
 }
 const ui = (s) => p.locator(s)
 const btn = (name) => p.getByRole("button", { name, exact: true })
+async function openClips() {
+  if (!await ui(".clipMenu").isVisible()) await btn("Действия с розыгрышем").click()
+  await ui(".clipMenu").waitFor()
+}
+async function inspectCourt() {
+  const panel = ui(".courtDetails")
+  await panel.waitFor()
+  if (!(await panel.evaluate((node) => node.open))) await panel.locator("summary").click()
+}
+async function allRallies() {
+  const all = ui(".queueMode [data-id='all']")
+  if (await all.count()) await all.click()
+}
 async function resize(width) {
   await p.setViewportSize({ width, height: width < 600 ? 845 : 900 })
   await p.evaluate(() => document.fonts.ready)
@@ -48,7 +61,7 @@ try {
   assert.equal(await ui(".theme").count(), 0)
   assert.equal(
     await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()),
-    "#c6ff8c",
+    "#266d31",
   )
   for (const w of [320, 375, 768, 1024, 1440]) await resize(w)
   assert.equal(await ui(".rallies button").count(), sample.report.rallies.filter((r) => r.review?.cue).length)
@@ -147,6 +160,15 @@ try {
   await snap("measured-court")
   await btn("Видео").click()
   assert.ok(Math.abs(await ui(".movie video").evaluate((v) => v.currentTime) - stamp) < 0.006)
+  // A stats visit must keep the original position and full-match mode.
+  await btn("Статистика").click()
+  await ui(".ab-root").waitFor()
+  await btn("Розыгрыши").click()
+  await p.waitForFunction(t => {
+    const video = document.querySelector(".movie video")
+    return video?.paused && video.readyState >= 2 && !video.seeking && Math.abs(video.currentTime - t) < .006
+  }, stamp)
+  assert.ok(await p.getByLabel("Весь матч").isChecked())
   await p.getByLabel("Весь матч").uncheck()
   console.log("Uploaded match: court and original video match the authenticated API frame")
   await btn("Статистика").click()
@@ -163,6 +185,7 @@ try {
   await snap("roles")
   await ui(".portraits button").nth(2).click()
   await ui("dialog").waitFor({ state: "hidden" })
+  await inspectCourt()
   await ui(".legend").getByText("Партнер", { exact: true }).waitFor()
   await btn("Сбросить выбор").waitFor({ state: "hidden" })
   await btn("Настройки матча").click()
@@ -193,10 +216,12 @@ try {
   await ui(".pairWarning").waitFor({ state: "hidden" })
   assert.equal(await btn("Советы").count(), 0)
   await btn("Розыгрыши").click()
+  await inspectCourt()
   await ui(".distancePanel").waitFor()
   await snap("own")
   for (const w of [320, 375, 820, 1440]) await resize(w)
   await snap("ownwide")
+  await allRallies()
   await ui(".rallies button").first().click()
   const editPoint = p.getByLabel("Исправить очко")
   if ((await editPoint.inputValue()) === "true") {
@@ -205,8 +230,12 @@ try {
   }
   await editPoint.selectOption("true")
   await p.waitForFunction(() => document.querySelector(".pointEdit select:enabled")?.value === "true")
-  await ui(".score").first().waitFor()
-  assert.match(await ui(".rallies button").first().innerText(), /1 : 0/)
+  await btn("Счет").click()
+  await ui(".scoreSheet .score").first().waitFor()
+  await btn("Закрыть").click()
+  await ui("dialog").waitFor({ state: "hidden" })
+  assert.equal(await ui(".rallies button .rallyResult b").first().innerText(), "1:0")
+  await openClips()
   await btn("Изменить").click()
   assert.ok(await p.getByRole("checkbox", { name: "Считать удары по границам отрезка" }).isChecked())
   const original = await ui("dialog input").first().inputValue()
@@ -230,9 +259,11 @@ try {
   await btn("Сохранить").click()
   await ui("dialog").waitFor({ state: "hidden" })
   await p.reload()
-  await ui(".score").waitFor()
+  await btn("Счет").waitFor()
+  await allRallies()
   await p.getByLabel("Фильтр розыгрышей").selectOption({ label: "Моя подача" })
   assert.ok((await ui(".rallies button").count()) >= 1)
+  await openClips()
   await btn("Изменить").click()
   assert.equal(await ui("dialog input").nth(2).inputValue(), "16")
   await btn("Закрыть").click()
@@ -243,6 +274,7 @@ try {
   await ui(".phase").first().waitFor()
   await snap("coach")
   await btn("Розыгрыши").click()
+  await openClips()
   const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 30000 }), ui("a[download]").click()])
   assert.equal(await dl.failure(), null)
   assert.match(dl.suggestedFilename(), /^potok-\d+-\d+-\d+\.mp4$/)
@@ -266,6 +298,7 @@ try {
     })
   })
   await ui(".movie video").evaluate((v) => v.play())
+  await openClips()
   await btn("Поделиться").click()
   assert.equal(await ui(".movie video").evaluate((v) => v.paused), true)
   assert.equal(await btn("Отозвать ссылку").count(), 0)
@@ -281,9 +314,10 @@ try {
   assert.equal((await fetch(link, { headers: { Range: "bytes=0-9" } })).status, 206)
   await btn("Закрыть").click()
   p.on("dialog", (d) => d.accept())
-  if (await ui(".queueMode [data-id='all']").count()) await ui(".queueMode [data-id='all']").click()
+  await allRallies()
   const total = await ui(".rallies button").count()
   for (let i = 0; i < total; i++) {
+    await openClips()
     await btn("Изменить").click()
     await btn("Удалить отрезок").click()
     await btn("Удалить розыгрыш").click()
@@ -304,6 +338,7 @@ try {
   other.setDefaultTimeout(9000)
   await other.goto(p.url())
   await other.locator(".movie video").waitFor()
+  await btn("Настройки матча").click()
   await btn("Удалить матч").click()
   await btn("Удалить").click()
   await ui(".empty").waitFor()

@@ -10,25 +10,29 @@ const variants: Variants = {
   center: { opacity: 1, y: 0 },
 }
 
-// Unmount the previous pane immediately so a playing video can never outlive its tab.
+// A stable key lets a paused replay keep its decoded frame while hidden.
 export function TransitionPanel({
   children,
   className,
   activeIndex,
+  hidden = false,
 }: {
   children: ReactNode
   className?: string
   activeIndex: number
+  hidden?: boolean
 }) {
   const reduced = useReducedMotion()
   return (
     <motion.div
       key={activeIndex}
+      hidden={hidden}
+      inert={hidden}
       className={cn("relative", className)}
       variants={variants}
       transition={{ duration: 0.22, ease: [0.2, 0.65, 0.3, 1] }}
       initial={reduced ? false : "enter"}
-      animate="center"
+      animate={hidden && !reduced ? "enter" : "center"}
     >
       {children}
     </motion.div>

@@ -47,7 +47,7 @@ const shotNames: Record<string, string> = {
   serve: "Подача",
 }
 
-export function pointLabel(r: Rally, me: number | null) {
+export function pointLabel(r: Rally, me: number | null, mate: number | null) {
   const detail = relevantReview(r, me)
   if (detail?.reason && r.win === false) {
     const shot = detail.shot && shotNames[detail.shot]
@@ -59,7 +59,9 @@ export function pointLabel(r: Rally, me: number | null) {
     return shotNames[detail.shot] + " на очко"
   if (r.serve === null) return "Розыгрыш"
   if (me === null) return r.serve ? "Подача первой стороны" : "Подача второй стороны"
-  return r.mine ? "Моя подача" : r.serve ? "Подача пары" : "Приём подачи"
+  if (!r.serve) return "Прием подачи"
+  if (mate === null || r.mine) return "Моя подача"
+  return r.mine === false ? "Подача напарника" : "Подача нашей пары"
 }
 
 export function incident(r: Rally, me: number | null): Skill | undefined {
@@ -159,7 +161,7 @@ export function analyze(data: ReportData, tips: Tactic[] = []) {
         errors.set(i, {
           player,
           time: t,
-          label: tip?.title ?? pointLabel(r, me),
+          label: tip?.title ?? pointLabel(r, me, data.mate),
           coached: !!tip,
           shot: shotNames[detail?.shot ?? tip?.skill ?? ""] ?? (reason === "serve" ? "Подача" : undefined),
         })
@@ -212,9 +214,9 @@ export function analyze(data: ReportData, tips: Tactic[] = []) {
       // Partner positions can differ between examples. Keep that instruction on its own frame.
       const action =
         skill === "sideRecovery" && examples.length > 1
-          ? "Тормозите на внешней ноге и отталкивайтесь обратно в корт. Так останется время на перевод в другой угол."
+          ? "Оттолкнитесь внешней ногой к центру, чтобы успеть в другой угол."
           : skill === "serveBase" && examples.length > 1
-            ? "К удару принимающего сделайте разножку. Оттолкнитесь в сторону волана и вынесите ракетку перед собой."
+            ? "Сделайте разножку на ударе соперника. Шагните к волану с ракеткой перед собой."
             : examples[0]?.action
       return { skill, ids, title: issueNames[skill], examples, tip: examples[0], pattern, action }
     })
@@ -223,24 +225,31 @@ export function analyze(data: ReportData, tips: Tactic[] = []) {
   const strengths = tips.filter(
     (t) => t.positive && (t.change !== undefined || rallies[t.index].win !== false),
   )
+  // A known serving side and a known server are different observations.
+  // Keep the team denominator even if the server is hidden from the camera.
+  const pair = me != null && data.mate != null
+  const phase = (label: string, context: string, ids: number[]) => ({
+    label, context, ids,
+    won: ids.filter((i) => rallies[i].win),
+    lost: ids.filter((i) => !rallies[i].win),
+  })
+  const served = known.filter((i) => rallies[i].serve === true)
+  const service = pair ? "На нашей подаче" : "На подаче"
   const phases = [
-    { label: "Моя подача", ids: known.filter((i) => rallies[i].serve && rallies[i].mine) },
-    { label: "Подача напарника", ids: known.filter((i) => rallies[i].serve && rallies[i].mine === false) },
-    { label: "Подача пары", ids: known.filter((i) => rallies[i].serve && rallies[i].mine == null) },
-    { label: "Приём пары", ids: known.filter((i) => rallies[i].serve === false) },
-  ]
-    .map((p) => ({
-      ...p,
-      won: p.ids.filter((i) => rallies[i].win),
-      lost: p.ids.filter((i) => !rallies[i].win),
-    }))
-    .filter((p) => p.ids.length)
-  if (data.mate === null) {
-    for (const phase of phases) {
-      if (phase.label === "Подача пары" || phase.label === "Подача напарника") phase.label = "На подаче"
-      if (phase.label === "Приём пары") phase.label = "На приёме"
-    }
-  }
+    phase(service, service, served),
+    phase("На приеме", "На приеме", known.filter((i) => rallies[i].serve === false)),
+  ].filter((p) => p.ids.length)
+  const servers = pair ? [
+    phase("Моя подача", "На вашей подаче", served.filter((i) => rallies[i].mine === true)),
+    phase("Подача напарника", "На подаче напарника", served.filter((i) => rallies[i].mine === false)),
+    phase("Подающий неизвестен", "", served.filter((i) => rallies[i].mine == null)),
+  ].filter((p) => p.ids.length) : []
+  // Don't select an unidentified player or a tiny sample for a personal replay.
+  const samples = [...phases, ...servers].filter((p) => p.context && p.ids.length >= 4)
+  const weakest = samples.length > 1
+    ? samples.reduce((a, b) => a.lost.length / a.ids.length >= b.lost.length / b.ids.length ? a : b)
+    : null
+
   const ranked = (groups: Map<string, number[]>) =>
     [...groups].map(([label, ids]) => ({ label, ids })).sort((a, b) => b.ids.length - a.ids.length)
   const reasons = ranked(byReason)
@@ -265,6 +274,8 @@ export function analyze(data: ReportData, tips: Tactic[] = []) {
     reasons,
     personal,
     phases,
+    servers,
+    weakest,
   }
 }
 export const compass = [

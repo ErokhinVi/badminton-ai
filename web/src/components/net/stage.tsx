@@ -1,7 +1,7 @@
 "use client"
 import { useMemo, useRef, useState, type ReactNode } from "react"
 import { Slider } from "@base-ui/react/slider"
-import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react"
+import { Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react"
 import { Figure, describe } from "./figure"
 import { crossing, shotAt, type Rally } from "./geometry"
 
@@ -177,14 +177,14 @@ export function NetStage({
                   aria-label={studio ? "Предыдущий розыгрыш" : "Предыдущий пример"}
                   onClick={() => setRally(rally - 1)}
                 >
-                  <ChevronLeft size={17} />
+                  <SkipBack size={16} />
                 </button>
                 <button
                   type="button"
                   aria-label={studio ? "Следующий розыгрыш" : "Следующий пример"}
                   onClick={() => setRally(rally + 1)}
                 >
-                  <ChevronRight size={17} />
+                  <SkipForward size={16} />
                 </button>
               </div>
             </div>

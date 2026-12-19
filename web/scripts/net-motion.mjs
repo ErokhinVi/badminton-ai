@@ -1,6 +1,9 @@
 // Local, read-only journey from the cover to a real rally and back.
 // net-live.mjs exercises the report's own 3D camera and player controls.
 import assert from "node:assert/strict"
+import { once } from "node:events"
+import { createServer, request as httpRequest } from "node:http"
+import { request as httpsRequest } from "node:https"
 import { chromium, firefox, webkit } from "playwright"
 
 const baseURL = process.env.TEST_BASE_URL || "http://127.0.0.1:4173"
@@ -15,6 +18,7 @@ const phone = { width: 390, height: 844 }
 const errors = []
 
 async function open(options = {}) {
+  const allowed = new URL(options.baseURL ?? baseURL).origin
   const page = await browser.newPage({
     baseURL, viewport: desktop, serviceWorkers: "block", reducedMotion: "no-preference", ...options,
   })
@@ -23,7 +27,7 @@ async function open(options = {}) {
   await page.route("**/*", (route) => {
     const req = route.request()
     const url = new URL(req.url())
-    if (url.origin === origin && ["GET", "HEAD"].includes(req.method())) return route.continue()
+    if (url.origin === allowed && ["GET", "HEAD"].includes(req.method())) return route.continue()
     errors.push("Blocked " + req.method() + " " + url.pathname)
     return route.abort()
   })
@@ -114,7 +118,8 @@ async function focus(page, selector) {
 }
 
 async function chapter(page, section, next) {
-  await page.locator(section + " .pc-next").press("Enter")
+  const jump = page.locator(section + " .pc-skip")
+  await jump.press("Enter")
   await focus(page, next + " h2")
 }
 
@@ -161,25 +166,26 @@ async function journey() {
   await page.evaluate(() => document.fonts.ready)
   await settle(page, 0, 0)
 
-  const actions = ".pc-account, .pc-example, .pc-analysis .pc-next, .pc-detail, .pc-play"
-  await controls(page, actions, [true, true, false, false, false])
+  const actions = ".pc-sign, .pc-shoot, .pc-account, .pc-example, .pc-detail, .pc-play"
+  assert.equal(await page.locator(".pc-next").count(), 0)
+  const start = await page.locator(".pc-head").boundingBox()
+  await controls(page, actions, [true, true, true, true, false, false])
   // A real wheel must move the document, then precise seeks must work in both directions.
   await page.mouse.move(desktop.width / 2, desktop.height / 2)
   await page.mouse.wheel(0, 150)
   await page.waitForFunction(() => scrollY > 0)
   await settle(page, 0)
   const opening = await image(page)
-  // Stop halfway through the old opacity ranges. Motion should resolve
-  // the label and its pointer target even when the wheel goes idle.
+  // The wordmark and both header actions remain in place throughout a scroll.
   await seek(page, .05, 0)
-  await page.waitForFunction(() => getComputedStyle(document.querySelector(".pc-head")).opacity === "0")
-  await controls(page, actions, [false, true, false, false, false])
+  assert.equal(await page.locator(".pc-head").evaluate(head => getComputedStyle(head).opacity), "1")
+  await controls(page, actions, [true, true, true, true, false, false])
   await seek(page, .13, 0)
   const feather = await image(page)
   assert.ok(distance(opening, feather) > 1, "The opening poster never moved")
   await seek(page, .53, 1)
   const wide = await image(page)
-  await controls(page, actions, [false, false, true, false, false])
+  await controls(page, actions, [true, true, true, false, false, false])
   assert.ok(distance(feather, wide) > 1, "The camera never pulled back")
   await seek(page, .7, 1)
   const stroke = await image(page)
@@ -188,14 +194,15 @@ async function journey() {
   await play.click({ trial: true })
   await seek(page, 1, 2)
   const photo = await image(page)
-  await controls(page, actions, [false, false, false, true, true])
+  await controls(page, actions, [true, true, true, false, true, true])
+  assert.deepEqual(await page.locator(".pc-head").boundingBox(), start)
   assert.ok(distance(wide, stroke) > .1 && distance(stroke, photo) > 1, "Frozen court or missing transition")
   await seek(page, .53, 1)
   assert.ok(distance(wide, await image(page)) < distance(wide, stroke) / 2, "Scrubbing back changed the pose")
   for (const viewport of [phone, desktop]) {
     await page.setViewportSize(viewport)
     await settle(page, 1, .53)
-    await page.locator(".pc-analysis .pc-next").click({ trial: true })
+    await controls(page, ".pc-sign, .pc-shoot, .pc-account", [true, true, true])
   }
   await seek(page, 0, 0)
   await interrupt(page)
@@ -215,6 +222,9 @@ async function journey() {
   })
   const player = await clip.elementHandle()
   assert.ok(await player.evaluate((v) => v.muted && v.controls && v.hasAttribute("playsinline")))
+  // A decoder can report loadeddata before the playback clock starts.
+  // In WebKit a seek during that initial reset can jump back to time zero.
+  await page.waitForFunction((v) => !v.paused && v.currentTime > .12, player)
   await player.evaluate((v) => {
     v.pause()
     v.currentTime = v.duration / 2
@@ -351,7 +361,19 @@ async function cameraGuide() {
     await back.waitFor()
     await page.waitForFunction(() => [...document.querySelectorAll(".pc-glass img")]
       .every(image => image.complete && image.naturalWidth))
+    // The browser owns hit testing while the section transition is playing.
+    await page.locator(".pc-sign").click({ trial: true })
+    await controls(page, ".pc-sign, .pc-shoot, .pc-account", [true, true, true])
     assert.equal(await back.getAttribute("aria-checked"), "true")
+    if (reduced) {
+      assert.equal(await page.locator(".pc-cycle").count(), 0)
+    } else {
+      await page.locator('.pc-glass[data-view="side"]').waitFor()
+      assert.equal(await side.getAttribute("aria-checked"), "true")
+      await page.locator('.pc-glass[data-view="back"]').waitFor()
+      assert.equal(await back.getAttribute("aria-checked"), "true")
+      await focus(page, "#help")
+    }
     await page.keyboard.press("Tab")
     await focus(page, ".pc-question")
     await page.keyboard.press("Tab")
@@ -371,11 +393,25 @@ async function cameraGuide() {
     await group.waitFor({ state: "hidden" })
     assert.equal(await question.getAttribute("aria-expanded"), "false")
     await page.keyboard.press("Enter")
+    if (!reduced) await page.getByRole("button", { name: "Включить смену ракурса" }).waitFor()
     await page.keyboard.press("Tab")
     await focus(page, '.pc-side [aria-checked="true"]')
     await inView(page, '.pc-side [aria-checked="true"]')
     assert.equal(await side.getAttribute("aria-checked"), "true")
+    if (!reduced) {
+      await page.getByRole("button", { name: "Включить смену ракурса" }).click()
+      await page.getByRole("button", { name: "Остановить смену ракурса" }).click()
+      await page.waitForTimeout(5100)
+      assert.equal(await side.getAttribute("aria-checked"), "true")
+    }
     assert.equal(media.some(file => file.endsWith(".bin")), !reduced)
+    await page.locator(".pc-sign").click()
+    await page.waitForURL(/#top$/)
+    if (!reduced) await settle(page, 0, 0)
+    await inView(page, "#cover-title")
+    assert.ok(await page.evaluate(() => window.scrollY < 2))
+    await page.locator(".pc-example").click()
+    await page.locator("#example .matchReview .reviewBar").waitFor()
     await page.close()
   }
 }
@@ -393,7 +429,7 @@ async function accountReturn() {
   const cta = ".pc-training .pc-primary"
   await page.locator(cta).press("Enter")
   await page.waitForURL(/\/login\/#new$/)
-  const mode = page.locator(".auth form:not([inert]) .txt")
+  const mode = page.locator(".auth form .txt:enabled")
   await mode.press("Enter")
   await focus(page, "input[name=email]")
   await mode.press("Enter")
@@ -416,7 +452,7 @@ async function phoneLinks() {
   const pose = Number(await page.locator(".pc-track").getAttribute("data-pose")) / 1000
   await rotate(page, "#positions h2")
   await settle(page, 1, pose)
-  await page.locator(".pc-analysis .pc-next").tap()
+  await seek(page, 1, 2)
   await settle(page, 2, 1)
   await page.locator(".pc-play").tap()
   await page.locator(".pc-point button").tap()
@@ -466,7 +502,7 @@ async function plain(mode) {
   ))
   for (const [section, next] of [[".pc-lead", "#positions"], [".pc-analysis", "#point"]]) {
     if (mode === "html") {
-      await page.locator(section + " .pc-next").click()
+      await page.locator(section + " .pc-skip").press("Enter")
       await page.waitForURL((u) => u.hash === next)
     } else await chapter(page, section, next)
   }
@@ -492,25 +528,93 @@ async function plain(mode) {
   await page.close()
 }
 
+// A driver reset must not restart the cover or jump to the next chapter.
+// Some CI browsers are software-only. Exercise the same pose there as well.
+async function projectionRecovery() {
+  const page = await open()
+  await page.goto("/")
+  await settle(page, 0, 0)
+  await seek(page, .235, 0)
+  await seek(page, .097, 0)
+  const before = await image(page)
+  const old = await page.locator(".pc-canvas").elementHandle()
+  const interrupted = await old.evaluate(canvas => {
+    const gl = canvas.getContext("webgl2")
+    const reset = gl?.getExtension("WEBGL_lose_context")
+    if (!reset) return false
+    reset.loseContext()
+    return true
+  })
+  if (interrupted) {
+    await page.waitForFunction(canvas =>
+      !canvas.isConnected && document.querySelector(".pc-track[data-painted] .pc-canvas")?.getContext("2d"),
+      old,
+    )
+    await settle(page, 0, .097)
+    assert.ok(distance(before, await image(page)) < 3, "The shuttle moved when WebGL was lost")
+  }
+  await old.dispose()
+  await seek(page, .625, 1)
+  await seek(page, .097, 0)
+  assert.ok(distance(before, await image(page)) < 3, "The return flight no longer matches")
+  console.log(engine.name(), interrupted ? "WebGL to 2D recovery OK" : "2D reversible flight OK")
+  await page.close()
+}
+
 async function missingMedia() {
   const page = await open()
   let attempts = 0
   await page.route("**/*", (route) => {
     const req = route.request()
     if (!isMedia(req)) return route.fallback()
-    if (new URL(req.url()).pathname === "/cover/point.mp4" && ++attempts > 1) return route.fallback()
+    if (new URL(req.url()).pathname === "/cover/point.mp4") {
+      // The WebKit media player can request a byte range of the original
+      // source after the retry. Count application downloads, not ranges.
+      if (req.resourceType() === "fetch") attempts++
+      if (attempts > 1) return route.fallback()
+    }
     return route.fulfill({ status: 503 })
   })
-  const unavailable = page.waitForRequest(isMedia)
+  // Only the stationary product parts have a texture atlas. The primary
+  // shuttle and the approaching net always resolve at device resolution.
+  const macro = []
+  page.on("request", r => {
+    if (/\/f1\/.*\.bin$/.test(new URL(r.url()).pathname)) macro.push(r.url())
+  })
+  await page.addInitScript(() => {
+    const context = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function(type, ...args) {
+      return type === "webgl2" ? null : context.call(this, type, ...args)
+    }
+    const orig = CanvasRenderingContext2D.prototype.drawImage
+    window.macroImages = []
+    CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
+      const prop = source instanceof HTMLImageElement && /\/f1\/club-gear(-phone)?\.webp$/.test(source.src)
+        && source.naturalWidth >= 1296 && args.length === 8 && args[3] < source.naturalHeight
+        && Number(this.canvas.closest(".pc-track")?.dataset.pose) <= 114
+      if (this.canvas.matches(".pc-canvas") && !prop)
+        window.macroImages.push([source.width, source.height])
+      return orig.call(this, source, ...args)
+    }
+  })
   await page.goto("/")
-  await unavailable
   await settle(page, 0, 0)
   await page.locator(".pc-example").click({ trial: true })
+  for (const phase of [.073, .12, .17, .086]) await seek(page, phase, 0)
+  const screen = await page.locator(".pc-canvas").evaluate(c => ({
+    scale: c.width / c.clientWidth, draws: window.macroImages,
+  }))
+  assert.ok(screen.scale >= 1.5)
+  assert.deepEqual(screen.draws, [])
+  assert.deepEqual(macro, [])
+  const unavailable = page.waitForRequest(isMedia)
   await seek(page, .53, 1)
+  await unavailable
   await seek(page, 1, 2)
   await page.locator(".pc-play").click()
   const popup = page.getByRole("dialog")
   await popup.getByRole("status").waitFor()
+  assert.equal(attempts, 1)
   await popup.getByRole("button", { name: "Повторить" }).press("Enter")
   await page.waitForFunction(() => {
     const d = document.querySelector(".pc-point")
@@ -523,15 +627,46 @@ async function missingMedia() {
   await page.close()
 }
 
+// On Windows, WebKit's native movie decoder bypasses page.route and its
+// response events. Intercept the sample at the HTTP boundary so a failed
+// retry is a real 503 in every browser. Forward only local, read-only URLs.
+async function replayFixture(options, unavailable) {
+  const local = createServer(async (req, res) => {
+    if (!["GET", "HEAD"].includes(req.method)) return res.writeHead(405).end()
+    if (new URL(req.url, origin).pathname === "/doubles.mp4" && await unavailable()) {
+      res.writeHead(503, { "Cache-Control": "no-store" }).end()
+      local.emit("blocked")
+      return
+    }
+    const target = new URL(origin)
+    const forward = target.protocol === "https:" ? httpsRequest : httpRequest
+    const upstream = forward(target, {
+      method: req.method, path: req.url, headers: { ...req.headers, host: target.host },
+    }, (stream) => {
+      res.writeHead(stream.statusCode, stream.headers)
+      stream.pipe(res)
+    })
+    res.on("close", () => upstream.destroy())
+    upstream.on("error", () => res.destroy())
+    upstream.end()
+  })
+  local.listen(0, "127.0.0.1")
+  await once(local, "listening")
+  const page = await open({ ...options, baseURL: "http://127.0.0.1:" + local.address().port })
+  page.on("close", () => {
+    local.close()
+    local.closeAllConnections()
+  })
+  return { page, blocked: () => once(local, "blocked", { signal: AbortSignal.timeout(15000) }) }
+}
+
 // Even with blocked artwork and no MP4, the selected rally and its
 // exercise can be read. Restoring access should enable the same replay.
 async function textExample() {
-  const page = await open({ viewport: phone, reducedMotion: "reduce" })
   let missing = true
+  const { page, blocked } = await replayFixture({ viewport: phone, reducedMotion: "reduce" }, () => missing)
   await page.route("**/*", (route) => {
-    const req = route.request()
-    if (req.resourceType() === "image" || (missing && new URL(req.url()).pathname === "/doubles.mp4"))
-      return route.fulfill({ status: 503 })
+    if (route.request().resourceType() === "image") return route.fulfill({ status: 503 })
     return route.fallback()
   })
   await page.goto("/#point")
@@ -557,11 +692,10 @@ async function textExample() {
   await retry.waitFor()
   assert.equal(await page.locator("#example .playback:visible").count(), 0)
   assert.ok((await advice.locator("h3").textContent()).includes("Первый шаг"))
-  await advice.locator("summary").click()
-  await advice.locator("details p").waitFor()
+  await advice.getByRole("button", { name: "Упражнение" }).click()
+  await advice.locator(".tipBody p").last().waitFor()
   await retry.focus()
-  const failed = page.waitForResponse((response) =>
-    new URL(response.url()).pathname === "/doubles.mp4" && response.status() === 503)
+  const failed = blocked()
   await page.keyboard.press("Enter")
   await failed
   await retry.waitFor()
@@ -595,10 +729,26 @@ async function pausedAdvice() {
   await page.locator(".replay .timeline input").press("Home")
   await paused(17, 18)
   const at = await page.locator(".replay video").evaluate(v => v.currentTime)
-  await page.getByRole("button", { name: "Статистика", exact: true }).click()
-  await page.locator(".ab-root").waitFor()
-  await page.getByRole("button", { name: "Розыгрыши", exact: true }).click()
-  await paused(at - .001, at + .001)
+  // Check the actual decoded frame as well as the media clock.
+  const movie = await page.locator(".replay video").elementHandle()
+  const snapshot = () => page.locator(".replay video").evaluate(v => {
+    const canvas = document.createElement("canvas")
+    canvas.width = 160
+    canvas.height = 90
+    const ctx = canvas.getContext("2d")
+    ctx.drawImage(v, 0, 0, canvas.width, canvas.height)
+    return [...ctx.getImageData(0, 0, canvas.width, canvas.height).data]
+  })
+  const before = await snapshot()
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole("button", { name: "Статистика", exact: true }).click()
+    await page.locator(".ab-root").waitFor()
+    assert.ok(await movie.evaluate(v => v.isConnected && v.paused && !v.getClientRects().length))
+    await page.getByRole("button", { name: "Розыгрыши", exact: true }).click()
+    await page.locator(".replay video").waitFor()
+    await paused(at - .001, at + .001)
+    assert.ok(distance(before, await snapshot()) < .25, "Returning from stats changed the video frame")
+  }
   await page.goBack()
   await focus(page, ".pc-detail")
   assert.ok(Math.abs((await top()) - departure) <= 2, "Static advice link moved after returning from the report")
@@ -670,15 +820,10 @@ async function immediateReturn() {
 // The still can already be moving to the replay when the decoder fails.
 // Its overlay must disappear before the same space is used by the advice.
 async function lateReplayFailure() {
-  const page = await open({ viewport: phone })
   let release
-  const gate = new Promise((resolve) => { release = resolve })
+  const gate = new Promise((resolve) => { release = () => resolve(true) })
+  const { page } = await replayFixture({ viewport: phone }, () => gate)
   try {
-    await page.route(origin + "/doubles.mp4", async (route) => {
-      if (route.request().method() !== "GET") return route.fallback()
-      await gate
-      return route.fulfill({ status: 503 })
-    })
     await page.goto("/#point")
     await settle(page, 2, 1)
     await page.locator(".pc-detail").click()
@@ -793,6 +938,7 @@ try {
   await accountReturn()
   await cameraGuide()
   for (const mode of ["reduce", "save", "canvas", "html"]) await plain(mode)
+  await projectionRecovery()
   await missingMedia()
   await textExample()
   await lateReplayFailure()

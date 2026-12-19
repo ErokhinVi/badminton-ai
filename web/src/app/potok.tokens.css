@@ -1,43 +1,56 @@
-/* «Сетка» — одно синее поле, белая разметка и зелёная точка выбора. */
+/* «Клуб» объединяет обложку, кабинет и разбор. */
 :root {
-  color-scheme: dark;
-  --bg: #173dbe;
-  --text: #fff;
-  --muted: #d4e2ff;
-  --line: #ffffff47;
-  --control-line: #9cb4ff;
-  --accent: #c6ff8c;
-  --on: #102e91;
-  --pin: #c6ff8c;
+  color-scheme: light;
+  --bg: #eef0e6;
+  --text: #1b3823;
+  --muted: #425943;
+  --line: #1b382329;
+  --control-line: #708671;
+  --accent: #266d31;
+  --cta: #1d4828;
+  --cta-hover: #246431;
+  --on: #f9fbf4;
+  --pin: #a2ed80;
   --focus: var(--accent);
-  --layer: var(--bg);
-  --rise: #284dc8;
-  --tint: #264cc1;
+  --layer: var(--on);
+  --rise: #d7e5d3;
+  --tint: #e3ebde;
   --separator: var(--line);
-  --bad: #ffc9be;
-  --won: #82f5da;
+  --bad: #9c3d27;
+  --won: #136142;
   --lost: var(--bad);
-  --unmarked: #c1cfff;
+  --unmarked: #536959;
   --gold: var(--accent);
+  --wordmark-ink: none;
 
   --font: "Onest Variable", "Onest", system-ui, sans-serif;
   --width: 1336px;
   --pad: clamp(16px, 5.75vw, 82px);
   --radius: 12px;
-  --button: 9px;
+  --button: 12px;
   --motion: cubic-bezier(0.19, 0.87, 0.24, 1);
   --press: 140ms;
   --reveal: 220ms;
 
+  --control-well: #1b482713;
+  --control-active: #fcfdf8;
+  --control-shadow: #051e1012;
+  --tint-edge: #ffffffa6;
+  --surface-soft: #1b48270e;
+  --surface-faint: #1b482707;
+  --surface-active: #fcfdf8;
+  --play-overlay: #021d1280;
+  --menu-bg: #fcfdf8;
+
   /* Поле и статистика. Цвета игроков сохраняются на карте и в видео. */
-  --wood: var(--bg);
-  --court: var(--rise);
-  --chalk: var(--text);
+  --wood: #142f20;
+  --court: #225237;
+  --chalk: #fff;
   --dash: #ffffff72;
-  --mint: var(--won);
-  --coral: var(--bad);
-  --sky: #8bdaff;
-  --violet: #c5caff;
+  --mint: #84e8c1;
+  --coral: #ffc4ac;
+  --sky: #8adbeb;
+  --violet: #c7cdef;
   --peach: #ffcea7;
   --zone-0: var(--pin);
   --zone-1: var(--mint);
@@ -45,28 +58,50 @@
   --zone-3: var(--violet);
   --zone-4: var(--peach);
   --zone-5: var(--coral);
-  --heat-scale: linear-gradient(to right, #78bfff, #82f5da, #c6ff8c, #ffd8a1, #ff907a);
+  --heat-scale: linear-gradient(to right, #79cbdc, #84e8c1, #a2ed80, #ffd8a1, #ff907a);
   --rust: #994535;
   --slate: #455569;
 
   /* Затемнение применяется только поверх кадра или под открытым диалогом. */
-  --dark: #07173e;
-  --bright: var(--text);
-  --shade: #041444b8;
-  --shadow: #04144452;
-  --film-bg: #07122c;
-  --film-shade: #06112ed9;
-  --film-text: var(--text);
-  --film-shadow: #030e26cc;
+  --dark: #071e11;
+  --bright: #fff;
+  --shade: #03190cb8;
+  --shadow: #03190c22;
+  --film-bg: #09190f;
+  --film-shade: #071911d9;
+  --film-text: var(--bright);
+  --film-shadow: #041308cc;
   --film-border: #ffffff80;
-  --poster-bg: #041034;
+  --poster-bg: #0a1d11;
   --frame-bg: var(--film-bg);
-  --marker-bg: #06122ef0;
-  --label-bg: #06122ef0;
-  --fog: #06122e40;
-  --trajectory-underlay: #030d24b8;
-  --focus-ring: #030d24d9;
+  --marker-bg: #05180df0;
+  --label-bg: #05180df0;
+  --fog: #05180d40;
+  --trajectory-underlay: #021309b8;
+  --focus-ring: #021309d9;
   --step-fill: color-mix(in srgb, var(--pin) 20%, transparent);
   --glow: color-mix(in srgb, var(--pin) 50%, transparent);
   --glow-strong: color-mix(in srgb, var(--pin) 70%, transparent);
+}
+
+/* Метки, игровые поля и полноэкранный плеер остаются контрастными. */
+:where(.playback.expanded, .screen, .pc-point, .mapFrame, .courtPlane, .drag, .frame) {
+  color-scheme: dark;
+  --bg: var(--wood);
+  --text: var(--bright);
+  --muted: #c6d9c9;
+  --line: #e0f6df3d;
+  --control-line: #92b89a;
+  --accent: var(--pin);
+  --on: #12311c;
+  --focus: var(--pin);
+  --layer: var(--wood);
+  --rise: var(--court);
+  --tint: #1c422e;
+  --control-well: #061c115c;
+  --control-active: #ffffff28;
+  --surface-soft: #ffffff12;
+  --surface-active: #ffffff21;
+  --bad: var(--coral);
+  color: var(--text);
 }

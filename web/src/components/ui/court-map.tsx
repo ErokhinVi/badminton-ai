@@ -2,7 +2,7 @@
 // Court view within Analytics Bento. Motion and controls use Motion Primitives.
 import { useId, useMemo, useState } from "react"
 import { motion, useReducedMotion } from "motion/react"
-import { ChevronDown, ChevronLeft, ChevronRight, Play } from "lucide-react"
+import { ListFilter, SkipBack, SkipForward, Play } from "lucide-react"
 import type { Game, Foot, XY } from "@/data/game"
 import { stamp, pct } from "@/data/game"
 import { distance, playerAt, valid } from "@/data/tracking"
@@ -293,7 +293,7 @@ export function CourtMap({
           <label className="shotPicker">
             <span>{filter?.label ?? "Все удары"}</span>
             <strong>{actions}</strong>
-            <ChevronDown size={16} />
+            <ListFilter size={16} />
             <select
               aria-label="Удар на карте ошибок"
               value={filter?.label ?? ""}
@@ -351,7 +351,7 @@ export function CourtMap({
                 <small>
                   {filter
                     ? filter.label +
-                      " · " +
+                      ", " +
                       countLabel(choices.length, "ошибка", "ошибки", "ошибок") +
                       " " +
                       (role === 0 ? "у вас" : "у напарника")
@@ -375,7 +375,7 @@ export function CourtMap({
                   disabled={pos < 1}
                   onClick={() => pick(choices[pos - 1])}
                 >
-                  <ChevronLeft />
+                  <SkipBack size={17} />
                 </button>
                 <span>
                   {pos + 1} из {choices.length}
@@ -386,7 +386,7 @@ export function CourtMap({
                   disabled={pos >= choices.length - 1}
                   onClick={() => pick(choices[pos + 1])}
                 >
-                  <ChevronRight />
+                  <SkipForward size={17} />
                 </button>
               </div>
             </header>
@@ -413,7 +413,7 @@ export function CourtMap({
                 onClick={() =>
                   open(
                     choices,
-                    filter ? filter.label + " · " + title.toLocaleLowerCase() : title,
+                    filter ? filter.label + ", " + title.toLocaleLowerCase() : title,
                     view,
                     error?.coached ? undefined : moment,
                     "court",
@@ -429,8 +429,8 @@ export function CourtMap({
       ) : (
         <p>
           {mode === 1
-            ? "Не хватило кадров подряд для расчета направлений."
-            : "На видео не удалось надежно определить позиции игрока."}
+            ? "Слишком мало кадров, чтобы определить направление движения."
+            : "По видео неясно, где стоял игрок."}
         </p>
       )}
     </section>

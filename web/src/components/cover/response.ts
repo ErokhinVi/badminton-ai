@@ -1,4 +1,5 @@
 import type { View } from "./crane"
+import { contour, type Contour, type Pen } from "./brush"
 import { clamp, ease, inkOpacity } from "./direction"
 
 // Hyruspex / EuroGames 2023 • CC BY-SA 4.0 • see MEDIA.md.
@@ -44,7 +45,6 @@ function sample(seconds: number) {
 }
 
 type Pixel = [x: number, y: number]
-type Pen = CanvasRenderingContext2D
 const tau = 2 * Math.PI
 
 function point(view: View, x: number, y: number, z: number): Pixel {
@@ -54,7 +54,7 @@ function point(view: View, x: number, y: number, z: number): Pixel {
 
 // All facets use the same path winding. A single fill preserves the caller's
 // opacity even where the front of a feather overlaps its reverse side.
-function panel(path: Path2D, row: Pixel[], front = false) {
+function panel(path: Contour, row: Pixel[], front = false) {
   let area = 0
   for (let i = 0; i < row.length; i++) {
     const [x, y] = row[i], b = row[(i + 1) % row.length]
@@ -73,7 +73,7 @@ function trail(ctx: Pen, view: View, t: number, px: number, accent = 0) {
   const start = Math.max(accent ? .04 : .0075, t - .313)
   const weight = ease(.03, .169, t) * (1 - ease(accent ? .55 : .475, .72, t))
   if (end <= start || weight < .001) return
-  const path = new Path2D(), left: Pixel[] = [], right: Pixel[] = []
+  const path = contour(ctx), left: Pixel[] = [], right: Pixel[] = []
   const line = Array.from({ length: 19 }, (_, i) => {
     const p = sample(RETURN_START + start + (end - start) * i / 18)
     return point(view, p.x, p.y, p.z)
@@ -132,23 +132,18 @@ export function drawWake(ctx: Pen, view: View, clock: number, width: number) {
   const { t, mm, scale } = pose(view, clock)
   const compact = 1 - ease(410, 810, width)
   ctx.save()
-  ctx.globalAlpha *= .54 + .34 * compact
-  trail(ctx, view, t, mm / scale, .26 + 1.33 * compact)
+  ctx.globalAlpha *= .96
+  trail(ctx, view, t, mm / scale, .67 + 1.32 * compact)
   ctx.restore()
   const lift = compact * ease(.067, .17, t) * (1 - ease(.56, .684, t))
   // On a narrow portrait court keep the skirt readable through the turn.
   // Leave the cork on the same exposure and release before the mesh holds it.
   const portrait = ease(1, 1.35, ctx.canvas.height / ctx.canvas.width)
   const approach = compact * portrait * ease(.53, .674, t) * (1 - ease(.625, .713, t))
-  if (lift + approach > 0) {
-    ctx.save()
-    ctx.globalAlpha *= ease(0, .66, lift + approach)
-    drawResponse(ctx, view, clock, 1 + .42 * lift + .7 * approach)
-    ctx.restore()
-  }
+  drawResponse(ctx, view, clock, 1 + .42 * lift + .7 * approach)
 }
 
-export function drawResponse(ctx: Pen, view: View, clock: number, optical = 1) {
+function drawResponse(ctx: Pen, view: View, clock: number, optical: number) {
   if (!Number.isFinite(clock) || !inkOpacity(ctx.globalAlpha)) return
   const { t, nose, at, mm, spin, scale } = pose(view, clock, optical)
   const ring = (z: number, r: number, offset = 0) =>
@@ -162,12 +157,11 @@ export function drawResponse(ctx: Pen, view: View, clock: number, optical = 1) {
     return light
   }
   ctx.save()
-  if (optical === 1) trail(ctx, view, t, mm / scale)
   // Draw just above the vector net. Its blue underlay is almost solid.
   // Fade into the fine weave as the shuttle arrives at the tape.
   ctx.globalAlpha = inkOpacity(ctx.globalAlpha * (1 - .39 * ease(.585, .67, t)))
-  const quills = new Path2D(), skirt = new Path2D(), band = new Path2D()
-  const stems = new Path2D(), cork = new Path2D(), ends = new Path2D(), piping = new Path2D()
+  const quills = contour(ctx), skirt = contour(ctx), band = contour(ctx)
+  const stems = contour(ctx), cork = contour(ctx), ends = contour(ctx), piping = contour(ctx)
   const base = ring(12.7, 10.7), neck = ring(36.2, 17.6, .04)
   // Each vane wraps around its quill with a wider, tucked trailing edge.
   const tips = ring(75.75, 31.3, .13)

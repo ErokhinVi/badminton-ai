@@ -40,6 +40,7 @@ test("coaching typography keeps short words on the right line without changing t
   const text = bindShortWords(cue)
   assert.equal(text, "В\u00a0момент удара шагните к\u00a0сетке и\u00a0в\u00a0центр. За\u00a02 шага.")
   assert.equal(bindShortWords(text), text)
+  assert.equal(bindShortWords("На 0,7 м за 2 минуты."), "На\u00a00,7\u00a0м за\u00a02 минуты.")
   assert.equal(text.replaceAll("\u00a0", " "), cue)
   assert.equal(bindShortWords("Счёт 2 : 1\nна\nкорте"), "Счёт 2 : 1\nна\nкорте")
 })
@@ -373,6 +374,35 @@ test("A service correction removes a stale cue, its attribution and its drill to
   assert.equal(incident(changed, report.me), undefined)
   assert.deepEqual(analyze({ ...data, rallies: [changed] }).problems, [])
   assert.doesNotMatch(pointLabel(changed, report.me), /Ошибка/)
+})
+
+test("Team serves include unidentified servers once and never borrow unknown outcomes", () => {
+  const rallies = [
+    [true, true, false],
+    [true, true, false],
+    [true, true, true],
+    [true, true, false],
+    [true, false, true],
+    [true, null, false],
+    [true, null, true],
+    [true, true, null],
+    [false, null, true],
+    [null, null, false],
+  ].map(([serve, mine, win], i) => ({ start: i * 5, end: i * 5 + 3, game: 1, serve, mine, win }))
+  const pair = { ...report, rallies, me: 3, mate: 2 }
+  const { phases, servers, weakest } = analyze(pair)
+  assert.deepEqual(phases.map(p => p.ids), [[0, 1, 2, 3, 4, 5, 6], [8]])
+  assert.deepEqual(phases[0].won, [2, 4, 6])
+  assert.equal(pointLabel(rallies[4], 3, 2), "Подача напарника")
+  assert.equal(pointLabel(rallies[5], 3, 2), "Подача нашей пары")
+  assert.equal(pointLabel(rallies[5], 3, null), "Моя подача")
+  assert.deepEqual(servers.map(p => p.ids), [[0, 1, 2, 3], [4], [5, 6]])
+  assert.deepEqual(weakest.lost, [0, 1, 3])
+  assert.deepEqual(analyze({ ...pair, mate: null }).servers, [])
+  assert.deepEqual(analyze({ ...pair, me: null }).servers, [])
+  const obscured = analyze({ ...pair, rallies: rallies.map(r => ({ ...r, mine: null })) })
+  assert.deepEqual(obscured.phases, phases)
+  assert.equal(obscured.weakest, null)
 })
 
 test("Missing outcomes never count as losses or change serve/return rates", () => {

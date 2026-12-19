@@ -53,7 +53,7 @@ export function RallyTable({
           {rows.map((p, i) => (
             <button
               key={p.label}
-              onClick={() => open(p.ids, active ? title + " · " + p.label.toLowerCase() : p.label)}
+              onClick={() => open(p.ids, active ? title + ", " + p.label.toLowerCase() : p.label)}
             >
               <span>{p.label}</span>
               <span className="rateBar">

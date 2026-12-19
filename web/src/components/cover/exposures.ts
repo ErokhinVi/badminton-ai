@@ -12,12 +12,6 @@ export const courtCount = knots[knots.length - 1][1] + 1
 export const courtPack = 16
 export const courtStep = 4
 
-/** This part of the flight holds the lens still. One high-quality still
- * carries the lines and the posts, the WebPs update the moving areas. */
-export function onPlate(index: number) {
-  return index >= 54 && index <= 137
-}
-
 function interpolate(x: number, axis: 0 | 1) {
   const other = axis === 0 ? 1 : 0
   if (x <= knots[0][axis]) return knots[0][other]

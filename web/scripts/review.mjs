@@ -28,7 +28,7 @@ async function seek(t) {
 }
 async function pointAdvice(t, mode, second = false) {
   const title = await ui(".coachHead h3").innerText()
-  const shoot = btn(second ? "Повтор с подводкой" : "Смотреть совет")
+  const shoot = btn(second ? "Повтор с подводкой" : "Показать момент")
   await shoot.click()
   await page.waitForFunction((t) => {
     const v = document.querySelector(".movie video")
@@ -50,13 +50,18 @@ async function pointAdvice(t, mode, second = false) {
   assert.equal(await ui(".movie .coachGuide,.movie .shuttleFocus").count(), 0)
   await btn("Показать подсказку").click()
   await ui(".coachGuide").waitFor()
-  await ui(".coachAction summary").click()
-  assert.ok((await ui(".coachAction details p").textContent()).length > 25)
-  await ui(".coachAction summary").click()
+  await btn("Упражнение").click()
+  await ui(".coachAction .tipBody").waitFor()
+  assert.ok((await ui(".coachAction .tipBody p").last().textContent()).length > 25)
+  await btn("Упражнение").click()
 }
 try {
   await page.goto("/#example")
   await ready()
+  assert.ok(await ui(".matchReview .reviewBar .viewSwitch").isVisible())
+  assert.equal(await ui(".clipActions, .pointEdit").count(), 0)
+  assert.equal(await ui(".courtDetails").getAttribute("open"), null)
+  await ui(".courtDetails summary").click()
   await video.scrollIntoViewIfNeeded()
   await seek(0.867)
   await ui(".movie .ball.estimated").waitFor()
@@ -198,10 +203,15 @@ try {
   await ui(".mapFrame button:enabled").first().press("Enter")
   await btn("Путь").click()
   await ui(".mapFrame path[stroke-linecap]").waitFor({ state: "attached" })
-  await ready()
-  await video.evaluate((v) => v.play())
+  const mapVideo = ui(".zoneReplay video")
+  await page.waitForFunction(() => document.querySelector(".zoneReplay video")?.readyState >= 2)
+  await mapVideo.evaluate((v) => v.play())
   await ui(".mapFrame g[transform]").waitFor()
-  await video.evaluate((v) => v.pause())
+  assert.ok(await ui(".replay video").evaluate(v => v.paused && !v.getClientRects().length))
+  await ui(".scoreOpen").click()
+  await ui(".scoreSheet").waitFor()
+  assert.ok(await mapVideo.evaluate(v => v.paused))
+  await page.keyboard.press("Escape")
   await page.setViewportSize({ width: 360, height: 800 })
   await page.goto("/#advice")
   await page.reload()
@@ -241,6 +251,8 @@ try {
   await page.reload()
   await ready()
   await ui(".movie.portrait").waitFor()
+  await ui(".courtDetails summary").click()
+  await video.scrollIntoViewIfNeeded()
   // WebKit can fire loadeddata before the lead-in seek has settled.
   await page.waitForFunction(() => {
     const v = document.querySelector(".movie video")

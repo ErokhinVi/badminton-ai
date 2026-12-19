@@ -3,7 +3,7 @@ import { SwappingIcon } from "@/components/ui/icon-swap"
 import { AnimatedGroup } from "@/components/ui/animated-group"
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react"
 import { motion, useReducedMotion } from "motion/react"
-import { MapIcon, Eye, EyeOff, Repeat2, Ruler, Play, ChevronUp, ChevronDown } from "lucide-react"
+import { MapIcon, Eye, EyeOff, Repeat2, Ruler, Play, Minus, Plus } from "lucide-react"
 import { stamp, type XY } from "@/data/game"
 import { meters, number, valid, type Flight, type Pair, type PairPoint, type Track } from "@/data/tracking"
 import type { VideoTip } from "@/data/practice"
@@ -367,7 +367,7 @@ export function PortraitDistance({
         </strong>
         {available && (
           <SwappingIcon id={String(open)}>
-            {open ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+            {open ? <Minus size={15} /> : <Plus size={15} />}
           </SwappingIcon>
         )}
       </button>

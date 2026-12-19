@@ -211,6 +211,7 @@
   height: 4px;
   background: var(--line);
 }
+.phase .rateBar i,
 .lossBreakdown .rateBar i {
   transition: transform var(--reveal) var(--motion);
 }
@@ -221,6 +222,12 @@
   height: 100%;
   width: 100%;
   border-radius: inherit;
+}
+@keyframes revealRate {
+  from { transform: scaleX(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .phase .rateBar i { animation: revealRate .32s ease-out; }
 }
 .starts {
   gap: 12px;
@@ -259,9 +266,35 @@
 .phase .rateBar {
   grid-column: 1/-1;
 }
+.serveSplit .inline {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 14px;
+}
+.serveSplit .inline:hover,
+.serveSplit .inline[aria-expanded=true] {
+  color: var(--accent);
+}
+.serveSplit .inline svg {
+  transition: transform var(--reveal) var(--motion);
+}
+.serveSplit .inline[aria-expanded=true] svg {
+  transform: rotate(45deg);
+}
+.serveRows {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  height: var(--collapsible-panel-height);
+  overflow: clip;
+  transition: height var(--reveal) var(--motion), opacity .18s ease-out;
+}
+.serveRows:is([data-starting-style], [data-ending-style]) {
+  height: 0;
+  opacity: 0;
+}
 .losingPhase {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: 12px;
   text-align: left;
@@ -327,7 +360,7 @@
   background: var(--rise);
 }
 .shotPicker strong {
-  color: var(--peach);
+  color: var(--rust);
   font-variant-numeric: tabular-nums;
 }
 .shotPicker svg {
@@ -392,6 +425,7 @@
   position: relative;
   width: 100%;
   aspect-ratio: 366/402;
+  border-radius: var(--radius);
   overflow: hidden;
   background: var(--wood);
 }

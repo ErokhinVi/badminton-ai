@@ -28,6 +28,7 @@ import { Timeline } from "./timeline"
 
 type Props = {
   display?: ReactNode
+  actions?: ReactNode
   practice?: boolean
   video: RefObject<HTMLVideoElement | null>
   children: (toggle: () => void, paused: boolean) => ReactNode
@@ -110,6 +111,7 @@ function useTheater() {
 
 export function Playback({
   display,
+  actions,
   practice,
   video,
   children,
@@ -223,7 +225,7 @@ export function Playback({
       aria-modal={big || undefined}
       aria-label={practice ? "Просмотр тренировки" : "Просмотр матча"}
     >
-      {display}
+      {(!actions || big) && display}
       <div className="screen">
         {children(toggle, paused)}
         {showCue && !big && (
@@ -332,6 +334,7 @@ export function Playback({
           </button>
         </div>
       </div>
+      {!!actions && !big && <div className="reviewBar">{display}{actions}</div>}
     </div>
   )
 }

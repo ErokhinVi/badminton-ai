@@ -123,6 +123,8 @@
   }
 }
 .courtPlane {
+  border-radius: var(--radius);
+  padding-block: 4px 10px;
   background: var(--wood);
   color: var(--chalk);
   overflow: hidden;

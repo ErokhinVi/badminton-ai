@@ -1,6 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 40 40">
-  <rect width="40" height="40" rx="8" fill="#173dbe"/>
-  <g transform="rotate(42 20 20)" fill="#fff">
-  <path d="M8 7h6l3 16h-4zm8 0h8l-2 16h-4zm10 0h6l-5 16h-4zM13 25h14a7 7 0 1 1-14 0" />
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="#103822">
+<title>Поток</title>
+<rect width="64" height="64" rx="14"/>
+<g fill="#ccfa9c" transform="translate(-116.5 16.4) scale(0.245)">
+<g transform="matrix(1 0 -.36 1 47 0)">
+<path d="M508 1H554V39C535 39 523 50 523 66C523 82 535 93 554 93V131H508Z"/>
+<path d="M557 47V85H551C539 85 531 77 531 66C531 55 539 47 551 47Z"/>
+<path d="M563 48L599 1H651L642 25L563 58ZM563 62L634 47L641 79L563 70ZM563 74L630 99L669 131H610L563 84Z"/>
+</g>
 </g>
 </svg>

@@ -197,7 +197,9 @@ export function Shell({ children }: { children: ReactNode }) {
     show(true)
     mini.current = false
     if (!/\.(mp4|mov)$/i.test(f.name) || f.size > 4 * 1024 ** 3 || !f.size) {
-      issue("Выберите непустое видео MP4 или MOV до 4 ГБ.")
+      issue(!f.size ? "Файл пуст. Выберите другое видео."
+        : f.size > 4 * 1024 ** 3 ? "Файл больше 4 ГБ. Разделите запись на части."
+          : "Выберите видео в формате MP4 или MOV.")
       return
     }
     const ac = new AbortController()
@@ -301,7 +303,7 @@ export function Shell({ children }: { children: ReactNode }) {
           e.preventDefault()
           setDrag(false)
           if (!document.querySelector("dialog[open]") && e.dataTransfer.files[0]) {
-            if (e.dataTransfer.files.length > 1) fail("Перетащите одну запись за раз.")
+            if (e.dataTransfer.files.length > 1) fail("Перетащите одно видео.")
             else start(e.dataTransfer.files[0])
           }
         }}
@@ -319,7 +321,7 @@ export function Shell({ children }: { children: ReactNode }) {
         />
         <header className="top">
           <div className="limit row">
-            <Brand app />
+            <Brand />
             <nav aria-label="Приложение">
               {[Clapperboard, ChartLine, CircleUserRound].map((Icon, i) => {
                 const href = ["/app/", "/app/progress/", "/app/profile/"][i],
@@ -377,7 +379,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </main>
         {drag && (
           <div className="drag center">
-            <h2>Отпустите видео для разбора</h2>
+            <h2>Отпустите файл, чтобы загрузить видео</h2>
           </div>
         )}
         {modal && (

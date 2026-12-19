@@ -14,12 +14,26 @@ function moduleURL(name, dependencies = {}) {
 }
 const direction = moduleURL("direction")
 const {
-  ease, inkOpacity, follow, scrub, shot, chapter, captions, progressAt, craneTime, timeAt, frameAt, manualFrame, COUNT,
-  JOIN, ENTRY, reach, contact, wideStop, cameraStep, presentation, readingPoint, photoMask,
+  ease, inkOpacity, follow, scrub, shot, chapter, captions, progressAt, craneTime, timeAt, frameAt, flightTime, COUNT,
+  JOIN, ENTRY, reach, contact, wideStop, cameraStep, presentation, readingPoint, photoMask, studioFlight,
 } = await import(direction)
 const { craneCamera } = await import(moduleURL("crane", { direction }))
 const { camera } = await import(moduleURL("episode"))
 const almost = (a, b, eps = 1e-8) => assert.ok(Math.abs(a - b) < eps, a + " vs " + b)
+
+test("The green camera starts still, reverses exactly and reaches the existing lens without a cut", () => {
+  const values = Array.from({ length: 1001 }, (_, i) => studioFlight(i / 1000))
+  assert.equal(values[0], 0)
+  assert.equal(values.at(-1), 1)
+  for (let i = 1000; i > 0; i--) {
+    const p = i / 1000
+    assert.ok(values[i] >= values[i - 1])
+    assert.equal(studioFlight(p), values[i])
+    if (p >= .31) almost(values[i], shot(p).flight)
+  }
+  const slope = fn => (fn(.31) - fn(.3099)) / .0001
+  almost(slope(studioFlight), slope(p => shot(p).flight), .00001)
+})
 
 test("near-invisible ink never flashes at the start or end of a fade", () => {
   for (const n of [0, Number.EPSILON, 2.648e-7, 1e-5, .00048, -1, NaN]) assert.equal(inkOpacity(n), 0)
@@ -32,18 +46,18 @@ test("near-invisible ink never flashes at the start or end of a fade", () => {
   }
 })
 
-test("the return maps every exposure both ways and keeps its plate fixed", async () => {
-  const { courtCount, courtFrame, courtScroll, courtStep, onPlate } = await import(moduleURL("exposures"))
+test("the return maps every pose both ways and keeps the original fixed-camera interval", async () => {
+  const { courtCount, courtFrame, courtScroll, courtStep } = await import(moduleURL("exposures"))
   const poster = courtFrame(wideStop)
   assert.equal(poster, 100)
-  assert.ok(onPlate(poster))
+  assert.equal(shot(wideStop).angle, 1)
   assert.ok(shot(wideStop).clock > contact && shot(wideStop).clock < reach)
   assert.equal((courtCount - 1) % courtStep, 0)
   for (let i = 0; i < courtCount; i++) {
     const p = courtScroll(i)
     almost(courtFrame(p), i)
     if (i) assert.ok(p > courtScroll(i - 1))
-    if (onPlate(i)) {
+    if (i >= 54 && i <= 137) {
       const row = shot(p)
       assert.equal(row.flight, 1)
       assert.equal(row.angle, 1)
@@ -65,32 +79,23 @@ test("All scrub frames are individually addressable, including the entry and the
   for (let i = 0; i <= 1000; i++) almost(craneTime(progressAt(i / 1000)), i / 1000, 1e-6)
 })
 
-test("A late download lets the gesture open the lens without a second launch", () => {
-  const opening = p => manualFrame(p, shot(p).frame)
-  assert.equal(opening(0), 0)
-  assert.ok(opening(.009) < .5, "a tiny nudge still shows the start photograph")
-  assert.ok(opening(.012) > .5, "a real gesture must start to move the lens")
-  let previous = 0
-  for (let i = 1; i <= 1600; i++) {
-    const p = i / 10000
-    const desired = opening(p)
-    assert.ok(desired >= previous && desired - previous < .2)
-    if (p >= .109) almost(desired, shot(p).frame)
-    previous = desired
-  }
-  // Match velocity on both sides of the splice into the regular tape shot.
-  const at = .109, dt = .0002
-  const difference = p => opening(p) - shot(p).frame
-  almost((difference(at) - difference(at - dt)) / dt, 0, .3)
+test("The entrance and an early scroll share one reversible camera without frame rounding", () => {
+  almost(flightTime(0, 0), -.24)
+  almost(flightTime(0, 1), 0)
   for (const rate of [20, 24, 30, 60, 90, 120, 144]) {
-    let c = { value: 0, speed: 0 }, prior = 0
-    for (let i = 0; i < rate && c.value < .109; i++) {
-      c = cameraStep(c, 1, 1 / rate)
-      const n = opening(c.value)
-      assert.ok(n >= prior && (n - prior) * rate < 1010)
-      prior = n
+    for (const delay of [0, .1, .6, 1.3]) {
+      let c = { value: 0, speed: 0 }, prior = -.24
+      for (let i = 1; i < rate * 2.7; i++) {
+        const sec = i / rate
+        c = cameraStep(c, sec >= delay ? 1 : 0, 1 / rate)
+        const normal = shot(presentation(c.value)).flight
+        const local = flightTime(normal, sec / 1.24)
+        assert.ok(local >= prior - 1e-8 && local <= normal + 1e-8)
+        if (normal >= .34 || sec >= 1.24) almost(local, normal)
+        prior = local
+      }
+      almost(prior, 1)
     }
-    assert.ok(c.value >= .109)
   }
 })
 
@@ -304,62 +309,73 @@ test("Fast flings, tab suspension and keyboard jumps stay bounded", () => {
 })
 
 
-test("The cold flight draws only while needed and hands back one aligned exposure", async t => {
-  const { FlightSketch } = await import(moduleURL("quill", { direction, crane: moduleURL("crane", { direction }) }))
-  const sketch = new FlightSketch()
-  let allocations = 0, draws = 0, available = true
+const { lightShuttle, paintFlight } = await import(moduleURL("quill", { direction, crane: moduleURL("crane", { direction }) }))
+
+test("A rotating shuttle keeps the key light fixed and only resolves barbs at sufficient scale", () => {
+  function draw(angle, size, rotation) {
+    const a = size * Math.cos(angle), b = size * Math.sin(angle)
+    const stop = () => {}, ink = { addColorStop: stop }
+    let skin, count = 0
+    paintFlight({
+      getTransform: () => ({ a, b }), globalAlpha: 1,
+      beginPath: stop, moveTo: stop, lineTo: stop, fill: stop, stroke: stop, arc: stop,
+      quadraticCurveTo() { count++ },
+      createLinearGradient: () => ink,
+      createRadialGradient(x, y, _zero, u, v, radius) {
+        // The largest radial light belongs to the cork. Resolve its offset
+        // in screen coordinates, excluding the scale of the image.
+        if (!skin || radius > skin.radius) skin = {
+          radius, x: (a * (x - u) - b * (y - v)) / size, y: (b * (x - u) + a * (y - v)) / size,
+        }
+        return ink
+      },
+    }, craneCamera(0), 0, 0, true, rotation)
+    return { skin, count }
+  }
+  const macro = draw(0, 2048, 0)
+  assert.ok(macro.count > 0)
+  for (const roll of [-.22, 0, .6, 1.59]) {
+    for (const rotation of [-.96, -.8, -.72, -.6, -.21, 0]) {
+      const { skin, count } = draw(roll, 290, rotation)
+      almost(skin.x, macro.skin.x)
+      almost(skin.y, macro.skin.y)
+      assert.equal(count, 0)
+    }
+  }
+})
+
+test("Every fractional exposure is projected directly at display resolution, including on the way back", async () => {
+  let extent, first, last
   const stop = () => {}
-  const check = (...args) => assert.ok(args.every(Number.isFinite))
-  function gradient(...args) {
+  const check = (...args) => {
+    if (!args.every(Number.isFinite)) throw new Error("Non-finite projection")
+  }
+  const gradient = (...args) => {
     check(...args)
     return { addColorStop: stop }
   }
-  const doc = globalThis.document
-  t.after(() => {
-    if (doc === undefined) delete globalThis.document
-    else globalThis.document = doc
-  })
-  globalThis.document = {
-    createElement(tag) {
-      allocations++
-      assert.equal(tag, "canvas")
-      return {
-        getContext: function () {
-          return !available ? null : {
-            canvas: this, save: stop, restore: stop, setTransform: check,
-            fillRect: () => { draws++ }, beginPath: stop, moveTo: check, lineTo: check,
-            fill: stop, stroke: stop, arc: check,
-            createLinearGradient: gradient, createRadialGradient: gradient,
-          }
-        },
-      }
-    },
+  const context = {
+    save: stop, restore: stop, setTransform(...args) { extent = args },
+    globalAlpha: 1, getTransform() { return { a: extent[0], b: extent[1] } },
+    fillRect: check, beginPath: stop, moveTo(x, y) {
+      check(x, y)
+      first ??= [x, y]
+      last = [x, y]
+    }, lineTo: check, quadraticCurveTo: check, arc: check,
+    fill: stop, stroke: stop, createLinearGradient: gradient, createRadialGradient: gradient,
+    drawImage() { assert.fail("A stretched raster frame replaced the live shuttle") },
   }
-  for (let k = 0; k < COUNT; k++) assert.equal(sketch.sample(k, k % 7, true, true), undefined)
-  assert.equal(allocations, 0)
-  const first = sketch.sample(0, Infinity, true, true)
-  assert.equal(first.image.width, 432)
-  assert.equal(sketch.sample(.12, 0, true, true).image, first.image)
-  assert.equal(draws, 1)
-  for (let i = 1; i < COUNT * 2 - 1; i++) {
-    const current = sketch.sample(i / 2, 0, true, true)
-    assert.equal(current.index, i / 2)
-    assert.equal(current.image, first.image)
+  function draw(at, side) {
+    first = last = undefined
+    lightShuttle(context, side, timeAt(at))
+    assert.deepEqual(extent, [side, 0, 0, side, 0, 0])
+    assert.ok(first && last)
+    return [first, last]
   }
-  assert.equal(allocations, 1)
-  assert.equal(draws, (COUNT - 1) * 2 + 1)
-  // Settling near a poster is safe. Settling many frames away must keep the shot.
-  assert.ok(sketch.sample(56, 20, false, true))
-  assert.equal(sketch.sample(56, .5, false, true), undefined)
-  assert.equal(sketch.take(), first.image)
-  assert.equal(sketch.take(), undefined)
-  assert.equal(first.image.width, 432, "the owner can dissolve this frame into the film")
-  available = false
-  assert.equal(sketch.sample(152, Infinity, true, false), undefined)
-  available = true
-  const second = sketch.sample(152, 15, true, false)
-  assert.equal(second.image.width, 576)
-  sketch.discard()
-  assert.equal(second.image.width * second.image.height, 1)
-  assert.equal(sketch.take(), undefined)
+  const saved = []
+  for (let i = 0; i < COUNT; i++) saved.push(draw(i, 2300))
+  for (let i = COUNT - 1; i >= 0; i--) {
+    assert.deepEqual(draw(i, 3072), saved[i])
+    if (i < COUNT - 1) assert.notDeepEqual(draw(i + .125, 1170), saved[i])
+  }
 })

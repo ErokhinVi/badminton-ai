@@ -148,14 +148,14 @@ export function Progress() {
           <ChartLine size={38} />
           <h2>
             {all.length
-              ? "В этом периоде нет матчей"
+              ? "За это время матчей не было"
               : awaiting
                 ? "Выберите себя в матче"
                 : "Пока нет разобранных матчей"}
           </h2>
           {all.length ? (
             <button className="inline txt" onClick={() => set(2)}>
-              Показать все время
+              За все время
             </button>
           ) : awaiting ? (
             <Link className="inline txt" href={matchURL(awaiting.id)}>
@@ -188,7 +188,7 @@ export function Progress() {
               ))}
             </section>
           ) : (
-            <p>Пока нет розыгрышей с определенным счетом.</p>
+            <p>Пока неизвестно, кто выиграл розыгрыши.</p>
           )}
           <LossHistory games={games} />
           <History games={games} />
